@@ -200,3 +200,9 @@ A "Study helper" panel on the Come Follow Me tab and on every lesson page. A mem
 - **Guardrails:** the system prompt keeps answers short and scripture-based, forbids invented quotes and references, says it is not an authority on doctrine (pointing to leaders), and gives crisis guidance (112). Each answer shows "AI answers can be wrong".
 - **Cost control:** `AI_DAILY_LIMIT` answers per member per rolling 24 hours (default 10). Failed calls don't count. Each answer is logged as `AssistUse` (mode and token counts only; the question and answer text are **not** stored).
 - **Off by default:** with no `ANTHROPIC_API_KEY`, `GET` reports `enabled: false` and the panel is hidden. Tested with a mocked SDK and with a dummy key (it returns the friendly "not available" message). **Not yet tested against the live API.**
+
+## 041 — Shrink photos on the phone before upload
+
+Every photo upload (post photos, profile photo, group cover, event cover) now goes through `lib/shrinkImage.ts` first. It downscales on the device to the size the server keeps anyway (1280 px for posts, 512 for profiles, 1200 for covers), respecting EXIF orientation, and encodes as JPEG at 0.85 because Safari can't encode WebP. A typical 4–8 MB camera photo becomes a few hundred KB of mobile data, and photos no longer hit the server's 5 MB rejection. The server still validates, strips EXIF and re-encodes to WebP. If the browser can't decode a file, or shrinking wouldn't save anything, the original is sent unchanged.
+
+The polish review found that event reminders (24 h and 2 h, with SMS for members who opted in), mark-all-read, inbox previews with unread counts, and photo posts were already built, so this was the only gap.

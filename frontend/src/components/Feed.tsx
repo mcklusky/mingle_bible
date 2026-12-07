@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 
 import { api, ApiError } from "@/lib/api";
+import { shrinkImage } from "@/lib/shrinkImage";
 import { timeAgo } from "@/lib/format";
 import type { Comment, FeedPage, Post, ReactionType } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
@@ -96,7 +97,7 @@ function Composer({ feedType, feedId, canAnnounce, onPosted }: {
       form.append("feed_id", feedId);
       form.append("text", text);
       if (announce) form.append("is_announcement", "true");
-      files.forEach((f) => form.append("upload_images", f));
+      for (const f of await Promise.all(files.map((f) => shrinkImage(f, 1280)))) form.append("upload_images", f);
       const post = await api<Post>("/api/posts/", { form });
       setText("");
       setFiles([]);
@@ -119,7 +120,7 @@ function Composer({ feedType, feedId, canAnnounce, onPosted }: {
           <label htmlFor="composer" className="sr-only">Write a post</label>
           <textarea id="composer" rows={open || text ? 3 : 1} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} onFocus={() => setOpen(true)}
             placeholder={`What's on your mind, ${me.first_name || me.display_name}?`}
-            className="block min-h-11 w-full resize-none rounded-3xl border border-line bg-canvas/70 px-4 py-2.5 text-base text-ink placeholder:text-slate focus:border-orange focus:outline-none focus:ring-2 focus:ring-orange/25" />
+            className="block min-h-11 w-full resize-none rounded-3xl border border-line bg-canvas/70 px-4 py-2.5 text-base text-ink placeholder:text-slate focus:border-orange focus:outline-none focus:ring-0 focus-visible:outline-none" />
         </div>
         {files.length > 0 && (
           <ul className="flex flex-wrap gap-2">
@@ -297,7 +298,7 @@ export function PostCard({ post, onRemoved, full }: { post: Post; onRemoved?: ()
               <Avatar name={me.display_name || me.first_name} photo={me.photo} size={28} />
               <label htmlFor={`reply-${p.id}`} className="sr-only">Write a comment</label>
               <input id={`reply-${p.id}`} ref={replyInput} value={reply} onChange={(e) => setReply(e.target.value)} maxLength={1000}
-                placeholder="Write a comment…" className="min-h-10 flex-1 rounded-full border border-line bg-canvas/70 px-4 text-sm text-ink placeholder:text-slate focus:border-orange focus:outline-none focus:ring-2 focus:ring-orange/25" />
+                placeholder="Write a comment…" className="min-h-10 flex-1 rounded-full border border-line bg-canvas/70 px-4 text-sm text-ink placeholder:text-slate focus:border-orange focus:outline-none focus:ring-0 focus-visible:outline-none" />
               <button type="submit" disabled={!reply.trim()} aria-label="Send comment" className="grid size-10 place-items-center rounded-full text-orange-deep hover:bg-mist disabled:opacity-40">
                 <SendHorizontal className="size-5" aria-hidden />
               </button>

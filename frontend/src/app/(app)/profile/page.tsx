@@ -9,6 +9,7 @@ import { ThemePicker } from "@/components/ThemePicker";
 import { useAuth } from "@/components/Providers";
 import { Avatar, Button, Card, Field, inputClass, LinkButton, Notice, PageTitle } from "@/components/ui";
 import { api, ApiError, download } from "@/lib/api";
+import { shrinkImage } from "@/lib/shrinkImage";
 import { LANGUAGES, type Lang, useT } from "@/lib/i18n";
 import { hasLeaderTools } from "@/lib/roles";
 import type { GatheringPlace, Me, Named } from "@/lib/types";
@@ -74,7 +75,7 @@ export default function ProfilePage() {
     setErrors({});
     try {
       const form = new FormData();
-      form.append("photo", file);
+      form.append("photo", await shrinkImage(file, 512));
       setMe(await api<Me>("/api/me/photo/", { method: "PUT", form }));
     } catch (err) {
       setErrors({ photo: err instanceof ApiError ? (err.field("photo") ?? err.message) : "Upload failed." });

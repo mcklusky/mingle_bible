@@ -93,13 +93,15 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-dvh flex-col px-6 pb-10 pt-[max(3rem,env(safe-area-inset-top))] text-ink">
-      <div className="mx-auto w-full max-w-sm flex-1">
+    <main className="relative flex min-h-dvh flex-col overflow-hidden px-6 pb-10 pt-[max(3rem,env(safe-area-inset-top))] text-ink">
+      <div className="pointer-events-none absolute -left-40 top-20 z-0 size-96 rounded-full bg-navy/25 blur-3xl" aria-hidden />
+      <div className="pointer-events-none absolute -right-40 bottom-0 z-0 size-96 rounded-full bg-orange/10 blur-3xl" aria-hidden />
+      <div className="relative z-10 mx-auto w-full max-w-sm flex-1">
         <Logo width={200} height={88} priority className="mx-auto" />
         <p className="mt-4 text-center font-display text-xl font-bold">Connect. Grow. Belong.</p>
         <p className="mt-2 text-center text-slate">Akwaaba! Sign in with your phone number. No password needed.</p>
 
-        <div className="mt-10 rounded-[var(--radius-card)] bg-surface p-5 text-ink shadow-card ring-1 ring-white/5">
+        <div className="surface-gloss mt-10 rounded-[var(--radius-card)] p-5 text-ink shadow-card sm:p-6">
           {sentTo === null ? (
             <form onSubmit={requestCode} className="space-y-4" noValidate>
               <Field label="Phone number" error={error} hint="We'll send you a 6-digit code.">

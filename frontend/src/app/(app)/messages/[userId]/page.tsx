@@ -123,7 +123,7 @@ export default function ThreadPage() {
           <label className="flex-1">
             <span className="sr-only">Message</span>
             <textarea rows={1} maxLength={2000} required value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a message"
-              className="block max-h-40 min-h-12 w-full resize-y rounded-2xl border border-line bg-surface px-4 py-3 text-base focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/20" />
+              className="block max-h-40 min-h-12 w-full resize-y rounded-2xl border border-line bg-surface px-4 py-3 text-base focus:border-navy focus:outline-none focus:ring-0 focus-visible:outline-none" />
           </label>
           <Button type="submit" busy={busy} aria-label="Send"><Send className="size-4" aria-hidden /></Button>
         </form>

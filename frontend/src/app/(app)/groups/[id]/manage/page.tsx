@@ -8,6 +8,7 @@ import { useRef, useState } from "react";
 import { useAuth } from "@/components/Providers";
 import { Avatar, Button, Card, ErrorState, Field, inputClass, Notice, PageTitle, Spinner } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
+import { shrinkImage } from "@/lib/shrinkImage";
 import type { Group, UUID } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 
@@ -94,7 +95,7 @@ function Details({ group, onSaved }: { group: Group; onSaved: () => void }) {
   };
   const upload = async (file: File) => {
     const body = new FormData();
-    body.append("cover_image", file);
+    body.append("cover_image", await shrinkImage(file, 1200));
     if (await run("cover", () => api(`/api/groups/${group.id}/cover/`, { method: "PUT", form: body }))) onSaved();
   };
   const archive = async () => {

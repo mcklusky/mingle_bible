@@ -102,7 +102,7 @@ function EventRow({ e, onChanged }: { e: Upcoming; onChanged: () => void }) {
         <form className="flex flex-wrap items-end gap-2" onSubmit={(x) => { x.preventDefault(); run("cap", () => api(`/api/events/${e.id}/`, { method: "PATCH", body: { capacity: capacity ? Number(capacity) : null } })); }}>
           <label className="text-sm font-semibold">Places
             <input type="number" min={1} inputMode="numeric" value={capacity} onChange={(x) => setCapacity(x.target.value)} placeholder="No limit"
-              className="mt-1 block min-h-11 w-28 rounded-xl border border-line bg-canvas/70 px-3 text-ink focus:border-orange focus:outline-none focus:ring-2 focus:ring-orange/25" />
+              className="mt-1 block min-h-11 w-28 rounded-xl border border-line bg-canvas/70 px-3 text-ink focus:border-orange focus:outline-none focus:ring-0 focus-visible:outline-none" />
           </label>
           <Button type="submit" busy={busy === "cap"}>Save</Button>
           <Button type="button" variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>

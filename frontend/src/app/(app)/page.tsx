@@ -39,9 +39,14 @@ export default function HomePage() {
 
   return (
     <div className="space-y-6">
-      <section>
-        <h1 className="font-display text-2xl font-extrabold">{t("hi")}, {me.display_name || me.first_name}!</h1>
-        <p className="text-slate">{t("welcome")}</p>
+      <section className="border-b border-line pb-6">
+        <p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.2em] text-orange">Mingle Bible · Ghana</p>
+        <h1 className="font-display text-[1.75rem] font-extrabold leading-tight tracking-tight sm:text-3xl">{t("hi")}, {me.display_name || me.first_name}!</h1>
+        <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate sm:text-base">{t("welcome")}</p>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <LinkButton href="/events" className="min-h-11 px-4"><CalendarDays className="size-4" aria-hidden /> Explore events</LinkButton>
+          <LinkButton href="/groups" variant="ghost" className="min-h-11 px-4">Find your people</LinkButton>
+        </div>
       </section>
 
       {me.status === "pending" && (!me.approval || me.approval.decision === "applied") && (
@@ -64,8 +69,8 @@ export default function HomePage() {
       {me.status !== "pending" && <PathwayCard />}
       {hasLeaderTools(me) && <LinkButton variant="navy" href="/leader" className="w-full md:hidden">{t("leaderTools")}</LinkButton>}
 
-      <div className="space-y-6 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-8 lg:space-y-0">
-      <section aria-labelledby="my-events" className="lg:sticky lg:top-8 lg:order-2">
+      <div className="space-y-6 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-7 lg:space-y-0">
+      <section aria-labelledby="my-events" className="border-t border-line pt-4 lg:sticky lg:top-24 lg:order-2 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
         <div className="mb-2 flex items-center justify-between">
           <h2 id="my-events" className="font-display text-lg font-bold">{t("upcoming")}</h2>
           <Link href="/events" className="min-h-11 content-center text-sm font-semibold text-orange-deep">{t("seeAll")}</Link>

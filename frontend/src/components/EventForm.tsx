@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { Button, Card, Field, inputClass, Notice, Spinner } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
+import { shrinkImage } from "@/lib/shrinkImage";
 import { fromLocalInput, KIND_LABEL, toLocalInput } from "@/lib/format";
 import type { AudienceOption, Event, Named } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
@@ -62,7 +63,7 @@ export function EventForm({ event }: { event?: Event }) {
       const saved = await api<Event>(event ? `/api/events/${event.id}/` : "/api/events/", { method: event ? "PATCH" : "POST", body });
       if (cover) {
         const form = new FormData();
-        form.append("cover_image", cover);
+        form.append("cover_image", await shrinkImage(cover, 1200));
         await api(`/api/events/${saved.id}/cover/`, { method: "PUT", form });
       }
       router.push(`/leader/events/${saved.id}`);

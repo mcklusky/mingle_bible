@@ -15,12 +15,12 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 
 const VARIANTS = {
   // Orange actions carry dark text: white on orange fails contrast.
-  primary: "bg-orange text-on-accent gloss-accent hover:brightness-110 active:brightness-95",
-  navy: "bg-navy text-white gloss-navy hover:bg-navy-soft",
+  primary: "border border-orange/80 bg-orange text-on-accent hover:bg-[#f06c12] active:bg-[#df5e0b]",
+  navy: "border border-white/10 bg-navy text-white hover:bg-navy-soft active:bg-navy",
   ghost: "bg-mist/50 text-ink ring-1 ring-line hover:bg-mist",
   danger: "bg-red-500/10 text-red-300 ring-1 ring-red-400/40 hover:bg-red-500/20",
 };
-const BASE = "inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 font-semibold transition motion-safe:active:scale-[0.98]";
+const BASE = "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 font-semibold transition-colors active:translate-y-px";
 
 export function Button({ variant = "primary", busy, full, className = "", children, disabled, ...rest }: ButtonProps) {
   return (
@@ -47,7 +47,7 @@ export function LinkButton({ href, variant = "primary", children, className = ""
 }
 
 export function Card({ children, className = "", as: Tag = "div" }: { children: React.ReactNode; className?: string; as?: "div" | "section" | "article" | "li" }) {
-  return <Tag className={`rounded-[var(--radius-card)] bg-surface p-4 shadow-card ring-1 ring-white/5 ${className}`}>{children}</Tag>;
+  return <Tag className={`surface-gloss rounded-[var(--radius-card)] p-4 ${className}`}>{children}</Tag>;
 }
 
 export function Field({ label, error, hint, children }: {
@@ -66,7 +66,7 @@ export function Field({ label, error, hint, children }: {
 }
 
 export const inputClass =
-  "block w-full min-h-12 rounded-xl border border-line bg-canvas/70 px-4 text-base text-ink placeholder:text-slate/60 transition-colors focus:border-orange focus:outline-none focus:ring-2 focus:ring-orange/25 disabled:opacity-60 aria-[invalid=true]:border-red-400";
+  "block w-full min-h-12 rounded-xl border border-line bg-canvas/70 px-4 text-base text-ink placeholder:text-slate/60 transition-colors focus:border-orange focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0 focus-visible:shadow-none disabled:opacity-60 aria-[invalid=true]:border-red-400";
 
 /** Page-level loading: skeleton rows in the shape of the cards that are coming. */
 export function Spinner({ label = "Loading" }: { label?: string }) {
@@ -133,7 +133,7 @@ export function Chip({ active, children, onClick }: { active?: boolean; children
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold transition ${active ? "bg-orange text-on-accent gloss-accent" : "bg-surface text-slate ring-1 ring-line hover:bg-mist hover:text-ink"}`}
+      className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold transition-colors ${active ? "bg-orange text-on-accent" : "bg-surface text-slate ring-1 ring-line hover:bg-mist hover:text-ink"}`}
     >
       {children}
     </button>

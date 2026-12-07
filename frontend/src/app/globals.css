@@ -7,48 +7,50 @@
  *   canvas   page background            surface  cards, sheets, nav bars
  *   mist     raised fills: chips, hovers, quiet buttons, input wells
  *   ink      primary text               slate    secondary text (>= 8:1 on surface, readable outdoors)
- *   navy     brand navy for filled marks (badges, avatars, navy buttons)
+ *   navy     muted slate for secondary brand fills and data marks
  *   orange   brand accent for primary actions; text on it is `on-accent` (dark), never white
  *   orange-deep  orange for small text and icons on dark surfaces
  */
 @theme {
-  --color-canvas: #0c1322;
-  --color-surface: #141e33;
-  --color-mist: #1c2844;
-  --color-line: #2a3858;
-  --color-ink: #f1f4fa;
-  --color-slate: #b4bed4;
-  --color-navy: #203d8c;
-  --color-navy-soft: #2a4ba6;
+  --color-canvas: #111315;
+  --color-surface: #191c1f;
+  --color-mist: #24282c;
+  --color-line: #343a40;
+  --color-ink: #eff1f2;
+  --color-slate: #a7adb3;
+  --color-navy: #3a4651;
+  --color-navy-soft: #46535f;
   --color-orange: #ff7a1a;
   --color-orange-deep: #ffa45e;
-  --color-on-accent: #0c1322;
-  --color-data: #7c9bea; /* single-series charts: brand-blue tint that reads on dark surfaces */
+  --color-on-accent: #17191b;
+  --color-data: #aab7c2; /* single-series charts: muted slate that reads on dark surfaces */
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --font-display: var(--font-montserrat), var(--font-inter), system-ui, sans-serif;
-  --radius-card: 20px;
-  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 10px 30px -18px rgb(0 0 0 / 0.8);
+  --radius-card: 16px;
+  --shadow-card: none;
 }
 
 /* Light mode (Profile → Appearance) and printable documents (certificates) use the light brand palette. */
 .theme-light,
 :root[data-theme="light"] {
   color-scheme: light;
-  --glow: rgb(10 36 99 / 0.07);
-  --color-data: #1b3a8a;
-  --color-on-accent: #0a2463;
+  --glow: rgb(42 51 60 / 0.045);
+  --color-data: #536674;
+  --color-on-accent: #252a2e;
   /* Status text tuned for dark surfaces is too pale on white: map it back to the deep shades. */
   --color-red-300: #b91c1c;
   --color-emerald-300: #047857;
-  --color-canvas: #f6f7fb;
+  --color-canvas: #f2f3f4;
   --color-surface: #ffffff;
-  --color-mist: #eaeef6;
-  --color-line: #e3e6ef;
-  --color-ink: #0a2463;
-  --color-slate: #3b4a6b;
-  --color-navy: #0a2463;
+  --color-mist: #e7e9eb;
+  --color-line: #d8dce0;
+  --color-ink: #252a2e;
+  --color-slate: #626b73;
+  --color-navy: #3a4651;
+  --color-navy-soft: #46535f;
   --color-orange-deep: #b04a00;
-  --shadow-card: 0 1px 2px rgb(10 36 99 / 0.06);
+  --shadow-card: none;
+  --radius-card: 16px;
   color: var(--color-ink);
   background: var(--color-canvas);
 }
@@ -56,7 +58,7 @@
 /* The one glossy signature: a soft top highlight plus an ember underglow on primary actions. */
 @utility gloss-accent {
   background-image: linear-gradient(180deg, rgb(255 255 255 / 0.24), rgb(255 255 255 / 0) 55%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 8px 20px -10px rgb(255 122 26 / 0.75);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2);
 }
 
 @utility gloss-navy {
@@ -67,7 +69,33 @@
 /* Sticky bars: mostly opaque so text under them never shows through enough to hurt legibility. */
 @utility bar-glass {
   background-color: color-mix(in srgb, var(--color-canvas) 90%, transparent);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(16px) saturate(145%);
+}
+
+@utility glass-rail {
+  background-color: color-mix(in srgb, var(--color-surface) 82%, transparent);
+  backdrop-filter: blur(20px) saturate(145%);
+  border: 1px solid rgb(255 255 255 / 0.09);
+  box-shadow: 0 24px 60px -36px rgb(0 0 0 / 0.95), inset 0 1px 0 rgb(255 255 255 / 0.09);
+}
+
+@utility surface-gloss {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+}
+
+:root[data-theme="light"] .glass-rail,
+.theme-light .glass-rail {
+  background-color: rgb(255 255 255 / 0.92);
+  border-color: rgb(37 42 46 / 0.12);
+  box-shadow: 0 14px 36px -22px rgb(37 42 46 / 0.24), inset 0 1px 0 rgb(255 255 255 / 0.9);
+}
+
+:root[data-theme="light"] .surface-gloss,
+.theme-light .surface-gloss {
+  background-color: var(--color-surface);
+  background-image: none;
+  border-color: rgb(37 42 46 / 0.1);
 }
 
 /* Swipeable chip rows: keep the swipe, drop the scrollbar track. */
@@ -81,7 +109,7 @@
 html {
   -webkit-tap-highlight-color: transparent;
   color-scheme: dark;
-  --glow: rgb(32 61 140 / 0.38);
+  --glow: rgb(230 234 237 / 0.05);
 }
 
 /* Two logo files: white for dark backgrounds, navy for light ones. */
@@ -102,7 +130,7 @@ body {
   background: rgb(255 122 26 / 0.35);
 }
 
-:focus-visible {
+:focus-visible:not(input):not(textarea):not(select) {
   outline: 3px solid var(--color-orange);
   outline-offset: 2px;
 }

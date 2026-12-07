@@ -57,7 +57,7 @@ export default function EventsPage() {
           ))}
         </div>
       }>Events</PageTitle>
-      <div className="-mx-4 mb-4 flex gap-2 no-scrollbar overflow-x-auto px-4 pb-1" role="group" aria-label="Filter events">
+      <div className="-mx-3 mb-4 flex gap-2 no-scrollbar overflow-x-auto px-3 pb-1 sm:-mx-5 sm:px-5 md:mx-0 md:px-0" role="group" aria-label="Filter events">
         {FILTERS.map((f) => <Chip key={f.key} active={filter === f.key} onClick={() => setFilter(f.key)}>{f.label}</Chip>)}
       </div>
       <StaleNotice show={list.stale} />

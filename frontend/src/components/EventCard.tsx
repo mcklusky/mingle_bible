@@ -17,24 +17,30 @@ export function EventCard({ event }: { event: Event }) {
   const mine = event.my_registration ? STATUS_LABEL[event.my_registration] : "";
   return (
     <li>
-      <Link href={`/events/${event.id}`} className="flex gap-4 rounded-[var(--radius-card)] bg-surface p-4 shadow-card hover:ring-2 hover:ring-navy/10">
-        <div className="flex size-16 shrink-0 flex-col items-center justify-center rounded-2xl bg-navy text-white gloss-navy ring-1 ring-white/10">
-          <span className="font-display text-2xl font-extrabold leading-none">{badge.day}</span>
-          <span className="text-xs font-semibold tracking-wide text-orange">{badge.month}</span>
-        </div>
-        <div className="min-w-0 flex-1">
-          {event.kind !== "activity" && <p className="text-xs font-bold text-orange-deep">{KIND_LABEL[event.kind]}</p>}
-          <p className="truncate font-semibold">{event.title}</p>
-          <p className="text-sm text-slate">{eventWhen(event.starts_at, event.ends_at)}</p>
-          <p className="mt-0.5 flex items-center gap-1 truncate text-sm text-slate">
-            <MapPin className="size-3.5 shrink-0" aria-hidden />
-            {event.venue_name || event.gathering_place_name}
-          </p>
-          <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs font-semibold">
-            {event.status === "cancelled" && <span className="rounded-full bg-red-500/10 px-2 py-0.5 text-red-300">Cancelled</span>}
-            {event.status === "draft" && <span className="rounded-full bg-mist px-2 py-0.5 text-slate">Draft</span>}
-            {mine && <span className="rounded-full bg-orange/10 px-2 py-0.5 text-orange-deep">{mine}</span>}
-            {!mine && event.spots_left === 0 && <span className="rounded-full bg-mist px-2 py-0.5 text-slate">Full · waitlist</span>}
+      <Link href={`/events/${event.id}`} className="surface-gloss group block overflow-hidden rounded-[var(--radius-card)] border-line transition-colors hover:bg-mist focus-visible:ring-2 focus-visible:ring-orange">
+        {event.cover_image && (
+          // eslint-disable-next-line @next/next/no-img-element -- event covers are optimized WebP uploads
+          <img src={event.cover_image} alt="" loading="lazy" className="aspect-[2.2/1] w-full object-cover" />
+        )}
+        <div className="flex gap-4 p-4">
+          <div className="flex size-[68px] shrink-0 flex-col items-center justify-center rounded-xl bg-mist text-ink">
+            <span className="font-display text-[1.65rem] font-extrabold leading-none">{badge.day}</span>
+            <span className="mt-1 text-[10px] font-bold uppercase tracking-[0.14em] text-orange">{badge.month}</span>
+          </div>
+          <div className="min-w-0 flex-1 py-0.5">
+            {event.kind !== "activity" && <p className="mb-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-orange-deep">{KIND_LABEL[event.kind]}</p>}
+            <p className="truncate font-display text-base font-bold leading-snug group-hover:text-orange-deep">{event.title}</p>
+            <p className="mt-1 text-sm text-slate">{eventWhen(event.starts_at, event.ends_at)}</p>
+            <p className="mt-1 flex items-center gap-1 truncate text-sm text-slate">
+              <MapPin className="size-3.5 shrink-0 text-orange-deep" aria-hidden />
+              {event.venue_name || event.gathering_place_name}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+              {event.status === "cancelled" && <span className="rounded-full bg-red-500/10 px-2.5 py-1 text-red-300">Cancelled</span>}
+              {event.status === "draft" && <span className="rounded-full bg-mist px-2.5 py-1 text-slate">Draft</span>}
+              {mine && <span className="rounded-full bg-orange/10 px-2.5 py-1 text-orange-deep">{mine}</span>}
+              {!mine && event.spots_left === 0 && <span className="rounded-full bg-mist px-2.5 py-1 text-slate">Full · waitlist</span>}
+            </div>
           </div>
         </div>
       </Link>

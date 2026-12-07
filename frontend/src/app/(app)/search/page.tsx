@@ -62,7 +62,7 @@ export default function SearchPage() {
         <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-slate" aria-hidden />
         <input ref={input} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people, events, groups, posts"
           aria-label="Search Mingle Bible" enterKeyHint="search"
-          className="block min-h-12 w-full rounded-full border border-line bg-surface pl-12 pr-4 text-base text-ink shadow-card placeholder:text-slate focus:border-orange focus:outline-none focus:ring-2 focus:ring-orange/25" />
+          className="block min-h-12 w-full rounded-full border border-line bg-surface pl-12 pr-4 text-base text-ink placeholder:text-slate focus:border-orange focus:outline-none focus:ring-0 focus-visible:outline-none" />
       </form>
 
       {busy && !res ? <Spinner label="Searching" /> : q.trim().length < 2 ? (

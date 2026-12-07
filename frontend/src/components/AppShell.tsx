@@ -23,16 +23,6 @@ const TABS: { href: string; label: Key; Icon: typeof Home; center?: boolean }[] 
   { href: "/groups", label: "groups", Icon: Users },
 ];
 
-/** Unread count bubble on an icon; announced as part of the link label. */
-function Count({ n }: { n: number }) {
-  if (!n) return null;
-  return (
-    <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1 text-[11px] font-bold leading-none text-white ring-2 ring-canvas" aria-hidden>
-      {n > 9 ? "9+" : n}
-    </span>
-  );
-}
-
 const WIDE = ["/", "/events", "/groups", "/leader", "/learn", "/leader/analytics", "/career", "/mentors"];
 
 /** Signed-in area: redirects to login/onboarding, then shows the navy top bar and bottom tabs. */
@@ -43,8 +33,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const t = useT();
   const badges = useBadges(!!me?.onboarded);
   const unread: Record<string, number> = { "/messages": badges.messages + badges.requests, "/notifications": badges.notifications };
-  const label = (key: Key, href: string) => (unread[href] ? `${t(key)} (${unread[href]} new)` : t(key));
-
   useEffect(() => {
     if (!ready) return;
     if (!me) router.replace("/login");
@@ -64,83 +52,75 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   ];
 
   return (
-    <div className="min-h-dvh md:flex">
-      {/* Tablet and desktop: side navigation instead of the bottom tabs. */}
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-8 border-r border-line bg-gradient-to-b from-navy/40 via-surface light:from-navy/10 to-canvas px-4 py-6 md:flex">
-        <div className="flex items-start justify-between">
-        <Link href="/" aria-label="Mingle Bible home" className="px-2">
-          <Logo width={140} height={62} priority />
-        </Link>
-          <ThemeToggle />
+    <div className="min-h-dvh">
+      <header className="sticky top-0 z-40 flex min-h-16 items-center justify-between border-b border-line bg-surface px-3 sm:px-5">
+        <div className="flex w-auto items-center md:w-64 md:shrink-0">
+          <Link href="/" aria-label="Mingle Bible home"><Logo width={112} height={49} priority className="max-[380px]:!w-[88px] md:!w-[136px]" /></Link>
         </div>
-        <form action="/search" role="search" className="relative">
-          <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-slate" aria-hidden />
-          <input name="q" type="search" placeholder="Search Mingle Bible" aria-label="Search people, events, groups and posts"
-            className="block min-h-11 w-full rounded-full border border-line bg-canvas/70 pl-10 pr-4 text-sm text-ink placeholder:text-slate focus:border-orange focus:outline-none focus:ring-2 focus:ring-orange/25" />
-        </form>
-        <nav aria-label="Main" className="-mt-4">
-          <ul className="space-y-1">
-            {side.map(({ href, label, Icon }) => (
-              <li key={href}>
-                <Link
-                  href={href}
-                  aria-current={active(href) ? "page" : undefined}
-                  className={`flex min-h-11 items-center gap-3 rounded-full px-4 font-semibold transition ${active(href) ? "bg-orange text-on-accent gloss-accent" : "text-slate hover:bg-mist hover:text-ink"}`}
-                >
-                  <Icon className="size-5" aria-hidden /> <span className="flex-1">{t(label)}</span>
-                  {!!unread[href] && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{unread[href] > 99 ? "99+" : unread[href]}<span className="sr-only"> new</span></span>}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      </aside>
-
-      <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col md:max-w-5xl">
-        <header className="bar-glass sticky top-0 z-20 flex items-center justify-between border-b border-line px-4 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] md:hidden">
-          <Link href="/" aria-label="Mingle Bible home">
-            <Logo width={120} height={53} priority />
+        <div className="hidden max-w-xl flex-1 px-8 md:block">
+          <form action="/search" role="search" className="relative">
+            <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-slate" aria-hidden />
+            <input name="q" type="search" placeholder="Search people, events, groups and posts" aria-label="Search Mingle Bible"
+              className="block min-h-10 w-full rounded-full border border-line bg-canvas px-11 pr-4 text-sm text-ink placeholder:text-slate focus:border-orange focus:outline-none focus:ring-0 focus-visible:outline-none" />
+          </form>
+        </div>
+        <div className="flex items-center gap-0.5 md:gap-1">
+          <ThemeToggle className="max-[380px]:hidden" />
+          <Link href="/search" className="grid size-11 place-items-center rounded-full text-ink hover:bg-mist max-[380px]:size-9 md:hidden" aria-label="Search"><Search className="size-5" aria-hidden /></Link>
+          <Link href="/messages" className="relative grid size-11 place-items-center rounded-full text-ink hover:bg-mist max-[380px]:size-9" aria-label={t("messages")}>
+            <MessageCircle className="size-5" aria-hidden />
+            {!!unread["/messages"] && <span className="absolute right-0 top-0 grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1 text-[11px] font-bold text-white">{unread["/messages"] > 9 ? "9+" : unread["/messages"]}</span>}
           </Link>
-          <div className="flex items-center">
-            <ThemeToggle />
-            <Link href="/search" className="grid size-11 place-items-center rounded-full text-ink hover:bg-mist" aria-label="Search">
-              <Search className="size-6" aria-hidden />
-            </Link>
-            <Link href="/messages" className="relative grid size-11 place-items-center rounded-full text-ink hover:bg-mist" aria-label={label("messages", "/messages")}>
-              <MessageCircle className="size-6" aria-hidden /><Count n={unread["/messages"]} />
-            </Link>
-            <Link href="/notifications" className="relative grid size-11 place-items-center rounded-full text-ink hover:bg-mist" aria-label={label("notifications", "/notifications")}>
-              <Bell className="size-6" aria-hidden /><Count n={unread["/notifications"]} />
-            </Link>
-            <Link href="/profile" className="grid size-11 place-items-center rounded-full hover:bg-mist" aria-label={t("myProfile")}>
-              <Avatar name={me.display_name || me.first_name} photo={me.photo} size={32} />
-            </Link>
-          </div>
-        </header>
+          <Link href="/notifications" className="relative grid size-11 place-items-center rounded-full text-ink hover:bg-mist max-[380px]:size-9" aria-label={t("notifications")}>
+            <Bell className="size-5" aria-hidden />
+            {!!unread["/notifications"] && <span className="absolute right-0 top-0 grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1 text-[11px] font-bold text-white">{unread["/notifications"] > 9 ? "9+" : unread["/notifications"]}</span>}
+          </Link>
+          <Link href="/profile" className="grid size-11 place-items-center rounded-full hover:bg-mist max-[380px]:size-9" aria-label={t("myProfile")}>
+            <Avatar name={me.display_name || me.first_name} photo={me.photo} size={34} />
+          </Link>
+        </div>
+      </header>
 
-        <main className="flex-1 px-4 pb-28 pt-4 md:px-8 md:pb-10 md:pt-8">
-          {/* Lists use the full width on desktop; single items and forms stay at a readable width. */}
-          <div className={WIDE.includes(path) ? "" : "mx-auto max-w-2xl"}>{children}</div>
+      <div className="mx-auto min-h-[calc(100dvh-4rem)] max-w-[1680px] md:flex">
+        <aside className="sticky top-16 hidden h-[calc(100dvh-4rem)] w-64 shrink-0 border-r border-line bg-canvas px-4 py-5 md:block">
+          <nav aria-label="Main">
+            <ul className="space-y-1">
+              {side.map(({ href, label, Icon }) => (
+                <li key={href}>
+                  <Link href={href} aria-current={active(href) ? "page" : undefined}
+                    className={`flex min-h-11 items-center gap-3 rounded-lg border-l-[3px] px-3 font-semibold transition-colors ${active(href) ? "border-orange bg-surface text-ink" : "border-transparent text-slate hover:bg-surface hover:text-ink"}`}>
+                    <Icon className="size-5" aria-hidden /> <span className="flex-1">{t(label)}</span>
+                    {!!unread[href] && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{unread[href] > 99 ? "99+" : unread[href]}<span className="sr-only"> new</span></span>}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </aside>
+
+        <main className="mx-auto min-h-[calc(100dvh-4rem)] w-full max-w-[1240px] flex-1 px-3 pb-36 pt-4 sm:px-5 md:px-8 md:pb-10 md:pt-6">
+          <div className={WIDE.includes(path) ? "" : "mx-auto max-w-3xl"}>{children}</div>
         </main>
       </div>
 
-      <nav aria-label="Main" className="bar-glass fixed inset-x-0 bottom-0 z-20 mx-auto max-w-xl border-t border-line pb-[env(safe-area-inset-bottom)] md:hidden">
+      {/* Floating mobile dock with room around every edge and above the safe area. */}
+      <nav aria-label="Main" className="glass-rail fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto max-w-[440px] rounded-[24px] p-1.5 shadow-[0_12px_36px_-16px_rgb(0_0_0_/_0.8)] md:hidden">
         <ul className="grid grid-cols-5">
           {TABS.map(({ href, label, Icon, center }) => (
             <li key={href}>
               <Link
                 href={href}
                 aria-current={active(href) ? "page" : undefined}
-                className={`relative flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs font-semibold transition-colors ${active(href) ? "text-orange-deep" : "text-slate hover:text-ink"}`}
+                className={`relative flex min-h-[58px] flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-semibold transition-colors ${active(href) ? "text-orange-deep" : "text-slate hover:text-ink"}`}
               >
                 {center ? (
-                  <span className="-mt-7 grid size-14 place-items-center rounded-full bg-orange text-on-accent gloss-accent ring-4 ring-canvas">
-                    <Icon className="size-7" aria-hidden />
+                  <span className="-mt-8 mb-0.5 grid size-[58px] place-items-center rounded-[21px] bg-gradient-to-br from-[#ff9a4d] via-orange to-[#e85a12] text-on-accent shadow-[0_12px_28px_-12px_rgb(255_122_26_/_0.9)] ring-[5px] ring-canvas">
+                    <Icon className="size-6" aria-hidden />
                   </span>
                 ) : (
                   <>
-                    {active(href) && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-orange" aria-hidden />}
-                    <Icon className="size-6" aria-hidden />
+                    {active(href) && <span className="absolute top-1 h-1 w-1 rounded-full bg-orange" aria-hidden />}
+                    <Icon className="size-[21px]" aria-hidden />
                   </>
                 )}
                 {t(label)}
