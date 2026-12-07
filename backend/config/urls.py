@@ -1,11 +1,16 @@
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
-from django.urls import path
+from django.urls import include, path
+from rest_framework.routers import SimpleRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
 from accounts import views as accounts
+from events.views import EventViewSet
 from org import views as org
+
+router = SimpleRouter()
+router.register("events", EventViewSet, basename="event")
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -22,4 +27,5 @@ urlpatterns = [
     path("api/org/stakes/", org.StakeList.as_view()),
     path("api/org/wards/", org.WardList.as_view()),
     path("api/org/gathering-places/", org.GatheringPlaceList.as_view()),
+    path("api/", include(router.urls)),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)  # serves uploads only when DEBUG

@@ -1,17 +1,11 @@
-from io import BytesIO
-
-from django.core.files.base import ContentFile
 from django.utils import timezone
-from PIL import Image, ImageOps, UnidentifiedImageError
 from rest_framework import serializers
 
+from common.images import ImageUploadField
 from org.models import GatheringPlace, Ward
 
 from . import otp
 from .models import Interest, MemberApproval, User
-
-MAX_PHOTO_BYTES = 5 * 1024 * 1024
-PHOTO_SIZE = 512
 
 
 def is_adult(dob, today):
@@ -143,24 +137,7 @@ class OnboardingSerializer(serializers.Serializer):
 
 
 class PhotoSerializer(serializers.Serializer):
-    photo = serializers.FileField()
-
-    def validate_photo(self, f):
-        if f.size > MAX_PHOTO_BYTES:
-            raise serializers.ValidationError("Photo must be under 5 MB.")
-        try:
-            img = Image.open(f)
-            if img.format not in ("JPEG", "PNG", "WEBP"):
-                raise serializers.ValidationError("Use a JPG, PNG or WebP photo.")
-            img.load()
-        except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
-            raise serializers.ValidationError("That file is not a photo we can read.")
-        # Re-encoding drops EXIF (including GPS location); exif_transpose keeps the photo the right way up.
-        img = ImageOps.exif_transpose(img).convert("RGB")
-        img.thumbnail((PHOTO_SIZE, PHOTO_SIZE))
-        out = BytesIO()
-        img.save(out, "WEBP", quality=80)
-        return ContentFile(out.getvalue(), name="photo.webp")
+    photo = ImageUploadField(max_px=512)
 
 
 class PendingMemberSerializer(serializers.ModelSerializer):

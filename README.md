@@ -28,4 +28,10 @@ In dev, OTP codes are written to the server log instead of sent by SMS.
 | `GET /api/interests/` | Interest list |
 | `GET /api/approvals/` | Pending members in the leader's scope (phones masked) |
 | `POST /api/approvals/<user_id>/` `{decision, reason}` | Approve or reject (reason required to reject) |
+| `GET /api/events/` | Upcoming events I can see, 20 per page (`?from=&to=` YYYY-MM-DD, `?mine=1`, `?audience=ward\|stake\|gathering_place\|national`) |
+| `POST /api/events/`, `PATCH /api/events/<id>/` | Create / edit (leaders, in scope; `status` draft or published) |
+| `POST /api/events/<id>/cancel/`, `PUT .../cover/` | Cancel; upload cover image (1200 px WebP) |
+| `POST /api/events/<id>/register/`, `.../unregister/` | Register (confirmed, pending or waitlist) / cancel |
+| `GET /api/events/<id>/registrations/?status=` | Leader: who registered |
+| `POST /api/events/<id>/registrations/<reg_id>/decision/` `{approve}` | Leader: approve or reject a pending registration |
 | `/admin/` | Countries, regions, stakes, wards, gathering places, users, roles, audit log |

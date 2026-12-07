@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from common.images import replace_image
 from moderation.models import audit
 
 from . import otp
@@ -80,12 +81,8 @@ class MePhotoView(APIView):
     def put(self, request):
         s = PhotoSerializer(data=request.data)
         s.is_valid(raise_exception=True)
-        user = request.user
-        old = user.photo.name if user.photo else None
-        user.photo.save(s.validated_data["photo"].name, s.validated_data["photo"], save=True)
-        if old:
-            user.photo.storage.delete(old)
-        return Response(MeSerializer(user, context={"request": request}).data)
+        replace_image(request.user, "photo", s.validated_data["photo"])
+        return Response(MeSerializer(request.user, context={"request": request}).data)
 
 
 class OnboardingView(APIView):

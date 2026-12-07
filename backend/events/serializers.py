@@ -1,0 +1,92 @@
+from urllib.parse import quote
+
+from django.conf import settings
+from django.utils import timezone
+from rest_framework import serializers
+
+from common.images import ImageUploadField
+from org.models import GatheringPlace
+
+from .models import Event, Registration
+from .rules import can_manage_audience
+
+
+class EventSerializer(serializers.ModelSerializer):
+    """Read and write. Computed fields come from annotations added in EventViewSet.get_queryset."""
+
+    gathering_place = serializers.PrimaryKeyRelatedField(queryset=GatheringPlace.objects.filter(is_active=True))
+    gathering_place_name = serializers.CharField(source="gathering_place.name", read_only=True)
+    organizer = serializers.CharField(source="created_by.display_name", read_only=True)
+    status = serializers.ChoiceField(choices=[Event.Status.DRAFT, Event.Status.PUBLISHED], required=False)
+    confirmed_count = serializers.IntegerField(read_only=True)
+    spots_left = serializers.SerializerMethodField()
+    my_registration = serializers.CharField(read_only=True, allow_null=True)
+    can_manage = serializers.BooleanField(read_only=True)
+    share_url = serializers.SerializerMethodField()
+    whatsapp_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Event
+        fields = [
+            "id", "title", "description", "gathering_place", "gathering_place_name",
+            "audience_scope", "audience_scope_id", "friends_welcome",
+            "starts_at", "ends_at", "venue_name", "venue_address", "map_url",
+            "capacity", "registration_deadline", "requires_approval", "cost_text", "requirements",
+            "cover_image", "status", "organizer",
+            "confirmed_count", "spots_left", "my_registration", "can_manage", "share_url", "whatsapp_url",
+        ]
+        read_only_fields = ["cover_image"]
+        extra_kwargs = {"capacity": {"min_value": 1}}
+
+    def get_spots_left(self, event):
+        if event.capacity is None:
+            return None
+        return max(event.capacity - getattr(event, "confirmed_count", 0), 0)
+
+    def get_share_url(self, event):
+        return f"{settings.FRONTEND_URL}/events/{event.id}"
+
+    def get_whatsapp_url(self, event):
+        when = timezone.localtime(event.starts_at).strftime("%a %d %b, %H:%M")
+        return "https://wa.me/?text=" + quote(f"{event.title} ({when})\n{self.get_share_url(event)}")
+
+    def validate(self, data):
+        get = lambda f: data.get(f, getattr(self.instance, f, None))  # noqa: E731  (PATCH: fall back to saved values)
+        if self.instance and self.instance.status in (Event.Status.CANCELLED, Event.Status.COMPLETED):
+            raise serializers.ValidationError("A cancelled or completed event can't be edited.")
+        if get("ends_at") <= get("starts_at"):
+            raise serializers.ValidationError({"ends_at": "The event must end after it starts."})
+        deadline = get("registration_deadline")
+        if deadline and deadline > get("starts_at"):
+            raise serializers.ValidationError({"registration_deadline": "Registration must close before the event starts."})
+        if not self.instance and get("starts_at") <= timezone.now():
+            raise serializers.ValidationError({"starts_at": "Choose a time in the future."})
+        user = self.context["request"].user
+        if "audience_scope" in data or "audience_scope_id" in data:
+            if not can_manage_audience(user, get("audience_scope"), get("audience_scope_id")):
+                raise serializers.ValidationError({"audience_scope": "You can't create events for this audience."})
+        return data
+
+
+class CoverSerializer(serializers.Serializer):
+    cover_image = ImageUploadField(max_px=1200)
+
+
+class RegistrationSerializer(serializers.ModelSerializer):
+    """Leader view of who registered. Phone shown only if the person allowed it."""
+
+    name = serializers.CharField(source="user.display_name")
+    membership_type = serializers.CharField(source="user.membership_type")
+    ward = serializers.CharField(source="user.ward.name", default=None)
+    phone = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Registration
+        fields = ["id", "status", "name", "membership_type", "ward", "phone", "created_at", "updated_at"]
+
+    def get_phone(self, reg):
+        return reg.user.phone if reg.user.privacy_show_phone else None
+
+
+class DecisionSerializer(serializers.Serializer):
+    approve = serializers.BooleanField()

@@ -22,6 +22,7 @@ INSTALLED_APPS = [
     "org",
     "accounts",
     "moderation",
+    "events",
 ]
 
 MIDDLEWARE = [
@@ -94,6 +95,9 @@ SIMPLE_JWT = {
     "REFRESH_TOKEN_LIFETIME": timedelta(days=30),
     "ROTATE_REFRESH_TOKENS": True,
 }
+
+# Used to build share links (WhatsApp etc.)
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:3000").rstrip("/")
 
 # OTP (see accounts/otp.py)
 OTP_TTL_SECONDS = 300
