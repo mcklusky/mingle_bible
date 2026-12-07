@@ -182,3 +182,12 @@ The app is dark-first: deep navy-charcoal canvas (`#0C1322`), surfaces `#141E33`
 The one glossy signature is `gloss-accent` on primary actions (top highlight plus an ember underglow), with `gloss-navy` for navy marks such as the event date badge. Sticky bars use a mostly opaque `bar-glass` with light blur. There are no glass content panels. Page loads show skeleton rows; offline errors say so with their own icon; all motion is behind `motion-safe` or the reduced-motion rule. Fonts are unchanged (Montserrat display, Inter body) and the white logo is used throughout.
 
 **Light mode** (added the same day): Profile → Appearance offers Dark (default), Light, or Match my phone, saved per device in `localStorage` (`mb.theme`). An inline script in `<head>` sets `data-theme` before first paint, so there's no flash; the light palette is the `.theme-light` token set. The logo switches between the white and navy files with CSS.
+
+## 039 — Social-network conveniences and a working leader dashboard
+
+Borrowed patterns members already know from Facebook, built on our own data rules:
+- **Search** (`GET /api/search/?q=`, at least 2 characters): up to 5 each of people, events, groups, classes and posts. It reuses the existing visibility rules, so it never shows anything the person couldn't open directly. The sidebar search box and the mobile search icon both lead to `/search`.
+- **Unread badges** (`GET /api/badges/`): notification, message and connection-request counts on the bell and chat icons. Polled every 60 seconds only while the tab is visible, and on navigation, which is cheap on mobile data.
+- **Feed**: a "What's on your mind?" composer that expands on focus, a reaction summary, an action row (react, comment, share via the phone's share sheet or copy link), the latest two comments inline (prefetched, so there's no N+1), and an inline reply box.
+
+**Leader dashboard** (`GET /api/leader/dashboard/`, event managers only): cards for items needing action (only non-zero ones; the rest collapse into a single "nothing waiting" line to keep mobile uncluttered), week-over-week trends for registrations, check-ins and sign-ups, upcoming events with fill bars and quick edits (change capacity, publish a draft, cancel; all through the existing event endpoints and their permission checks), a recent-activity feed, a tools grid, and a turnout table for recent events. Moderator-only leaders see just the tools.

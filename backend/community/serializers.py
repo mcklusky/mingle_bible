@@ -31,14 +31,19 @@ class PostSerializer(serializers.ModelSerializer):
     comment_count = serializers.IntegerField(read_only=True)
     reactions = serializers.SerializerMethodField()
     my_reaction = serializers.CharField(read_only=True, allow_null=True)
+    latest_comments = serializers.SerializerMethodField()
 
     class Meta:
         model = Post
         fields = [
             "id", "feed_type", "feed_id", "author", "topic", "title", "text", "images", "upload_images", "status",
-            "is_announcement", "is_pinned", "comment_count", "reactions", "my_reaction", "created_at",
+            "is_announcement", "is_pinned", "comment_count", "reactions", "my_reaction", "latest_comments", "created_at",
         ]
         read_only_fields = ["status", "is_pinned"]
+
+    def get_latest_comments(self, post):
+        latest = getattr(post, "latest_comments", [])
+        return CommentSerializer(list(reversed(latest)), many=True, context=self.context).data
 
     def get_reactions(self, post):
         return {t: getattr(post, f"n_{t}", 0) for t in Reaction.Type.values}

@@ -93,6 +93,7 @@ export type Post = {
   comment_count: number;
   reactions: Record<ReactionType, number>;
   my_reaction: ReactionType | null;
+  latest_comments: Comment[];
   created_at: string;
 };
 

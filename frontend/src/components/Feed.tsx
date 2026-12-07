@@ -1,12 +1,12 @@
 "use client";
 
-import { Flag, ImagePlus, Megaphone, MessageCircle, Pin, X } from "lucide-react";
+import { Flag, ImagePlus, Megaphone, MessageCircle, Pin, SendHorizontal, Share2, X } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 
 import { api, ApiError } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
-import type { FeedPage, Post, ReactionType } from "@/lib/types";
+import type { Comment, FeedPage, Post, ReactionType } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 
 import { useAuth } from "./Providers";
@@ -81,6 +81,7 @@ function Composer({ feedType, feedId, canAnnounce, onPosted }: {
   const [announce, setAnnounce] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "info" | "warn"; text: string }>();
+  const [open, setOpen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
   if (!me || me.status === "pending" || me.status === "suspended") return null;
@@ -100,6 +101,7 @@ function Composer({ feedType, feedId, canAnnounce, onPosted }: {
       setText("");
       setFiles([]);
       setAnnounce(false);
+      setOpen(false);
       if (post.status === "pending_review") setMsg({ tone: "info", text: "Thanks! A leader will check your post before others see it." });
       onPosted();
     } catch (err) {
@@ -112,10 +114,13 @@ function Composer({ feedType, feedId, canAnnounce, onPosted }: {
   return (
     <Card as="section">
       <form onSubmit={submit} className="space-y-3">
-        <label htmlFor="composer" className="sr-only">Write a post</label>
-        <textarea id="composer" rows={2} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)}
-          placeholder="Share something with the community…"
-          className="block w-full resize-none rounded-xl border border-line px-3 py-2 text-base focus:border-navy focus:outline-none" />
+        <div className="flex items-start gap-3">
+          <Avatar name={me.display_name || me.first_name} photo={me.photo} />
+          <label htmlFor="composer" className="sr-only">Write a post</label>
+          <textarea id="composer" rows={open || text ? 3 : 1} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} onFocus={() => setOpen(true)}
+            placeholder={`What's on your mind, ${me.first_name || me.display_name}?`}
+            className="block min-h-11 w-full resize-none rounded-3xl border border-line bg-canvas/70 px-4 py-2.5 text-base text-ink placeholder:text-slate focus:border-orange focus:outline-none focus:ring-2 focus:ring-orange/25" />
+        </div>
         {files.length > 0 && (
           <ul className="flex flex-wrap gap-2">
             {files.map((f, i) => (
@@ -128,7 +133,7 @@ function Composer({ feedType, feedId, canAnnounce, onPosted }: {
             ))}
           </ul>
         )}
-        <div className="flex items-center gap-2">
+        <div className={`flex items-center gap-2 border-t border-line pt-2 ${open || text || files.length ? "" : "hidden"}`}>
           <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden
             onChange={(e) => setFiles([...files, ...Array.from(e.target.files ?? [])].slice(0, 4))} />
           <button type="button" onClick={() => fileInput.current?.click()} disabled={files.length >= 4}
@@ -155,6 +160,33 @@ export function PostCard({ post, onRemoved, full }: { post: Post; onRemoved?: ()
   const { me } = useAuth();
   const [p, setP] = useState(post);
   const [reporting, setReporting] = useState(false);
+  const [comments, setComments] = useState<Comment[]>(post.latest_comments ?? []);
+  const [reply, setReply] = useState("");
+  const [replyError, setReplyError] = useState<string>();
+  const [shared, setShared] = useState(false);
+  const replyInput = useRef<HTMLInputElement>(null);
+
+  async function sendReply(e: React.FormEvent) {
+    e.preventDefault();
+    if (!reply.trim()) return;
+    setReplyError(undefined);
+    try {
+      const c = await api<Comment>(`/api/posts/${p.id}/comments/`, { body: { text: reply.trim() } });
+      setComments([...comments, c].slice(-3));
+      setP({ ...p, comment_count: p.comment_count + 1 });
+      setReply("");
+    } catch (err) {
+      setReplyError(err instanceof ApiError ? err.message : "Couldn't send your comment.");
+    }
+  }
+
+  async function share() {
+    const url = `${location.origin}/posts/${p.id}`;
+    try {
+      if (navigator.share) await navigator.share({ title: p.title || "Mingle Bible", url });
+      else { await navigator.clipboard.writeText(url); setShared(true); setTimeout(() => setShared(false), 2000); }
+    } catch { /* share sheet dismissed */ }
+  }
 
   async function react(type: ReactionType) {
     const removing = p.my_reaction === type;
@@ -178,6 +210,7 @@ export function PostCard({ post, onRemoved, full }: { post: Post; onRemoved?: ()
 
   const mine = me?.id === p.author.id;
   const canReact = me?.status === "active" || me?.status === "limited";
+  const totalReactions = REACTIONS.reduce((n, r) => n + p.reactions[r.type], 0);
 
   return (
     <Card as="li" className={p.is_announcement ? "ring-2 ring-orange/50" : ""}>
@@ -206,27 +239,73 @@ export function PostCard({ post, onRemoved, full }: { post: Post; onRemoved?: ()
           ))}
         </div>
       )}
-      <div className="mt-3 flex flex-wrap items-center gap-1">
+      {(totalReactions > 0 || p.comment_count > 0) && (
+        <div className="mt-3 flex items-center justify-between gap-2 text-sm text-slate">
+          <span className="flex items-center gap-1">
+            {totalReactions > 0 && <><span aria-hidden>{REACTIONS.filter((r) => p.reactions[r.type] > 0).map((r) => r.emoji).join("")}</span> {totalReactions}<span className="sr-only"> reactions</span></>}
+          </span>
+          {p.comment_count > 0 && (full ? <span>{p.comment_count} {p.comment_count === 1 ? "comment" : "comments"}</span>
+            : <Link href={`/posts/${p.id}`} className="hover:text-ink hover:underline">{p.comment_count} {p.comment_count === 1 ? "comment" : "comments"}</Link>)}
+        </div>
+      )}
+      <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-line pt-2">
         {REACTIONS.map((r) => (
           <button key={r.type} type="button" disabled={!canReact} onClick={() => react(r.type)} aria-pressed={p.my_reaction === r.type}
             aria-label={`${r.label} (${p.reactions[r.type]})`}
-            className={`flex min-h-9 items-center gap-1 rounded-full px-2.5 text-sm ${p.my_reaction === r.type ? "bg-navy/10 font-semibold" : "hover:bg-mist"}`}>
+            className={`flex min-h-10 items-center gap-1 rounded-full px-2.5 text-sm transition ${p.my_reaction === r.type ? "bg-orange/15 font-semibold text-orange-deep ring-1 ring-orange/30" : "hover:bg-mist"}`}>
             <span aria-hidden>{r.emoji}</span>{p.reactions[r.type] > 0 && <span>{p.reactions[r.type]}</span>}
           </button>
         ))}
-        {!full && (
-          <Link href={`/posts/${p.id}`} className="ml-auto flex min-h-9 items-center gap-1 rounded-full px-2.5 text-sm text-slate hover:bg-mist">
-            <MessageCircle className="size-4" aria-hidden /> {p.comment_count}<span className="sr-only"> comments</span>
-          </Link>
-        )}
-        {mine ? (
-          <button type="button" onClick={remove} className={`min-h-9 rounded-full px-2.5 text-sm text-slate hover:bg-mist ${full ? "ml-auto" : ""}`}>Delete</button>
-        ) : (
-          <button type="button" onClick={() => setReporting(true)} aria-label="Report post" className={`grid size-9 place-items-center rounded-full text-slate hover:bg-mist ${full ? "ml-auto" : ""}`}>
-            <Flag className="size-4" aria-hidden />
+        <span className="ml-auto flex items-center">
+          {!full && canReact && p.status === "visible" && (
+            <button type="button" onClick={() => replyInput.current?.focus()} className="flex min-h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-slate hover:bg-mist hover:text-ink">
+              <MessageCircle className="size-4" aria-hidden /> Comment
+            </button>
+          )}
+          <button type="button" onClick={share} className="flex min-h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-slate hover:bg-mist hover:text-ink">
+            <Share2 className="size-4" aria-hidden /> {shared ? "Link copied" : "Share"}
           </button>
-        )}
+          {mine ? (
+            <button type="button" onClick={remove} className="min-h-10 rounded-full px-3 text-sm text-slate hover:bg-mist hover:text-ink">Delete</button>
+          ) : (
+            <button type="button" onClick={() => setReporting(true)} aria-label="Report post" className="grid size-10 place-items-center rounded-full text-slate hover:bg-mist hover:text-ink">
+              <Flag className="size-4" aria-hidden />
+            </button>
+          )}
+        </span>
       </div>
+      {!full && (
+        <div className="mt-1 space-y-2">
+          {p.comment_count > comments.length && comments.length > 0 && (
+            <Link href={`/posts/${p.id}`} className="block text-sm font-semibold text-slate hover:text-ink">View all {p.comment_count} comments</Link>
+          )}
+          {comments.length > 0 && (
+            <ul className="space-y-2">
+              {comments.map((c) => (
+                <li key={c.id} className="flex items-start gap-2">
+                  <Avatar name={c.author.display_name} photo={c.author.photo} size={28} />
+                  <div className="min-w-0 rounded-2xl bg-mist px-3 py-2">
+                    <p className="text-sm font-semibold">{c.author.display_name}</p>
+                    <p className="whitespace-pre-line break-words text-sm">{c.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {canReact && p.status === "visible" && me && (
+            <form onSubmit={sendReply} className="flex items-center gap-2">
+              <Avatar name={me.display_name || me.first_name} photo={me.photo} size={28} />
+              <label htmlFor={`reply-${p.id}`} className="sr-only">Write a comment</label>
+              <input id={`reply-${p.id}`} ref={replyInput} value={reply} onChange={(e) => setReply(e.target.value)} maxLength={1000}
+                placeholder="Write a comment…" className="min-h-10 flex-1 rounded-full border border-line bg-canvas/70 px-4 text-sm text-ink placeholder:text-slate focus:border-orange focus:outline-none focus:ring-2 focus:ring-orange/25" />
+              <button type="submit" disabled={!reply.trim()} aria-label="Send comment" className="grid size-10 place-items-center rounded-full text-orange-deep hover:bg-mist disabled:opacity-40">
+                <SendHorizontal className="size-5" aria-hidden />
+              </button>
+            </form>
+          )}
+          {replyError && <p role="alert" className="text-sm text-red-300">{replyError}</p>}
+        </div>
+      )}
       {reporting && <ReportForm targetType="post" targetId={p.id} onClose={() => setReporting(false)} />}
     </Card>
   );

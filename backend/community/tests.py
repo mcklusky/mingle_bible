@@ -172,3 +172,14 @@ class ModerationTests(FeedFixture):
         pid = self.post(self.m_a1, Post.Feed.WARD, self.a1.id).json()["id"]
         self.assertEqual(self.act(self.stake_leader, "post", pid, "hide").status_code, 200)
         self.assertEqual(self.act(self.gp_admin, "post", pid, "restore").status_code, 404)  # GP admin: GP feeds only
+
+
+class CommentPreviewTests(FeedFixture):
+    def test_feed_includes_two_latest_comments_oldest_first(self):
+        from .models import Comment
+        post = Post.objects.create(author=self.m_a1, feed_type="gathering_place", feed_id=self.gp.id, text="Hello")
+        for t in ("first", "second", "third"):
+            Comment.objects.create(post=post, author=self.m_a2, text=t)
+        Comment.objects.create(post=post, author=self.m_a2, text="hidden", status="hidden")
+        row = self.client_for(self.m_a1).get(f"/api/posts/?feed_type=gathering_place&feed_id={self.gp.id}").json()["results"][0]
+        self.assertEqual([c["text"] for c in row["latest_comments"]], ["second", "third"])

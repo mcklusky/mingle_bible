@@ -1,7 +1,7 @@
 import uuid
 
 from django.db import transaction
-from django.db.models import Count, OuterRef, Q, Subquery
+from django.db.models import Count, OuterRef, Prefetch, Q, Subquery
 from django.shortcuts import get_object_or_404
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
@@ -62,7 +62,11 @@ class PostViewSet(mixins.CreateModelMixin, mixins.DestroyModelMixin, viewsets.Re
         return (
             rules.visible_posts(user)
             .select_related("author")
-            .prefetch_related("images")
+            .prefetch_related("images", Prefetch(  # newest two comments, for the preview under each post
+                "comments",
+                queryset=Comment.objects.filter(status=ContentStatus.VISIBLE).select_related("author").order_by("-created_at")[:2],
+                to_attr="latest_comments",
+            ))
             .annotate(
                 comment_count=Count("comments", filter=visible_comments, distinct=True),
                 my_reaction=Subquery(Reaction.objects.filter(post=OuterRef("pk"), user=user).values("type")[:1]),
