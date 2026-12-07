@@ -3,13 +3,14 @@
 @custom-variant light (&:where([data-theme="light"], [data-theme="light"] *, .theme-light, .theme-light *));
 
 /*
- * Brand palette, Facebook-style structure (decision 043). One rule: blue does, orange marks.
+ * Brand palette, Facebook-style structure (decision 043), all-blue accents (decision 044). Deep blue does, sky blue marks.
+ * The `orange*` token names are kept so every screen moved together; they now hold blues. Only the logo is orange.
  *   canvas / surface / mist   three navy steps, like Facebook's three greys: page, cards, raised fills
  *   ink      primary text (15:1)      slate    secondary text (>= 8:1 on surface, readable outdoors)
  *   navy     royal blue #0047AB: primary buttons, my chat bubbles, brand badges (white text, 8.4:1)
  *   link     blue for links and secondary-button text on the current surface
- *   orange   burnt orange: selected chips and tabs, the QR button, focus ring; text on it is `on-accent`
- *   orange-deep  orange for small text and icons
+ *   orange   (sky blue) selected chips and tabs, the QR button, focus ring; text on it is `on-accent`
+ *   orange-deep  (light blue) small highlight text and icons
  */
 @theme {
   --color-canvas: #030f28;
@@ -21,8 +22,8 @@
   --color-navy: #0047ab;
   --color-navy-soft: #0058d6;
   --color-link: #66a5ff;
-  --color-orange: #f96800;
-  --color-orange-deep: #ff9042;
+  --color-orange: #4290ff;
+  --color-orange-deep: #89b8ff;
   --color-on-accent: #030f28;
   --color-data: #89b8ff; /* single-series charts: light royal blue that reads on navy */
   --font-sans: var(--font-inter), system-ui, sans-serif;
@@ -37,7 +38,8 @@
   color-scheme: light;
   --glow: rgb(0 71 171 / 0.06);
   --color-data: #0047ab;
-  --color-on-accent: #030f28;
+  --color-orange: #1157e8;
+  --color-on-accent: #ffffff;
   /* Status text tuned for dark surfaces is too pale on white: map it back to the deep shades. */
   --color-red-300: #b91c1c;
   --color-emerald-300: #047857;
@@ -50,7 +52,7 @@
   --color-navy: #0047ab;
   --color-navy-soft: #003b8e;
   --color-link: #0047ab;
-  --color-orange-deep: #a34400;
+  --color-orange-deep: #0047ab;
   --shadow-card: none;
   --radius-card: 16px;
   color: var(--color-ink);
@@ -129,7 +131,7 @@ body {
 }
 
 ::selection {
-  background: rgb(249 104 0 / 0.35);
+  background: rgb(66 144 255 / 0.35);
 }
 
 :focus-visible:not(input):not(textarea):not(select) {

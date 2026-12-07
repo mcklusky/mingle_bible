@@ -226,3 +226,7 @@ The palette comes from the owner's reference (burnt orange #CC5500, royal blue #
 - **Orange marks:** selected chips and tabs, the active-nav bar, the QR button, the progress bar, the focus ring and small highlight text (`#FF9042` dark / `#A34400` light). Orange fills carry dark navy text (6.4:1); white on orange fails contrast.
 - **Light mode** follows Facebook's light layout: a cool canvas `#EEF1F7`, white cards and navy ink.
 - Every text/background pair was checked against WCAG AA. The `theme-color`, manifest and offline page match. The light-mode login footer was hard-coded white (invisible) and now uses the secondary text token.
+
+## 044 — All-blue accents
+
+At the owner's request the orange highlights became blue, so the app is navy and blue, and only the logo stays orange. Primary buttons stay deep royal blue (`#0047AB`, white text). Highlights (selected chips and tabs, the active-nav bar, the QR button, progress bars, the focus ring) use sky blue `#4290FF` with navy text (6.0:1) in dark mode, and `#1157E8` with white text (5.9:1) in light mode. Small highlight text is `#89B8FF` dark (8.5:1) and `#0047AB` light (6.9:1). The two shades of blue are far enough apart that a selected chip never looks like a button. The token names `orange*` were kept to avoid touching 100+ class names; `globals.css` notes that they now hold blues.
