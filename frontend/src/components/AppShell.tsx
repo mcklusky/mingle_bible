@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 import { Logo } from "@/components/Logo";
+import { ThemeToggle } from "@/components/ThemePicker";
 
 import { type Key, useT } from "@/lib/i18n";
 import { hasLeaderTools } from "@/lib/roles";
@@ -52,9 +53,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-dvh md:flex">
       {/* Tablet and desktop: side navigation instead of the bottom tabs. */}
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-8 border-r border-line bg-gradient-to-b from-navy/40 via-surface light:from-navy/10 to-canvas px-4 py-6 md:flex">
+        <div className="flex items-start justify-between">
         <Link href="/" aria-label="Mingle Bible home" className="px-2">
           <Logo width={140} height={62} priority />
         </Link>
+          <ThemeToggle />
+        </div>
         <nav aria-label="Main">
           <ul className="space-y-1">
             {side.map(({ href, label, Icon }) => (
@@ -78,6 +82,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Logo width={120} height={53} priority />
           </Link>
           <div className="flex items-center">
+            <ThemeToggle />
             <Link href="/messages" className="grid size-11 place-items-center rounded-full text-ink hover:bg-mist" aria-label={t("messages")}>
               <MessageCircle className="size-6" aria-hidden />
             </Link>

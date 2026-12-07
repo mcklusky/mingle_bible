@@ -29,3 +29,15 @@ export function ThemePicker() {
     </fieldset>
   );
 }
+
+/** One-tap switch for the top bar and sidebar: flips between dark and light. */
+export function ThemeToggle({ className = "" }: { className?: string }) {
+  const [light, setLight] = useState(() => typeof document !== "undefined" && document.documentElement.dataset.theme === "light");
+  const flip = () => { saveTheme(light ? "dark" : "light"); setLight(!light); };
+  return (
+    <button type="button" onClick={flip} aria-label={light ? "Switch to dark mode" : "Switch to light mode"}
+      className={`grid size-11 place-items-center rounded-full text-ink hover:bg-mist ${className}`}>
+      {light ? <Moon className="size-6" aria-hidden /> : <Sun className="size-6" aria-hidden />}
+    </button>
+  );
+}
