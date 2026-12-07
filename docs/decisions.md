@@ -119,3 +119,10 @@ Lessons show their outline to everyone but their notes only to learners; lesson 
 Certificates are issued when the teacher marks a learner finished; `/certificates/<code>` is a public, printable verification page.
 Class discussion reuses the feed as a `course` feed type (community/rules.py), so posting, reports and moderation work unchanged.
 Navigation: bottom tabs are now Home, Events, My QR, Learn, Groups; the profile moved to the top bar on phones.
+
+## 027 — Private messaging (R2) (2026-12-07)
+
+New `messaging` app following 07-Safety §5. People connect first (request → accept); only connected people can message. Friends (`limited`) can send requests only after attending an event but can always accept. Requests can be declined; blocking ends the connection and hides both people from each other everywhere in messaging. At most 20 new requests a day.
+One `Conversation` per pair (ordered ids, unique). The chat polls every 15 s only while open and visible (low data); there is no websocket server. A new-message notification is created only if there isn't already an unread one for that chat.
+Reporting: only the receiver can report a message. Moderators of the sender's ward or gathering place see just the reported message (never the whole conversation), can remove it, and can warn or suspend the sender. Private messages are not browsable in Django admin.
+Account deletion removes connections and blocks and blanks the person's sent messages; data download includes connections and sent messages.

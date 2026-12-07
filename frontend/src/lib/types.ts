@@ -198,3 +198,11 @@ export type CourseProgress = {
   quizzes_passed: number; quizzes_total: number; status: EnrollmentStatus | null; certificate: string | null;
 };
 export type Certificate = { code: string; name: string; course: string; gathering_place: string; created_at: string };
+
+// ---------- Messaging (R2) ----------
+export type PersonWithConnection = Person & { connection: "connected" | "requested" | "incoming" | null };
+export type ConnectionRow = { id: UUID; user: Person; since: string };
+export type Connections = { connected: ConnectionRow[]; incoming: ConnectionRow[]; outgoing: ConnectionRow[]; can_request: boolean };
+export type ChatMessage = { id: UUID; mine: boolean; text: string; hidden: boolean; created_at: string; read: boolean };
+export type ConversationRow = { user: Person; last: ChatMessage | null; unread: number; connected: boolean };
+export type ThreadData = { user: Person; connected: boolean; messages: ChatMessage[]; more: boolean };

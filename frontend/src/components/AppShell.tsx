@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, BookOpen, CalendarDays, Home, QrCode, ShieldCheck, User, Users } from "lucide-react";
+import { Bell, BookOpen, CalendarDays, Home, MessageCircle, QrCode, ShieldCheck, User, Users } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -39,6 +39,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const side = [
     ...TABS,
+    { href: "/messages", label: "Messages", Icon: MessageCircle },
     { href: "/notifications", label: "Notifications", Icon: Bell },
     { href: "/profile", label: "Me", Icon: User },
     ...(hasLeaderTools(me) ? [{ href: "/leader", label: "Leader tools", Icon: ShieldCheck }] : []),
@@ -74,6 +75,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Image src="/logo-white.webp" alt="Mingle Bible" width={120} height={53} priority />
           </Link>
           <div className="flex items-center">
+            <Link href="/messages" className="grid size-11 place-items-center rounded-full text-white hover:bg-white/10" aria-label="Messages">
+              <MessageCircle className="size-6" aria-hidden />
+            </Link>
             <Link href="/notifications" className="grid size-11 place-items-center rounded-full text-white hover:bg-white/10" aria-label="Notifications">
               <Bell className="size-6" aria-hidden />
             </Link>

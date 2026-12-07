@@ -1,0 +1,83 @@
+from django.conf import settings
+from django.db import models
+from django.db.models import F, Q
+
+from moderation.models import Report
+from org.models import TimeStamped
+
+USER = settings.AUTH_USER_MODEL
+
+
+class Connection(TimeStamped):
+    """A request from one person to another; once accepted they can message (07-Safety §5)."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending"
+        ACCEPTED = "accepted"
+        DECLINED = "declined"
+
+    requester = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="connections_sent")
+    addressee = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="connections_received")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["requester", "addressee"], name="one_connection_per_pair_direction"),
+            models.CheckConstraint(condition=~Q(requester=F("addressee")), name="no_self_connection"),
+        ]
+
+
+class Block(TimeStamped):
+    blocker = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="blocks_made")
+    blocked = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="blocked_by")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["blocker", "blocked"], name="one_block_per_pair")]
+
+
+class Conversation(TimeStamped):
+    """Always between two people. user_a has the smaller id so each pair has one conversation."""
+
+    user_a = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="+")
+    user_b = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="+")
+    last_message_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user_a", "user_b"], name="one_conversation_per_pair"),
+            models.CheckConstraint(condition=Q(user_a__lt=F("user_b")), name="conversation_pair_ordered"),
+        ]
+
+    def other(self, user):
+        return self.user_b if self.user_a_id == user.id else self.user_a
+
+
+class Message(TimeStamped):
+    conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE, related_name="messages")
+    sender = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="messages_sent")
+    text = models.TextField()
+    read_at = models.DateTimeField(null=True, blank=True)
+    hidden = models.BooleanField(default=False, help_text="Hidden by a moderator after a report")
+
+    class Meta:
+        ordering = ["created_at"]
+        indexes = [models.Index(fields=["conversation", "created_at"])]
+
+
+class MessageReport(TimeStamped):
+    """A reported message. Moderators see only the reported message, never the whole conversation."""
+
+    class Status(models.TextChoices):
+        OPEN = "open"
+        ACTIONED = "actioned"
+        DISMISSED = "dismissed"
+
+    message = models.ForeignKey(Message, on_delete=models.CASCADE, related_name="reports")
+    reporter = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="message_reports")
+    reason = models.CharField(max_length=20, choices=Report.Reason.choices)
+    text = models.TextField(blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
+    handled_by = models.ForeignKey(USER, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["message", "reporter"], name="one_report_per_message")]

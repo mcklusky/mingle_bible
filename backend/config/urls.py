@@ -12,6 +12,7 @@ from community.groups import GroupViewSet
 from community.views import CommentDetail, PostViewSet
 from events.views import EventReportList, EventViewSet
 from learning import views as learning
+from messaging import views as messaging
 from moderation import views as moderation
 from notifications import views as notifications
 from org import views as org
@@ -54,11 +55,21 @@ urlpatterns = [
     path("api/moderation/queue/", moderation.Queue.as_view()),
     path("api/moderation/reports/<uuid:report_id>/dismiss/", moderation.DismissReport.as_view()),
     path("api/moderation/users/<uuid:user_id>/", moderation.UserAction.as_view()),
+    path("api/moderation/messages/", messaging.MessageReportQueue.as_view()),
+    path("api/moderation/messages/<uuid:pk>/", messaging.MessageReportQueue.as_view()),
     path("api/moderation/<str:target_type>/<uuid:target_id>/", moderation.ContentAction.as_view()),
     path("api/notifications/", notifications.NotificationList.as_view()),
     path("api/notifications/read/", notifications.MarkRead.as_view()),
     path("api/notifications/push/", notifications.PushSubscriptionView.as_view()),
     path("api/reports/events/", EventReportList.as_view()),
+    path("api/people/", messaging.People.as_view()),
+    path("api/connections/", messaging.Connections.as_view()),
+    path("api/connections/<uuid:pk>/", messaging.ConnectionDetail.as_view()),
+    path("api/blocks/", messaging.Blocks.as_view()),
+    path("api/blocks/<uuid:user_id>/", messaging.Blocks.as_view()),
+    path("api/conversations/", messaging.ConversationList.as_view()),
+    path("api/conversations/<uuid:user_id>/", messaging.Thread.as_view()),
+    path("api/messages/<uuid:pk>/report/", messaging.ReportMessage.as_view()),
     path("api/rota/", learning.MyRota.as_view()),
     path("api/me/certificates/", learning.MyCertificates.as_view()),
     path("api/certificates/<str:code>/", learning.VerifyCertificate.as_view()),

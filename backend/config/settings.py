@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     "community",
     "notifications",
     "learning",
+    "messaging",
 ]
 
 MIDDLEWARE = [

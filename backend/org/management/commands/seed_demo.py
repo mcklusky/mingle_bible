@@ -79,4 +79,8 @@ class Command(BaseCommand):
             Question.objects.create(quiz=quiz, text="Where did Lehi's family start?", choices=["Zarahemla", "Jerusalem"], answer=1, order=1)
         Enrollment.objects.get_or_create(course=course, user=member, defaults={"status": Enrollment.Status.ENROLLED})
 
+        from messaging.models import Connection
+
+        Connection.objects.get_or_create(requester=leader, addressee=member, defaults={"status": Connection.Status.ACCEPTED})
+
         self.stdout.write(self.style.SUCCESS(f"Demo data ready. Leader login: {LEADER_PHONE}, member: +233200000003 (code is printed in the server log)."))

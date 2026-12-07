@@ -6,6 +6,7 @@ from django.utils import timezone
 from community.models import Comment, ContentStatus, GroupMembership, Post, PostImage
 from events import rules as event_rules
 from events.models import Registration
+from messaging.models import Block, Connection, Message
 
 from .models import OTPCode, RoleAssignment, User
 
@@ -29,6 +30,10 @@ def delete_account(user):
         Post.objects.filter(author=user).update(status=ContentStatus.DELETED, text="", is_pinned=False)
         Comment.objects.filter(author=user).update(status=ContentStatus.DELETED, text="")
         GroupMembership.objects.filter(user=user).delete()
+        Connection.objects.filter(requester=user).delete()
+        Connection.objects.filter(addressee=user).delete()
+        Block.objects.filter(blocker=user).delete()
+        Message.objects.filter(sender=user).update(text="", hidden=True)
         RoleAssignment.objects.filter(user=user).delete()
         user.push_subscriptions.all().delete()
         user.notifications.all().delete()

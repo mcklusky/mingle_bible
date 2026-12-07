@@ -3,6 +3,7 @@ from django.utils import timezone
 
 from community.models import Comment, GroupMembership, Post, Reaction
 from events.models import CheckIn, Registration
+from messaging.models import Connection, Message
 from learning.models import Attempt, Certificate, Enrollment, SessionAttendance
 from moderation.models import Feedback, Report
 
@@ -54,5 +55,8 @@ def export_data(user):
         "classes": _rows(Enrollment.objects.filter(user=user), "status", "created_at", "completed_at", course_title="course__title"),
         "class_attendance": _rows(SessionAttendance.objects.filter(user=user), "method", "created_at", course_title="session__course__title"),
         "quiz_attempts": _rows(Attempt.objects.filter(user=user), "score", "passed", "created_at", quiz_title="quiz__title"),
+        "connections": _rows(Connection.objects.filter(requester=user) | Connection.objects.filter(addressee=user),
+                             "status", "created_at", requester_name="requester__display_name", addressee_name="addressee__display_name"),
+        "messages_sent": _rows(Message.objects.filter(sender=user), "text", "created_at"),
         "certificates": _rows(Certificate.objects.filter(enrollment__user=user), "code", "created_at", course_title="enrollment__course__title"),
     }

@@ -130,6 +130,64 @@ export default function ModerationPage() {
           )}
         </>
       )}
+      <MessageReports />
     </div>
+  );
+}
+
+type MessageReportRow = {
+  id: string; reason: string; text: string; created_at: string;
+  message: { id: string; text: string; hidden: boolean; created_at: string };
+  sender: { id: string; display_name: string; photo: string | null };
+};
+
+/** Reported private messages: moderators see only the reported message, never the whole chat. */
+function MessageReports() {
+  const { me } = useAuth();
+  const list = useLoad<MessageReportRow[]>("mod-messages", () => api("/api/moderation/messages/"));
+  const [error, setError] = useState<string>();
+  if (!list.data?.length) return null;
+
+  async function act(id: string, action: "hide" | "dismiss") {
+    setError(undefined);
+    try {
+      await api(`/api/moderation/messages/${id}/`, { body: { action } });
+      list.reload();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "That didn't work.");
+    }
+  }
+
+  async function userAction(senderId: string, action: "warn" | "suspend") {
+    const reason = prompt(action === "warn" ? "Why are you warning them? They will see this." : "Why are you suspending them for 7 days? They will see this.");
+    if (!reason?.trim()) return;
+    setError(undefined);
+    try {
+      await api(`/api/moderation/users/${senderId}/`, { body: { action, reason, ...(action === "suspend" ? { days: 7 } : {}) } });
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "That didn't work.");
+    }
+  }
+
+  return (
+    <section aria-labelledby="msg-reports" className="space-y-3">
+      <h2 id="msg-reports" className="font-display text-lg font-bold">Reported messages</h2>
+      {error && <Notice tone="warn">{error}</Notice>}
+      <ul className="space-y-3">
+        {list.data.map((r) => (
+          <Card as="li" key={r.id} className="space-y-2">
+            <p className="text-xs text-slate"><strong className="text-orange-deep">{REASON_LABEL[r.reason] ?? r.reason}</strong> · reported {timeAgo(r.created_at)}{r.text && <> · &ldquo;{r.text}&rdquo;</>}</p>
+            <blockquote className="whitespace-pre-line rounded-2xl bg-mist p-3 text-sm">{r.message.text}</blockquote>
+            <p className="text-sm text-slate">Sent by <strong className="text-navy">{r.sender.display_name}</strong></p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="navy" onClick={() => act(r.id, "hide")}>Remove message</Button>
+              <Button variant="ghost" onClick={() => act(r.id, "dismiss")}>Keep it</Button>
+              <Button variant="ghost" onClick={() => userAction(r.sender.id, "warn")}>Warn sender…</Button>
+              {can(me, "suspend") && <Button variant="danger" onClick={() => userAction(r.sender.id, "suspend")}>Suspend 7 days…</Button>}
+            </div>
+          </Card>
+        ))}
+      </ul>
+    </section>
   );
 }
