@@ -23,6 +23,7 @@ INSTALLED_APPS = [
     "accounts",
     "moderation",
     "events",
+    "community",
 ]
 
 MIDDLEWARE = [

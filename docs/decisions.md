@@ -51,3 +51,10 @@ Payload format `mb1.<token>` so the scanner can reject foreign QR codes and the 
 ## 013 — Check-in rules (2026-12-07)
 One `CheckIn` per registration, also stored with event and user for reporting; unique on registration and on (event, user). QR and manual check-in share one function (`events.rules.check_in`) so they can't apply different rules. Window: 2 h before start to 2 h after end. Checked: the event row lock, then the unique constraints with a savepoint fallback. Both paths were tested with 8 concurrent threads on Postgres 16.
 Not built yet: offline scan queue and sync (needs the frontend), walk-in registration at the door, per-activity check-in.
+
+## 014 — Feeds, review and moderation scope (2026-12-07)
+Feed types mirror org scopes (gathering place, ward, stake); group feeds come with step 6. Read/post rules in `community/rules.py`, details in docs/api/feed-and-moderation.md.
+"Friends' first posts need approval until they have attended an event" (03-Roles) is applied to all `limited` users, and "attended" means checked in at least once.
+Moderation scope reuses `scoped_places`. Stake roles now also cover gathering places that serve the stake (needed so a stake leader can moderate the Christiansborg feed; it also lets them run events there).
+Moderation actions are recorded in `AuditLog` only; the separate `ModerationAction` table from the data model was not added because nothing reads it yet.
+Not built yet: warn/suspend users from the queue, reporting users and events, telling reporters the outcome (needs notifications), pinned announcements (step 6).

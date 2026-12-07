@@ -31,3 +31,44 @@ def audit(request, action, obj, **data):
         data=data,
         ip=request.META.get("REMOTE_ADDR"),
     )
+
+
+class Report(TimeStamped):
+    class Target(models.TextChoices):
+        POST = "post"
+        COMMENT = "comment"
+
+    class Reason(models.TextChoices):
+        INAPPROPRIATE = "inappropriate", "Inappropriate language or images"
+        HARASSMENT = "harassment", "Harassment or bullying"
+        DATING = "dating", "Dating or romantic requests"
+        PERSONAL_INFO = "personal_info", "Someone's personal information"
+        SPAM = "spam", "Spam, scam or selling"
+        IMPERSONATION = "impersonation", "Pretending to be someone else"
+        FALSE_INFO = "false_info", "False or harmful information"
+        OTHER = "other"
+
+    class Status(models.TextChoices):
+        OPEN = "open"
+        ACTIONED = "actioned"
+        DISMISSED = "dismissed"
+
+    reporter = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reports_filed")
+    target_type = models.CharField(max_length=10, choices=Target.choices)
+    target_id = models.UUIDField()
+    reason = models.CharField(max_length=20, choices=Reason.choices)
+    text = models.TextField(blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
+    handled_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    handled_at = models.DateTimeField(null=True, blank=True)
+    outcome = models.TextField(blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["target_type", "target_id", "status"])]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["reporter", "target_type", "target_id"],
+                condition=models.Q(status="open"),
+                name="one_open_report_per_reporter_target",
+            )
+        ]

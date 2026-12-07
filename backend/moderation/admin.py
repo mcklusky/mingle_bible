@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import AuditLog
+from .models import AuditLog, Report
 
 
 @admin.register(AuditLog)
@@ -17,3 +17,10 @@ class AuditLogAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(Report)
+class ReportAdmin(admin.ModelAdmin):
+    list_display = ["created_at", "reporter", "target_type", "reason", "status"]
+    list_filter = ["status", "reason", "target_type"]
+    raw_id_fields = ["reporter", "handled_by"]

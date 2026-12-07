@@ -5,8 +5,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 
 from accounts.models import User
-from accounts.permissions import EVENT_MANAGER_ROLES, Scope, scope_ids, wards_within
-from org.models import Country, GatheringPlace, Stake
+from accounts.permissions import EVENT_MANAGER_ROLES, scoped_places
 
 from .models import CheckIn, Event, Registration
 
@@ -34,16 +33,7 @@ CHECK_IN_ELIGIBLE_USERS = (User.Status.ACTIVE, User.Status.LIMITED)
 
 def managed_audiences(user):
     """{audience: queryset of org objects} whose events this user may create and run."""
-    ids = scope_ids(user, EVENT_MANAGER_ROLES)
-    countries = ids[Scope.COUNTRY]
-    return {
-        A.WARD: wards_within(ids),
-        A.STAKE: Stake.objects.filter(Q(id__in=ids[Scope.STAKE]) | Q(region__country_id__in=countries)),
-        A.GATHERING_PLACE: GatheringPlace.objects.filter(
-            Q(id__in=ids[Scope.GATHERING_PLACE]) | Q(stakes__region__country_id__in=countries)
-        ).distinct(),
-        A.NATIONAL: Country.objects.filter(id__in=countries),
-    }
+    return scoped_places(user, EVENT_MANAGER_ROLES)
 
 
 def manage_q(user):

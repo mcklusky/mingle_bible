@@ -6,11 +6,14 @@ from rest_framework.routers import SimpleRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
 from accounts import views as accounts
+from community.views import CommentDetail, PostViewSet
 from events.views import EventViewSet
+from moderation import views as moderation
 from org import views as org
 
 router = SimpleRouter()
 router.register("events", EventViewSet, basename="event")
+router.register("posts", PostViewSet, basename="post")
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -28,5 +31,10 @@ urlpatterns = [
     path("api/org/stakes/", org.StakeList.as_view()),
     path("api/org/wards/", org.WardList.as_view()),
     path("api/org/gathering-places/", org.GatheringPlaceList.as_view()),
+    path("api/comments/<uuid:comment_id>/", CommentDetail.as_view()),
+    path("api/reports/", moderation.ReportCreate.as_view()),
+    path("api/moderation/queue/", moderation.Queue.as_view()),
+    path("api/moderation/reports/<uuid:report_id>/dismiss/", moderation.DismissReport.as_view()),
+    path("api/moderation/<str:target_type>/<uuid:target_id>/", moderation.ContentAction.as_view()),
     path("api/", include(router.urls)),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)  # serves uploads only when DEBUG

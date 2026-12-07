@@ -2,7 +2,7 @@
 from django.db.models import Q
 from rest_framework.permissions import BasePermission
 
-from org.models import Ward
+from org.models import Country, GatheringPlace, Stake, Ward
 
 from .models import RoleAssignment, User
 
@@ -13,6 +13,13 @@ Scope = RoleAssignment.Scope
 APPROVER_ROLES = {
     Role.WARD_REP: Scope.WARD,
     Role.STAKE_LEADER: Scope.STAKE,
+    Role.NATIONAL_ADMIN: Scope.COUNTRY,
+}
+# Hide content / handle reports. Moderators may be scoped to a gathering place or a stake.
+MODERATOR_ROLES = {
+    Role.GP_ADMIN: Scope.GATHERING_PLACE,
+    Role.STAKE_LEADER: Scope.STAKE,
+    Role.MODERATOR: (Scope.GATHERING_PLACE, Scope.STAKE),
     Role.NATIONAL_ADMIN: Scope.COUNTRY,
 }
 EVENT_MANAGER_ROLES = {
@@ -29,7 +36,8 @@ def scope_ids(user, role_map):
     if user.status != User.Status.ACTIVE:
         return ids
     for r in user.roles.filter(active=True, role__in=list(role_map)):
-        if r.scope_type == role_map[r.role]:  # a mis-scoped assignment grants nothing
+        allowed = role_map[r.role]
+        if r.scope_type in (allowed if isinstance(allowed, tuple) else (allowed,)):  # mis-scoped grants nothing
             ids[r.scope_type].add(r.scope_id)
     return ids
 
@@ -40,6 +48,23 @@ def wards_within(ids):
         | Q(stake_id__in=ids[Scope.STAKE])
         | Q(stake__region__country_id__in=ids[Scope.COUNTRY])
     )
+
+
+def scoped_places(user, role_map):
+    """{"ward"|"stake"|"gathering_place"|"national": queryset} of org objects the user's roles cover.
+    Stake roles cover the stake's wards and the gathering places serving it; country roles cover everything."""
+    ids = scope_ids(user, role_map)
+    countries = ids[Scope.COUNTRY]
+    return {
+        "ward": wards_within(ids),
+        "stake": Stake.objects.filter(Q(id__in=ids[Scope.STAKE]) | Q(region__country_id__in=countries)),
+        "gathering_place": GatheringPlace.objects.filter(
+            Q(id__in=ids[Scope.GATHERING_PLACE])
+            | Q(stakes__in=ids[Scope.STAKE])  # places serving a stake are within that stake's scope
+            | Q(stakes__region__country_id__in=countries)
+        ).distinct(),
+        "national": Country.objects.filter(id__in=countries),
+    }
 
 
 def approvable_wards(user):
