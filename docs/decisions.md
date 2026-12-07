@@ -245,3 +245,11 @@ This replaces the colours in 043–045, at the owner's request: no Facebook-styl
 - The secondary (`navy`) button is a quiet tint-outlined button. The QR button is flat, without the gradient. `theme-color`, the manifest and the offline page use the grey and the logo blue.
 
 The sidebar highlight from 045 stays: a lighter fill with no bar.
+
+## 047 — Facebook blue as a small accent
+
+Logo blue (`#092363`) stays the main colour for everything at rest: buttons, selected chips, the QR button, progress and chat bubbles. Facebook's blue is used only in two places:
+- **Small highlight text** (`orange-deep`: "See all", event-type labels and similar): `#4599FF` in dark mode (Facebook's dark-mode link colour, 5.9:1 on cards) and `#0064D1` in light mode (5.1:1 on the canvas; `#0866FF` is only 4.3:1 on grey at small sizes).
+- **Hover:** primary buttons fill with `#0866FF` (white text 4.8:1), and sidebar items turn their text Facebook blue (`fb`) on hover.
+
+New tokens: `fb` (text) and `fb-fill` (hover fill).

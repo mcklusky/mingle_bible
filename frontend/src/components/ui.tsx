@@ -15,7 +15,7 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 
 const VARIANTS = {
   // Logo blue with white text (14.7:1); the faint tint ring keeps it visible on dark grey. "navy" is the quiet secondary.
-  primary: "bg-navy text-white ring-1 ring-link/35 hover:bg-navy-soft active:bg-navy",
+  primary: "bg-navy text-white ring-1 ring-link/35 hover:bg-fb-fill hover:ring-fb-fill active:bg-navy",
   navy: "bg-link/10 text-link ring-1 ring-link/35 hover:bg-link/15 active:bg-link/10",
   ghost: "bg-mist/50 text-ink ring-1 ring-line hover:bg-mist",
   danger: "bg-red-500/10 text-red-300 ring-1 ring-red-400/40 hover:bg-red-500/20",

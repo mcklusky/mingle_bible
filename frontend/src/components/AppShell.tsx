@@ -91,7 +91,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {side.map(({ href, label, Icon }) => (
                 <li key={href}>
                   <Link href={href} aria-current={active(href) ? "page" : undefined}
-                    className={`flex min-h-11 items-center gap-3 rounded-lg px-3 font-semibold transition-colors ${active(href) ? "bg-mist text-ink" : "text-slate hover:bg-surface hover:text-ink"}`}>
+                    className={`flex min-h-11 items-center gap-3 rounded-lg px-3 font-semibold transition-colors ${active(href) ? "bg-mist text-ink" : "text-slate hover:bg-surface hover:text-fb"}`}>
                     <Icon className="size-5" aria-hidden /> <span className="flex-1">{t(label)}</span>
                     {!!unread[href] && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{unread[href] > 99 ? "99+" : unread[href]}<span className="sr-only"> new</span></span>}
                   </Link>

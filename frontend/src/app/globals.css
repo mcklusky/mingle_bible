@@ -9,7 +9,8 @@
  *   navy     the logo blue: primary buttons and my chat bubbles (white text, 14.7:1)
  *   link     logo-blue text: a light tint of the logo hue on dark (6.8:1), the logo blue itself on light
  *   orange   (logo-blue tint on dark, logo blue on light) selected chips, QR button, progress, focus ring
- *   orange-deep  logo-blue small highlight text
+ *   orange-deep  small highlight text and labels: Facebook's link blue (decision 047)
+ *   fb / fb-fill  Facebook blue for hover states only; never at rest, so logo blue stays the main colour
  */
 @theme {
   --color-canvas: #111315;
@@ -22,7 +23,9 @@
   --color-navy-soft: #173682;
   --color-link: #86a2ea;
   --color-orange: #86a2ea;
-  --color-orange-deep: #a0b6ee;
+  --color-orange-deep: #4599ff;
+  --color-fb: #4599ff;
+  --color-fb-fill: #0866ff;
   --color-on-accent: #111315;
   --color-data: #86a2ea; /* single-series charts: logo-blue tint that reads on dark grey */
   --font-sans: var(--font-inter), system-ui, sans-serif;
@@ -51,7 +54,8 @@
   --color-navy: #092363;
   --color-navy-soft: #173682;
   --color-link: #092363;
-  --color-orange-deep: #092363;
+  --color-orange-deep: #0064d1;
+  --color-fb: #0064d1;
   --shadow-card: none;
   --radius-card: 16px;
   color: var(--color-ink);
