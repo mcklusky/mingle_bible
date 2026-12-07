@@ -75,7 +75,7 @@ export default function GroupsPage() {
                   // eslint-disable-next-line @next/next/no-img-element -- resized WebP from the API
                   <img src={g.cover_image} alt="" className="size-14 rounded-2xl object-cover" loading="lazy" />
                 ) : (
-                  <span className="grid size-14 place-items-center rounded-2xl bg-navy text-orange" aria-hidden><Users className="size-7" /></span>
+                  <span className="grid size-14 place-items-center rounded-2xl bg-navy text-white" aria-hidden><Users className="size-7" /></span>
                 )}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{g.name}</span>
