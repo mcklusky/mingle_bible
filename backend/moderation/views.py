@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
@@ -164,6 +166,7 @@ class DismissReport(APIView):
 class UserActionSerializer(serializers.Serializer):
     action = serializers.ChoiceField(choices=["warn", "suspend", "reinstate"])
     reason = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
+    days = serializers.IntegerField(min_value=1, max_value=365, required=False, allow_null=True)
 
 
 S = User.Status
@@ -174,7 +177,7 @@ class UserAction(APIView):
 
     warn: active/limited -> limited (posts need review again). suspend: -> suspended.
     reinstate: back to active (members) or limited (friends).
-    shortcut: suspensions have no end date (lift with reinstate); add 7/30-day expiry in notify_tick when asked for.
+    suspend takes optional days; notify_tick lifts it when they are up (moderation.suspensions).
     """
 
     permission_classes = [IsAuthenticated, IsOnboarded]
@@ -198,11 +201,13 @@ class UserAction(APIView):
             if member.status not in allowed_from or (action == "reinstate" and member.status == normal):
                 return Response({"detail": f"Can't {action} an account that is {member.status}."}, status=status.HTTP_409_CONFLICT)
             old = member.status
+            days = s.validated_data.get("days") if action == "suspend" else None
             member.status = new_status
-            member.save(update_fields=["status", "updated_at"])
-            audit(request, f"user_{action}", member, reason=reason, old_status=old)
+            member.suspended_until = timezone.now() + timedelta(days=days) if days else None
+            member.save(update_fields=["status", "suspended_until", "updated_at"])
+            audit(request, f"user_{action}", member, reason=reason, old_status=old, days=days)
             triggers.account_action(member, action, reason)
-        return Response({"id": str(member.pk), "status": member.status})
+        return Response({"id": str(member.pk), "status": member.status, "suspended_until": member.suspended_until})
 
 
 # ---------- Pilot feedback ----------

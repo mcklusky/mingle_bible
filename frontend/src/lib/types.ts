@@ -22,6 +22,7 @@ export type Me = {
   stake: UUID | null;
   home_gathering_place: UUID | null;
   status: Status;
+  suspended_until: string | null;
   onboarded: boolean;
   approval: { decision: "approved" | "rejected"; reason: string; decided_at: string } | null;
   roles: Role[];

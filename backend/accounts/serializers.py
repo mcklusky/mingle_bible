@@ -55,9 +55,9 @@ class MeSerializer(serializers.ModelSerializer):
         fields = [
             "id", "phone", "email", "first_name", "last_name", "display_name", "bio", "photo",
             "interests", "privacy_show_phone", "wants_to_learn_more",
-            "membership_type", "ward", "stake", "home_gathering_place", "status", "onboarded", "approval", "roles",
+            "membership_type", "ward", "stake", "home_gathering_place", "status", "suspended_until", "onboarded", "approval", "roles",
         ]
-        read_only_fields = ["id", "phone", "photo", "membership_type", "ward", "home_gathering_place", "status"]
+        read_only_fields = ["id", "phone", "photo", "membership_type", "ward", "home_gathering_place", "status", "suspended_until"]
 
     def get_roles(self, user):
         return list(user.roles.filter(active=True).values("role", "scope_type", "scope_id"))

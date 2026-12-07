@@ -59,6 +59,7 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStamped):
     invited_by = models.ForeignKey("self", on_delete=models.SET_NULL, null=True, blank=True, related_name="invitees")
     wants_to_learn_more = models.BooleanField(default=False)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    suspended_until = models.DateTimeField(null=True, blank=True, help_text="Empty = suspended until a leader lifts it")
     interests = models.ManyToManyField(Interest, blank=True, related_name="users")
     privacy_show_phone = models.BooleanField(default=False)
     last_seen_at = models.DateTimeField(null=True, blank=True)

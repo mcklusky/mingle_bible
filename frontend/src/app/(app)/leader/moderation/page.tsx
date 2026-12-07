@@ -28,6 +28,7 @@ function Item({ target, type, header, reportId, onDone }: {
   const { me } = useAuth();
   const [pending, setPending] = useState<Action>();
   const [reason, setReason] = useState("");
+  const [days, setDays] = useState<number | null>(7);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [done, setDone] = useState<string>();
@@ -40,7 +41,7 @@ function Item({ target, type, header, reportId, onDone }: {
       if (a.kind === "content") await api(`/api/moderation/${type}/${target.id}/`, { body: { action: a.action, reason } });
       else if (a.kind === "dismiss") await api(`/api/moderation/reports/${a.reportId}/dismiss/`, { body: { outcome: reason } });
       else {
-        await api(`/api/moderation/users/${target.author.id}/`, { body: { action: a.action, reason } });
+        await api(`/api/moderation/users/${target.author.id}/`, { body: { action: a.action, reason, ...(a.action === "suspend" ? { days } : {}) } });
         setDone(`${a.action === "warn" ? "Warning sent to" : "Suspended"} ${target.author.display_name}.`);
       }
       setPending(undefined);
@@ -66,6 +67,17 @@ function Item({ target, type, header, reportId, onDone }: {
           <Field label={pending.kind === "user" ? `Why? ${target.author.display_name} will see this.` : "Why? The author and reporter will be told."}>
             {(id) => <textarea id={id} required rows={2} maxLength={500} className={`${inputClass} py-3`} value={reason} onChange={(e) => setReason(e.target.value)} />}
           </Field>
+          {pending.kind === "user" && pending.action === "suspend" && (
+            <Field label="For how long?">
+              {(id) => (
+                <select id={id} className={inputClass} value={days ?? ""} onChange={(e) => setDays(e.target.value ? Number(e.target.value) : null)}>
+                  <option value="7">7 days</option>
+                  <option value="30">30 days</option>
+                  <option value="">Until a leader lifts it</option>
+                </select>
+              )}
+            </Field>
+          )}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" variant={pending.kind === "user" && pending.action === "suspend" ? "danger" : "navy"} busy={busy} disabled={!reason.trim()}>{label(pending)}</Button>
             <Button type="button" variant="ghost" onClick={() => setPending(undefined)}>Back</Button>

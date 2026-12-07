@@ -9,6 +9,7 @@ import { Feed } from "@/components/Feed";
 import { useAuth } from "@/components/Providers";
 import { Chip, LinkButton, Notice, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
+import { eventWhen } from "@/lib/format";
 import { hasLeaderTools, isLeader } from "@/lib/roles";
 import type { CountPage, Event, Me, Post } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
@@ -33,7 +34,11 @@ export default function HomePage() {
           Your membership wasn&apos;t approved{me.approval.reason ? `: ${me.approval.reason}` : "."} Please speak to a leader at your gathering place.
         </Notice>
       )}
-      {me.status === "suspended" && <Notice tone="warn">Your account can&apos;t post or register right now. Speak to a leader.</Notice>}
+      {me.status === "suspended" && (
+        <Notice tone="warn">
+          Your account can&apos;t post or register {me.suspended_until ? `until ${eventWhen(me.suspended_until)}` : "right now"}. Speak to a leader.
+        </Notice>
+      )}
       {hasLeaderTools(me) && <LinkButton variant="navy" href="/leader" className="w-full md:hidden">Leader tools</LinkButton>}
 
       <div className="space-y-6 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-8 lg:space-y-0">

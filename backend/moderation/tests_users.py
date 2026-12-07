@@ -50,3 +50,38 @@ class UserActionTests(EventFixture):
         self.assertEqual(self.act(self.stake_leader, self.friend, "suspend").status_code, 200)
         self.assertEqual(self.act(self.stake_leader, self.friend, "reinstate").status_code, 200)
         self.assertEqual(self.status_of(self.friend), S.LIMITED)
+
+
+class SuspensionEndTests(EventFixture):
+    def suspend(self, target, **extra):
+        return self.client_for(self.stake_leader).post(
+            f"/api/moderation/users/{target.id}/", {"action": "suspend", "reason": "Spam", **extra}, format="json")
+
+    def test_timed_suspension_lifts_itself(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from moderation.suspensions import lift_expired_suspensions
+
+        r = self.suspend(self.m_a1, days=7)
+        self.assertEqual(r.status_code, 200)
+        self.assertIsNotNone(r.json()["suspended_until"])
+        self.suspend(self.friend, days=7)
+        self.suspend(self.m_a2)  # no end date
+        self.assertEqual(lift_expired_suspensions(), 0)
+        self.assertEqual(lift_expired_suspensions(timezone.now() + timedelta(days=8)), 2)
+        for u, expected in ((self.m_a1, S.ACTIVE), (self.friend, S.LIMITED), (self.m_a2, S.SUSPENDED)):
+            u.refresh_from_db()
+            self.assertEqual(u.status, expected)
+        self.m_a1.refresh_from_db()
+        self.assertIsNone(self.m_a1.suspended_until)
+        self.assertTrue(Notification.objects.filter(user=self.m_a1, body="Your suspension has ended.").exists())
+        self.assertTrue(AuditLog.objects.filter(action="user_suspension_ended", object_id=self.m_a1.pk).exists())
+
+    def test_reinstate_clears_end_date_and_days_validated(self):
+        self.assertEqual(self.suspend(self.m_a1, days=0).status_code, 400)
+        self.suspend(self.m_a1, days=30)
+        self.client_for(self.stake_leader).post(f"/api/moderation/users/{self.m_a1.id}/", {"action": "reinstate"}, format="json")
+        self.m_a1.refresh_from_db()
+        self.assertEqual((self.m_a1.status, self.m_a1.suspended_until), (S.ACTIVE, None))
