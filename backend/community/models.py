@@ -68,6 +68,10 @@ class Reaction(TimeStamped):
         LOVE = "love"
         PRAY = "pray"
         CELEBRATE = "celebrate"
+        CARE = "care"
+        HAHA = "haha"
+        WOW = "wow"
+        SAD = "sad"
 
     post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="reactions")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reactions")

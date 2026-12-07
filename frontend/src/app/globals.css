@@ -148,6 +148,12 @@ body {
   outline-offset: 2px;
 }
 
+/* Reaction tray: a quick rise-and-settle, like Facebook's. */
+@keyframes react-pop {
+  from { opacity: 0; transform: translateY(8px) scale(0.85); }
+  to { opacity: 1; transform: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

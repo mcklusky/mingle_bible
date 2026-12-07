@@ -76,7 +76,7 @@ export type Page<T> = { next: string | null; previous: string | null; results: T
 export type CountPage<T> = Page<T> & { count: number };
 
 export type Author = { id: UUID; display_name: string; photo: string | null };
-export type ReactionType = "like" | "love" | "pray" | "celebrate";
+export type ReactionType = "like" | "love" | "care" | "haha" | "wow" | "sad" | "pray" | "celebrate";
 
 export type Post = {
   id: UUID;

@@ -11,14 +11,9 @@ import type { Comment, FeedPage, Post, ReactionType } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 
 import { useAuth } from "./Providers";
+import { REACTIONS, ReactionButton, ReactionSummary } from "./Reactions";
 import { Avatar, Button, Card, EmptyState, ErrorState, Notice, Spinner, StaleNotice } from "./ui";
 
-const REACTIONS: { type: ReactionType; emoji: string; label: string }[] = [
-  { type: "like", emoji: "👍", label: "Like" },
-  { type: "love", emoji: "❤️", label: "Love" },
-  { type: "pray", emoji: "🙏", label: "Praying" },
-  { type: "celebrate", emoji: "🎉", label: "Celebrate" },
-];
 
 export const REPORT_REASONS = [
   ["inappropriate", "Inappropriate language or images"],
@@ -119,7 +114,7 @@ function Composer({ feedType, feedId, canAnnounce, onPosted }: {
           <Avatar name={me.display_name || me.first_name} photo={me.photo} />
           <label htmlFor="composer" className="sr-only">Write a post</label>
           <textarea id="composer" rows={open || text ? 3 : 1} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} onFocus={() => setOpen(true)}
-            placeholder={`What's on your mind, ${me.first_name || me.display_name}?`}
+            placeholder={`What's on your mind, ${(me.first_name || me.display_name).split(" ")[0]}?`}
             className="block min-h-11 w-full resize-none rounded-3xl border border-line bg-canvas/70 px-4 py-2.5 text-base text-ink placeholder:text-slate focus:border-orange focus:outline-none focus:ring-0 focus-visible:outline-none" />
         </div>
         {files.length > 0 && (
@@ -193,8 +188,8 @@ export function PostCard({ post, onRemoved, full }: { post: Post; onRemoved?: ()
     const removing = p.my_reaction === type;
     const prev = p;
     const counts = { ...p.reactions };
-    if (p.my_reaction) counts[p.my_reaction]--;
-    if (!removing) counts[type]++;
+    if (p.my_reaction) counts[p.my_reaction] = (counts[p.my_reaction] ?? 1) - 1;
+    if (!removing) counts[type] = (counts[type] ?? 0) + 1; // ?? 0: feeds cached before new types existed
     setP({ ...p, my_reaction: removing ? null : type, reactions: counts }); // optimistic
     try {
       await api(`/api/posts/${p.id}/reaction/`, removing ? { method: "DELETE" } : { method: "PUT", body: { type } });
@@ -211,7 +206,7 @@ export function PostCard({ post, onRemoved, full }: { post: Post; onRemoved?: ()
 
   const mine = me?.id === p.author.id;
   const canReact = me?.status === "active" || me?.status === "limited";
-  const totalReactions = REACTIONS.reduce((n, r) => n + p.reactions[r.type], 0);
+  const totalReactions = REACTIONS.reduce((n, r) => n + (p.reactions[r.type] ?? 0), 0);
 
   return (
     <Card as="li" className={p.is_announcement ? "ring-2 ring-orange/50" : ""}>
@@ -242,30 +237,22 @@ export function PostCard({ post, onRemoved, full }: { post: Post; onRemoved?: ()
       )}
       {(totalReactions > 0 || p.comment_count > 0) && (
         <div className="mt-3 flex items-center justify-between gap-2 text-sm text-slate">
-          <span className="flex items-center gap-1">
-            {totalReactions > 0 && <><span aria-hidden>{REACTIONS.filter((r) => p.reactions[r.type] > 0).map((r) => r.emoji).join("")}</span> {totalReactions}<span className="sr-only"> reactions</span></>}
-          </span>
+          <ReactionSummary counts={p.reactions} mine={p.my_reaction} />
           {p.comment_count > 0 && (full ? <span>{p.comment_count} {p.comment_count === 1 ? "comment" : "comments"}</span>
             : <Link href={`/posts/${p.id}`} className="hover:text-ink hover:underline">{p.comment_count} {p.comment_count === 1 ? "comment" : "comments"}</Link>)}
         </div>
       )}
-      <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-line pt-2">
-        {REACTIONS.map((r) => (
-          <button key={r.type} type="button" disabled={!canReact} onClick={() => react(r.type)} aria-pressed={p.my_reaction === r.type}
-            aria-label={`${r.label} (${p.reactions[r.type]})`}
-            className={`flex min-h-10 items-center gap-1 rounded-full px-2.5 text-sm transition ${p.my_reaction === r.type ? "bg-orange/15 font-semibold text-orange-deep ring-1 ring-orange/30" : "hover:bg-mist"}`}>
-            <span aria-hidden>{r.emoji}</span>{p.reactions[r.type] > 0 && <span>{p.reactions[r.type]}</span>}
+      <div className="mt-2 flex items-center gap-1 border-t border-line pt-1">
+        <ReactionButton mine={p.my_reaction} disabled={!canReact} onReact={react} />
+        {!full && canReact && p.status === "visible" && (
+          <button type="button" onClick={() => replyInput.current?.focus()} className="flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-slate hover:bg-mist hover:text-ink">
+            <MessageCircle className="size-[18px]" aria-hidden /> Comment
           </button>
-        ))}
-        <span className="ml-auto flex items-center">
-          {!full && canReact && p.status === "visible" && (
-            <button type="button" onClick={() => replyInput.current?.focus()} className="flex min-h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-slate hover:bg-mist hover:text-ink">
-              <MessageCircle className="size-4" aria-hidden /> Comment
-            </button>
-          )}
-          <button type="button" onClick={share} className="flex min-h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-slate hover:bg-mist hover:text-ink">
-            <Share2 className="size-4" aria-hidden /> {shared ? "Link copied" : "Share"}
-          </button>
+        )}
+        <button type="button" onClick={share} className="flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-slate hover:bg-mist hover:text-ink">
+          <Share2 className="size-[18px]" aria-hidden /> {shared ? "Copied" : "Share"}
+        </button>
+        <span className="flex items-center">
           {mine ? (
             <button type="button" onClick={remove} className="min-h-10 rounded-full px-3 text-sm text-slate hover:bg-mist hover:text-ink">Delete</button>
           ) : (

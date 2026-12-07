@@ -47,7 +47,7 @@ class PostViewSet(mixins.CreateModelMixin, mixins.DestroyModelMixin, viewsets.Re
     GET/DELETE /api/posts/<id>/             DELETE: author only
     POST /api/posts/<id>/pin/ {pinned}     leaders who can announce in the feed
     GET/POST   /api/posts/<id>/comments/
-    PUT/DELETE /api/posts/<id>/reaction/    {type: like|love|pray|celebrate}
+    PUT/DELETE /api/posts/<id>/reaction/    {type: like|love|care|haha|wow|sad|pray|celebrate}
     """
 
     serializer_class = PostSerializer

@@ -101,6 +101,12 @@ class FeedTests(FeedFixture):
         self.assertEqual(Reaction.objects.count(), 2)
         c2.delete(f"/api/posts/{pid}/reaction/")
         self.assertIsNone(self.feed(self.m_a2).json()["results"][0]["my_reaction"])
+        # Facebook-style set: every new type is accepted and counted; Angry is deliberately not offered.
+        for t in ("care", "haha", "wow", "sad"):
+            self.assertEqual(c2.put(f"/api/posts/{pid}/reaction/", {"type": t}, format="json").status_code, 200)
+            self.assertEqual(self.feed(self.m_a2).json()["results"][0]["reactions"][t], 1)
+        self.assertEqual(c2.put(f"/api/posts/{pid}/reaction/", {"type": "angry"}, format="json").status_code, 400)
+        c2.delete(f"/api/posts/{pid}/reaction/")
         comment = Comment.objects.get()
         self.assertEqual(self.client_for(self.m_a1).delete(f"/api/comments/{comment.id}/").status_code, 404)  # not author
         self.assertEqual(c2.delete(f"/api/comments/{comment.id}/").status_code, 204)

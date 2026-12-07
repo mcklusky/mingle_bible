@@ -262,3 +262,15 @@ The logo orange (`#F86800`, token `spark`) is back with one meaning: **now** or 
 - **Celebrations:** finishing the welcome path now shows a "Welcome path complete" card (it used to just disappear), dismissible like before. Class progress bars turn orange at 100%. Finishing a class shows an orange "You finished this class. Well done!" note above the certificate button.
 
 The leader's check-in scanner keeps green for "Checked in". Success at the door has to stay unmistakable, so orange isn't used there.
+
+## 049 — Facebook-style reactions
+
+The four reaction buttons became one Facebook-style **Like** button with a reaction tray.
+- **Set:** 👍 Like, ❤️ Love, 🥰 Care, 😆 Haha, 😮 Wow, 😢 Sad, and our own 🙏 Pray and 🎉 Celebrate. Facebook's 😡 Angry is deliberately left out, because it doesn't suit a faith community, and the API rejects it. These are standard Unicode emoji, not Facebook's artwork. Backend: four new `Reaction.Type` choices (migration `community 0006`, choices only). The test covers every new type and the rejected "angry".
+- **Interaction:** a tap likes the post, or removes your current reaction. The tray opens on mouse hover (450 ms), press-and-hold on touch (450 ms, and the hold doesn't also like the post), or Arrow Up on the keyboard. Arrow keys move through the tray and Escape closes it. Each emoji enlarges on hover with a label. The tray rises in with a short animation that respects reduced motion. On phones all 8 fit at 36 px.
+- **Button state:** shows your reaction's emoji and name in Facebook's colours (Like `fb` blue, Love red, Care/Haha/Wow/Sad yellow, Pray/Celebrate orange). Every colour passes AA in both themes.
+- **Summary:** the top three reactions as overlapping emoji, then "You and N others" or the total, with a screen-reader breakdown.
+- The action row is Facebook's Like / Comment / Share, each taking an equal share of the width.
+- The composer prompt now uses only the first word of the first name.
+
+Verified in headless Chrome: desktop hover opens the tray, picking Love sets it, and tapping the main button removes it. A phone press-and-hold opens the tray without liking, and the tray stays open after release.
