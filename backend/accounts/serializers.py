@@ -54,7 +54,7 @@ class MeSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             "id", "phone", "email", "first_name", "last_name", "display_name", "bio", "photo",
-            "interests", "privacy_show_phone", "wants_to_learn_more",
+            "interests", "privacy_show_phone", "wants_to_learn_more", "language",
             "membership_type", "ward", "stake", "home_gathering_place", "status", "suspended_until", "onboarded", "approval", "roles",
         ]
         read_only_fields = ["id", "phone", "photo", "membership_type", "ward", "home_gathering_place", "status", "suspended_until"]

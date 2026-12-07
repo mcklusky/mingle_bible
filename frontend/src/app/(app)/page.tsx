@@ -10,20 +10,22 @@ import { useAuth } from "@/components/Providers";
 import { Chip, LinkButton, Notice, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
 import { eventWhen } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { hasLeaderTools, isLeader } from "@/lib/roles";
 import type { CountPage, Event, Me, Post } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 
 export default function HomePage() {
   const { me } = useAuth();
+  const t = useT();
   const upcoming = useLoad<CountPage<Event>>("home-mine", () => api("/api/events/?mine=1"), true);
   if (!me) return null;
 
   return (
     <div className="space-y-6">
       <section>
-        <h1 className="font-display text-2xl font-extrabold">Hi, {me.display_name || me.first_name}!</h1>
-        <p className="text-slate">Akwaaba. Here&apos;s what&apos;s happening.</p>
+        <h1 className="font-display text-2xl font-extrabold">{t("hi")}, {me.display_name || me.first_name}!</h1>
+        <p className="text-slate">{t("welcome")}</p>
       </section>
 
       {me.status === "pending" && !me.approval && (
@@ -39,13 +41,13 @@ export default function HomePage() {
           Your account can&apos;t post or register {me.suspended_until ? `until ${eventWhen(me.suspended_until)}` : "right now"}. Speak to a leader.
         </Notice>
       )}
-      {hasLeaderTools(me) && <LinkButton variant="navy" href="/leader" className="w-full md:hidden">Leader tools</LinkButton>}
+      {hasLeaderTools(me) && <LinkButton variant="navy" href="/leader" className="w-full md:hidden">{t("leaderTools")}</LinkButton>}
 
       <div className="space-y-6 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-8 lg:space-y-0">
       <section aria-labelledby="my-events" className="lg:sticky lg:top-8 lg:order-2">
         <div className="mb-2 flex items-center justify-between">
-          <h2 id="my-events" className="font-display text-lg font-bold">Your upcoming events</h2>
-          <Link href="/events" className="min-h-11 content-center text-sm font-semibold text-orange-deep">See all</Link>
+          <h2 id="my-events" className="font-display text-lg font-bold">{t("upcoming")}</h2>
+          <Link href="/events" className="min-h-11 content-center text-sm font-semibold text-orange-deep">{t("seeAll")}</Link>
         </div>
         {upcoming.loading && !upcoming.data ? (
           <Spinner />
@@ -66,6 +68,7 @@ export default function HomePage() {
 }
 
 function HomeFeed({ me }: { me: Me }) {
+  const t = useT();
   // Ward and stake feeds are for approved members (community/rules.py); the API still decides.
   const member = me.membership_type === "member" && me.status !== "pending";
   type Choice = { type: Post["feed_type"]; id: string | null; label: string };
@@ -78,7 +81,7 @@ function HomeFeed({ me }: { me: Me }) {
 
   return (
     <section aria-labelledby="feed">
-      <h2 id="feed" className="mb-2 font-display text-lg font-bold">Feed</h2>
+      <h2 id="feed" className="mb-2 font-display text-lg font-bold">{t("feed")}</h2>
       {feeds.length > 1 && (
         <div className="mb-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Choose feed">
           {feeds.map((f) => <Chip key={f.type} active={f.type === feed.type} onClick={() => setType(f.type)}>{f.label}</Chip>)}

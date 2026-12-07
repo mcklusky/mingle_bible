@@ -6,17 +6,18 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 
+import { type Key, useT } from "@/lib/i18n";
 import { hasLeaderTools } from "@/lib/roles";
 
 import { useAuth } from "./Providers";
 import { Spinner } from "./ui";
 
-const TABS = [
-  { href: "/", label: "Home", Icon: Home },
-  { href: "/events", label: "Events", Icon: CalendarDays },
-  { href: "/qr", label: "My QR", Icon: QrCode, center: true },
-  { href: "/learn", label: "Learn", Icon: BookOpen },
-  { href: "/groups", label: "Groups", Icon: Users },
+const TABS: { href: string; label: Key; Icon: typeof Home; center?: boolean }[] = [
+  { href: "/", label: "home", Icon: Home },
+  { href: "/events", label: "events", Icon: CalendarDays },
+  { href: "/qr", label: "myQr", Icon: QrCode, center: true },
+  { href: "/learn", label: "learn", Icon: BookOpen },
+  { href: "/groups", label: "groups", Icon: Users },
 ];
 
 const WIDE = ["/", "/events", "/groups", "/leader", "/learn"];
@@ -26,6 +27,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { me, ready } = useAuth();
   const router = useRouter();
   const path = usePathname();
+  const t = useT();
 
   useEffect(() => {
     if (!ready) return;
@@ -37,12 +39,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
-  const side = [
+  const side: typeof TABS = [
     ...TABS,
-    { href: "/messages", label: "Messages", Icon: MessageCircle },
-    { href: "/notifications", label: "Notifications", Icon: Bell },
-    { href: "/profile", label: "Me", Icon: User },
-    ...(hasLeaderTools(me) ? [{ href: "/leader", label: "Leader tools", Icon: ShieldCheck }] : []),
+    { href: "/messages", label: "messages", Icon: MessageCircle },
+    { href: "/notifications", label: "notifications", Icon: Bell },
+    { href: "/profile", label: "me", Icon: User },
+    ...(hasLeaderTools(me) ? [{ href: "/leader", label: "leaderTools" as const, Icon: ShieldCheck }] : []),
   ];
 
   return (
@@ -61,7 +63,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   aria-current={active(href) ? "page" : undefined}
                   className={`flex min-h-11 items-center gap-3 rounded-full px-4 font-semibold transition ${active(href) ? "bg-orange text-navy" : "text-white/85 hover:bg-white/10"}`}
                 >
-                  <Icon className="size-5" aria-hidden /> {label}
+                  <Icon className="size-5" aria-hidden /> {t(label)}
                 </Link>
               </li>
             ))}
@@ -75,13 +77,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Image src="/logo-white.webp" alt="Mingle Bible" width={120} height={53} priority />
           </Link>
           <div className="flex items-center">
-            <Link href="/messages" className="grid size-11 place-items-center rounded-full text-white hover:bg-white/10" aria-label="Messages">
+            <Link href="/messages" className="grid size-11 place-items-center rounded-full text-white hover:bg-white/10" aria-label={t("messages")}>
               <MessageCircle className="size-6" aria-hidden />
             </Link>
-            <Link href="/notifications" className="grid size-11 place-items-center rounded-full text-white hover:bg-white/10" aria-label="Notifications">
+            <Link href="/notifications" className="grid size-11 place-items-center rounded-full text-white hover:bg-white/10" aria-label={t("notifications")}>
               <Bell className="size-6" aria-hidden />
             </Link>
-            <Link href="/profile" className="grid size-11 place-items-center rounded-full text-white hover:bg-white/10" aria-label="My profile">
+            <Link href="/profile" className="grid size-11 place-items-center rounded-full text-white hover:bg-white/10" aria-label={t("myProfile")}>
               <User className="size-6" aria-hidden />
             </Link>
           </div>
@@ -109,7 +111,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 ) : (
                   <Icon className="size-6" aria-hidden />
                 )}
-                {label}
+                {t(label)}
               </Link>
             </li>
           ))}

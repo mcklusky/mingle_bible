@@ -126,3 +126,8 @@ New `messaging` app following 07-Safety §5. People connect first (request → a
 One `Conversation` per pair (ordered ids, unique). The chat polls every 15 s only while open and visible (low data); there is no websocket server. A new-message notification is created only if there isn't already an unread one for that chat.
 Reporting: only the receiver can report a message. Moderators of the sender's ward or gathering place see just the reported message (never the whole conversation), can remove it, and can warn or suspend the sender. Private messages are not browsable in Django admin.
 Account deletion removes connections and blocks and blanks the person's sent messages; data download includes connections and sent messages.
+
+## 028 — Twi and Ga labels (R2) (2026-12-07)
+
+`User.language` (en / tw / gaa), chosen under Profile → Language. `frontend/src/lib/i18n.ts` holds one dictionary per language and `useT()`; any key missing in Twi or Ga falls back to English, so partial translations are safe. Translated so far: main navigation, home greeting and headings, profile actions.
+The Twi and Ga strings are drafts written without a native speaker. They must be reviewed by fluent speakers (ideally a YSA in each language) before launch; edit them in `i18n.ts`. No i18n library: a typed dictionary covers labels, and a library (e.g. next-intl) is worth it only if full-text translation is requested.

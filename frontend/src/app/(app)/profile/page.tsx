@@ -7,6 +7,7 @@ import { useRef, useState } from "react";
 import { useAuth } from "@/components/Providers";
 import { Avatar, Button, Card, Field, inputClass, LinkButton, Notice, PageTitle } from "@/components/ui";
 import { api, ApiError, download } from "@/lib/api";
+import { LANGUAGES, type Lang, useT } from "@/lib/i18n";
 import { hasLeaderTools } from "@/lib/roles";
 import type { Me } from "@/lib/types";
 
@@ -20,6 +21,7 @@ const STATUS: Record<Me["status"], string> = {
 
 export default function ProfilePage() {
   const { me, setMe, signOut } = useAuth();
+  const t = useT();
   const router = useRouter();
   const [form, setForm] = useState(() => ({
     display_name: me?.display_name ?? "", first_name: me?.first_name ?? "", last_name: me?.last_name ?? "",
@@ -88,7 +90,7 @@ export default function ProfilePage() {
 
   return (
     <div className="space-y-4">
-      <PageTitle>My profile</PageTitle>
+      <PageTitle>{t("myProfile")}</PageTitle>
       <Card className="flex items-center gap-4">
         <div className="relative">
           <Avatar name={me.display_name} photo={me.photo} size={72} />
@@ -120,20 +122,31 @@ export default function ProfilePage() {
             <span className="text-sm text-slate">Let event organisers see my phone number</span>
           </label>
           {saved && <Notice>Saved.</Notice>}
-          <Button type="submit" full busy={busy}>Save changes</Button>
+          <Button type="submit" full busy={busy}>{t("saveChanges")}</Button>
         </form>
+      </Card>
+
+      <Card as="section">
+        <Field label={t("language")} error={errors.language} hint="Twi and Ga cover the main menus for now; the rest stays in English.">
+          {(id, desc) => (
+            <select id={id} aria-describedby={desc} className={inputClass} value={me.language}
+              onChange={(e) => api<Me>("/api/me/", { method: "PATCH", body: { language: e.target.value as Lang } }).then(setMe, () => setErrors({ language: "Couldn't change the language. Try again." }))}>
+              {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
+            </select>
+          )}
+        </Field>
       </Card>
 
       <ChangePhone onChanged={setMe} />
 
-      {hasLeaderTools(me) && <LinkButton variant="navy" href="/leader" className="w-full">Leader tools</LinkButton>}
-      <LinkButton variant="ghost" href="/feedback" className="w-full">Send feedback</LinkButton>
+      {hasLeaderTools(me) && <LinkButton variant="navy" href="/leader" className="w-full">{t("leaderTools")}</LinkButton>}
+      <LinkButton variant="ghost" href="/feedback" className="w-full">{t("sendFeedback")}</LinkButton>
       <Button variant="ghost" full busy={exporting} onClick={exportData}>
         <Download className="size-4" aria-hidden /> Download my data
       </Button>
       {errors.export && <Notice tone="warn">{errors.export}</Notice>}
       <Button variant="danger" full onClick={() => { signOut(); router.replace("/login"); }}>
-        <LogOut className="size-4" aria-hidden /> Log out
+        <LogOut className="size-4" aria-hidden /> {t("logOut")}
       </Button>
       <DeleteAccount phone={me.phone} onDeleted={() => { signOut(); router.replace("/login"); }} />
     </div>

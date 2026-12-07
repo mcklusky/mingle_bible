@@ -184,6 +184,9 @@ class ApprovalTests(OrgFixture):
         me = self.client_for(self.m_a1).get("/api/me/").json()
         self.assertEqual((me["status"], me["approval"]["decision"], me["approval"]["reason"]), ("pending", "rejected", "Wrong ward"))
         self.assertEqual(me["stake"], str(self.stake_a.id))
+        c = self.client_for(self.m_a1)
+        self.assertEqual(c.patch("/api/me/", {"language": "tw"}, format="json").json()["language"], "tw")
+        self.assertEqual(c.patch("/api/me/", {"language": "fr"}, format="json").status_code, 400)
 
 
 class PhotoTests(OrgFixture):

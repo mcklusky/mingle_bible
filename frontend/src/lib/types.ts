@@ -17,6 +17,7 @@ export type Me = {
   interests: UUID[];
   privacy_show_phone: boolean;
   wants_to_learn_more: boolean;
+  language: "en" | "tw" | "gaa";
   membership_type: "" | "member" | "friend";
   ward: UUID | null;
   stake: UUID | null;
