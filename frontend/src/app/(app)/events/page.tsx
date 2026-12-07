@@ -4,7 +4,7 @@ import { CalendarDays } from "lucide-react";
 import { useState } from "react";
 
 import { EventCard } from "@/components/EventCard";
-import { Button, Chip, EmptyState, ErrorState, PageTitle, Spinner } from "@/components/ui";
+import { Button, Chip, EmptyState, ErrorState, PageTitle, Spinner, StaleNotice } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { CountPage, Event } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
@@ -23,7 +23,7 @@ export default function EventsPage() {
   const list = useLoad<CountPage<Event>>(`events-${filter}`, async () => {
     setExtra({ page: 1, items: [] });
     return api(`/api/events/?${filter}`);
-  });
+  }, true);
   const [busy, setBusy] = useState(false);
 
   const all = [...(list.data?.results ?? []), ...extra.items];
@@ -45,6 +45,7 @@ export default function EventsPage() {
       <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Filter events">
         {FILTERS.map((f) => <Chip key={f.key} active={filter === f.key} onClick={() => setFilter(f.key)}>{f.label}</Chip>)}
       </div>
+      <StaleNotice show={list.stale} />
       {list.loading && !list.data ? (
         <Spinner />
       ) : list.error ? (

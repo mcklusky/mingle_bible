@@ -106,3 +106,7 @@ Phone changes: see 024.
 ## 024 — Changing phone number (2026-12-07)
 
 `POST /api/me/phone/ {phone}` sends a code, `{phone, code}` switches the account to it (Profile → Change phone number). With `OTP_CHANNEL=sms` the code goes to the new number, which proves the user holds it. With `OTP_CHANNEL=email` (pilot) it goes to the account's own email, so the new number is not verified, same trade-off as 021. Numbers already on another account are refused; the change is audited.
+
+## 025 — Offline copies of feed, events and groups (2026-12-07)
+
+MVP 2.8 asks for the last-viewed feed and events offline. The service worker still never caches `/api` (018); instead `useLoad(key, load, true)` keeps the last good answer in localStorage (`mb.cache:<key>`) and shows it with an "offline" notice when the network fails. Used for the home and group feeds (first page), events list and detail, groups list and detail. Sign-out clears every saved copy. Copies are refreshed on every successful load, not on a timer.

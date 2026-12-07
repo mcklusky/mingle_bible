@@ -15,7 +15,7 @@ import { useLoad } from "@/lib/useLoad";
 export default function GroupPage() {
   const { id } = useParams<{ id: string }>();
   const { me } = useAuth();
-  const group = useLoad<Group>(`group-${id}`, () => api(`/api/groups/${id}/`));
+  const group = useLoad<Group>(`group-${id}`, () => api(`/api/groups/${id}/`), true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 

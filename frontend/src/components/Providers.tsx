@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 
 import { api, ApiError, tokens, type Tokens } from "@/lib/api";
 import type { Me } from "@/lib/types";
+import { clearSaved } from "@/lib/useLoad";
 
 const ME_CACHE = "mb.me"; // last known profile, so the app shell and QR page render offline
 
@@ -37,6 +38,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     tokens.clear();
     localStorage.removeItem(ME_CACHE);
     localStorage.removeItem("mb.qr");
+    clearSaved();
     setMeState(null);
   }, []);
 

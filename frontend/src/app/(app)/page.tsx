@@ -14,7 +14,7 @@ import { useLoad } from "@/lib/useLoad";
 
 export default function HomePage() {
   const { me } = useAuth();
-  const upcoming = useLoad<CountPage<Event>>("home-mine", () => api("/api/events/?mine=1"));
+  const upcoming = useLoad<CountPage<Event>>("home-mine", () => api("/api/events/?mine=1"), true);
   if (!me) return null;
 
   return (

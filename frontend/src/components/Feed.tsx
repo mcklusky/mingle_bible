@@ -10,7 +10,7 @@ import type { FeedPage, Post, ReactionType } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 
 import { useAuth } from "./Providers";
-import { Avatar, Button, Card, EmptyState, ErrorState, Notice, Spinner } from "./ui";
+import { Avatar, Button, Card, EmptyState, ErrorState, Notice, Spinner, StaleNotice } from "./ui";
 
 const REACTIONS: { type: ReactionType; emoji: string; label: string }[] = [
   { type: "like", emoji: "👍", label: "Like" },
@@ -35,7 +35,7 @@ export function Feed({ feedType, feedId, canAnnounce }: { feedType: Post["feed_t
     const page = await api<FeedPage>(`/api/posts/?feed_type=${feedType}&feed_id=${feedId}`);
     setMore({ next: page.next, extra: [] });
     return page;
-  });
+  }, true);
   const [loadingMore, setLoadingMore] = useState(false);
 
   async function loadMore() {
@@ -54,6 +54,7 @@ export function Feed({ feedType, feedId, canAnnounce }: { feedType: Post["feed_t
 
   return (
     <div className="space-y-3">
+      <StaleNotice show={feed.stale} />
       <Composer feedType={feedType} feedId={feedId} canAnnounce={canAnnounce} onPosted={feed.reload} />
       {feed.loading && !feed.data ? (
         <Spinner />

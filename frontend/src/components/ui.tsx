@@ -140,3 +140,7 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "warn"; ch
   const style = tone === "warn" ? "bg-orange/10 text-orange-deep ring-orange/30" : "bg-navy/5 text-navy ring-navy/10";
   return <div role="status" className={`rounded-2xl p-4 text-sm ring-1 ${style}`}>{children}</div>;
 }
+
+export function StaleNotice({ show }: { show: boolean }) {
+  return show ? <Notice tone="warn">You&apos;re offline. Showing what you saw last.</Notice> : null;
+}

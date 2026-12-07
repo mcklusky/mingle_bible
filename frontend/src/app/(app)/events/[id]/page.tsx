@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 
 import { useAuth } from "@/components/Providers";
-import { Button, Card, ErrorState, LinkButton, Notice, Spinner } from "@/components/ui";
+import { Button, Card, ErrorState, LinkButton, Notice, Spinner, StaleNotice } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { eventWhen } from "@/lib/format";
 import type { Event, RegistrationStatus } from "@/lib/types";
@@ -23,7 +23,7 @@ const RESULT: Record<RegistrationStatus, string> = {
 export default function EventPage() {
   const { id } = useParams<{ id: string }>();
   const { me } = useAuth();
-  const ev = useLoad<Event>(`event-${id}`, () => api(`/api/events/${id}/`));
+  const ev = useLoad<Event>(`event-${id}`, () => api(`/api/events/${id}/`), true);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "info" | "warn"; text: string }>();
 
@@ -55,6 +55,7 @@ export default function EventPage() {
       <Link href="/events" className="inline-flex min-h-11 items-center gap-1 font-semibold text-slate">
         <ChevronLeft className="size-5" aria-hidden /> Events
       </Link>
+      <StaleNotice show={ev.stale} />
 
       {e.cover_image && (
         // eslint-disable-next-line @next/next/no-img-element -- resized WebP from the API

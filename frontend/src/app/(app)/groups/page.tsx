@@ -51,7 +51,7 @@ export default function GroupsPage() {
   const { me } = useAuth();
   const [creating, setCreating] = useState(false);
   const [mine, setMine] = useState(false);
-  const groups = useLoad<Group[]>(`groups-${mine}`, () => api(`/api/groups/${mine ? "?mine=1" : ""}`));
+  const groups = useLoad<Group[]>(`groups-${mine}`, () => api(`/api/groups/${mine ? "?mine=1" : ""}`), true);
 
   return (
     <div>
