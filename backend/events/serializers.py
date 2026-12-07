@@ -80,9 +80,11 @@ class RegistrationSerializer(serializers.ModelSerializer):
     ward = serializers.CharField(source="user.ward.name", default=None)
     phone = serializers.SerializerMethodField()
 
+    checked_in_at = serializers.DateTimeField(source="check_in.checked_in_at", default=None)
+
     class Meta:
         model = Registration
-        fields = ["id", "status", "name", "membership_type", "ward", "phone", "created_at", "updated_at"]
+        fields = ["id", "status", "name", "membership_type", "ward", "phone", "checked_in_at", "created_at", "updated_at"]
 
     def get_phone(self, reg):
         return reg.user.phone if reg.user.privacy_show_phone else None
@@ -90,3 +92,31 @@ class RegistrationSerializer(serializers.ModelSerializer):
 
 class DecisionSerializer(serializers.Serializer):
     approve = serializers.BooleanField()
+
+
+class ScanSerializer(serializers.Serializer):
+    payload = serializers.CharField(max_length=200)
+
+
+class ManualCheckInSerializer(serializers.Serializer):
+    registration_id = serializers.UUIDField()
+
+
+class CheckInMemberSerializer(serializers.Serializer):
+    """Enough for the organizer to recognise the person at the door. No phone, no ids beyond the user id."""
+
+    id = serializers.UUIDField()
+    display_name = serializers.CharField()
+    photo = serializers.ImageField()
+    membership_type = serializers.CharField()
+    ward = serializers.CharField(source="ward.name", default=None)
+
+
+class CheckInSearchSerializer(serializers.ModelSerializer):
+    registration_id = serializers.UUIDField(source="id")
+    member = CheckInMemberSerializer(source="user")
+    checked_in_at = serializers.DateTimeField(source="check_in.checked_in_at", default=None)
+
+    class Meta:
+        model = Registration
+        fields = ["registration_id", "status", "member", "checked_in_at"]

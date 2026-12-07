@@ -73,3 +73,23 @@ class Registration(TimeStamped):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["event", "user"], name="one_registration_per_user")]
         indexes = [models.Index(fields=["event", "status"])]
+
+
+class CheckIn(TimeStamped):
+    """Attendance. One per registration; the unique constraints are the last line against double scans."""
+
+    class Method(models.TextChoices):
+        QR = "qr"
+        MANUAL = "manual"
+
+    registration = models.OneToOneField(Registration, on_delete=models.CASCADE, related_name="check_in")
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="check_ins")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="check_ins")
+    checked_in_at = models.DateTimeField()
+    checked_in_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+"
+    )
+    method = models.CharField(max_length=10, choices=Method.choices)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["event", "user"], name="one_check_in_per_user")]

@@ -14,6 +14,10 @@ export DJANGO_DEBUG=1            # dev only; uses SQLite unless POSTGRES_DB is s
 .venv/Scripts/python manage.py test
 ```
 
+The concurrency test only runs on Postgres: `POSTGRES_DB=... POSTGRES_HOST=... manage.py test`.
+
+API details: [docs/api/check-in.md](docs/api/check-in.md).
+
 In dev, OTP codes are written to the server log instead of sent by SMS.
 
 | Endpoint | Purpose |
@@ -34,4 +38,7 @@ In dev, OTP codes are written to the server log instead of sent by SMS.
 | `POST /api/events/<id>/register/`, `.../unregister/` | Register (confirmed, pending or waitlist) / cancel |
 | `GET /api/events/<id>/registrations/?status=` | Leader: who registered |
 | `POST /api/events/<id>/registrations/<reg_id>/decision/` `{approve}` | Leader: approve or reject a pending registration |
+| `GET/POST /api/me/qr/` | My QR payload / replace it (old code stops working) |
+| `POST /api/events/<id>/check-in/` `{payload}` | Leader: check in by QR scan |
+| `POST /api/events/<id>/check-in/manual/` `{registration_id}`, `GET .../check-in/search/?q=` | Leader: manual check-in by name |
 | `/admin/` | Countries, regions, stakes, wards, gathering places, users, roles, audit log |

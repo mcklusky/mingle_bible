@@ -1,12 +1,14 @@
 """Who can see and manage which events, and the registration state machine."""
-from django.db import transaction
+from datetime import timedelta
+
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 
 from accounts.models import User
 from accounts.permissions import EVENT_MANAGER_ROLES, Scope, scope_ids, wards_within
 from org.models import Country, GatheringPlace, Stake
 
-from .models import Event, Registration
+from .models import CheckIn, Event, Registration
 
 A = Event.Audience
 R = Registration.Status
@@ -14,6 +16,20 @@ R = Registration.Status
 
 class RegistrationError(Exception):
     pass
+
+
+class CheckInError(Exception):
+    """code is part of the API contract (docs/api/check-in.md); member is set when we know who was scanned."""
+
+    def __init__(self, code, detail, member=None, registration_status=None):
+        super().__init__(detail)
+        self.code, self.detail, self.member, self.registration_status = code, detail, member, registration_status
+
+
+# Check-in window around the event, so early arrivals and late scans still work.
+CHECK_IN_OPENS_BEFORE = timedelta(hours=2)
+CHECK_IN_CLOSES_AFTER = timedelta(hours=2)
+CHECK_IN_ELIGIBLE_USERS = (User.Status.ACTIVE, User.Status.LIMITED)
 
 
 def managed_audiences(user):
@@ -127,3 +143,46 @@ def _promote_waitlist(event):
     if nxt and _has_space(event):
         nxt.status = R.CONFIRMED
         nxt.save(update_fields=["status", "updated_at"])
+
+
+def check_in(event_id, leader, now, method, *, token=None, registration_id=None):
+    """
+    Check a member in by QR token or registration id. Returns (CheckIn, created).
+    Caller must already have confirmed the leader manages the event.
+    The event row lock serializes check-ins per event; the unique constraints back it up.
+    """
+    with transaction.atomic():
+        event = Event.objects.select_for_update().get(pk=event_id)
+        if event.status != Event.Status.PUBLISHED:
+            raise CheckInError("event_not_open", "Check-in is only open for published events.")
+        if not event.starts_at - CHECK_IN_OPENS_BEFORE <= now <= event.ends_at + CHECK_IN_CLOSES_AFTER:
+            raise CheckInError("event_not_open", "Check-in opens 2 hours before the event and closes 2 hours after.")
+
+        regs = Registration.objects.select_related("user__ward").filter(event=event)
+        if method == CheckIn.Method.QR:
+            member = User.objects.filter(qr_token=token).first() if token else None
+            if member is None:
+                raise CheckInError("invalid_qr", "This QR code is not valid. Ask the person to refresh their code.")
+            reg = regs.filter(user=member).first()
+        else:
+            reg = regs.filter(pk=registration_id).first()
+            member = reg.user if reg else None
+        if reg is None:
+            raise CheckInError("not_registered", "This person is not registered for this event.", member)
+        if member.status not in CHECK_IN_ELIGIBLE_USERS:
+            raise CheckInError("member_not_eligible", "This account can't be checked in. Speak to a leader.", member)
+
+        existing = CheckIn.objects.filter(registration=reg).first()
+        if existing:
+            return existing, False
+        if reg.status != Registration.Status.CONFIRMED:
+            raise CheckInError(
+                "registration_not_confirmed", f"Registration is {reg.status}, not confirmed.", member, reg.status
+            )
+        try:
+            with transaction.atomic():  # savepoint, so a lost race doesn't poison the outer transaction
+                return CheckIn.objects.create(
+                    registration=reg, event=event, user=member, checked_in_at=now, checked_in_by=leader, method=method
+                ), True
+        except IntegrityError:
+            return CheckIn.objects.get(registration=reg), False

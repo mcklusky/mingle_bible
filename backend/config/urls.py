@@ -19,6 +19,7 @@ urlpatterns = [
     path("api/auth/refresh/", TokenRefreshView.as_view()),
     path("api/me/", accounts.MeView.as_view()),
     path("api/me/photo/", accounts.MePhotoView.as_view()),
+    path("api/me/qr/", accounts.MeQRView.as_view()),
     path("api/onboarding/", accounts.OnboardingView.as_view()),
     path("api/interests/", accounts.InterestList.as_view()),
     path("api/approvals/", accounts.ApprovalQueue.as_view()),

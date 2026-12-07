@@ -62,7 +62,8 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStamped):
     interests = models.ManyToManyField(Interest, blank=True, related_name="users")
     privacy_show_phone = models.BooleanField(default=False)
     last_seen_at = models.DateTimeField(null=True, blank=True)
-    qr_secret_version = models.PositiveIntegerField(default=1, help_text="Bump to revoke the user's QR code")
+    # Random, opaque check-in credential (see accounts/qr.py). Never shown in admin or logs.
+    qr_token = models.CharField(max_length=64, unique=True, null=True, blank=True, editable=False)
     is_staff = models.BooleanField(default=False)
 
     USERNAME_FIELD = "phone"

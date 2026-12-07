@@ -11,9 +11,9 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from common.images import replace_image
 from moderation.models import audit
 
-from . import otp
+from . import otp, qr
 from .models import Interest, MemberApproval, User
-from .permissions import approvable_wards
+from .permissions import IsOnboarded, approvable_wards
 from .serializers import (
     DecisionSerializer,
     InterestSerializer,
@@ -83,6 +83,27 @@ class MePhotoView(APIView):
         s.is_valid(raise_exception=True)
         replace_image(request.user, "photo", s.validated_data["photo"])
         return Response(MeSerializer(request.user, context={"request": request}).data)
+
+
+class QRAccess(IsOnboarded):
+    message = "Your QR code is available once your account is active."
+
+    def has_permission(self, request, view):
+        return super().has_permission(request, view) and request.user.status in qr.ELIGIBLE
+
+
+class MeQRView(APIView):
+    """GET: my QR payload (created on first use). POST: replace it; the old code stops working."""
+
+    permission_classes = [QRAccess]
+
+    def get(self, request):
+        return Response({"payload": qr.payload(request.user)})
+
+    def post(self, request):
+        new = qr.regenerate(request.user)
+        audit(request, "qr_regenerated", request.user)  # never log the token itself
+        return Response({"payload": new}, status=status.HTTP_201_CREATED)
 
 
 class OnboardingView(APIView):

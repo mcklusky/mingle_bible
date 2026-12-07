@@ -17,8 +17,21 @@ from common.images import replace_image
 from moderation.models import audit
 
 from . import rules
-from .models import Event, Registration
-from .serializers import CoverSerializer, DecisionSerializer, EventSerializer, RegistrationSerializer
+from accounts.qr import token_from_payload
+
+from .models import CheckIn, Event, Registration
+from .serializers import (
+    CheckInMemberSerializer,
+    CheckInSearchSerializer,
+    CoverSerializer,
+    DecisionSerializer,
+    EventSerializer,
+    ManualCheckInSerializer,
+    RegistrationSerializer,
+    ScanSerializer,
+)
+
+CHECK_IN_ERROR_STATUS = {"invalid_qr": 400}  # everything else is a 409: valid request, wrong state
 
 
 class EventPage(PageNumberPagination):
@@ -45,6 +58,8 @@ class EventViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.Re
     POST /api/events/<id>/register/   ·  POST /api/events/<id>/unregister/
     GET  /api/events/<id>/registrations/?status=   leader
     POST /api/events/<id>/registrations/<reg_id>/decision/  {approve}   leader
+    POST /api/events/<id>/check-in/ {payload}  |  POST .../check-in/manual/ {registration_id}
+    GET  /api/events/<id>/check-in/search/?q=   leader; see docs/api/check-in.md
     """
 
     serializer_class = EventSerializer
@@ -139,7 +154,7 @@ class EventViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.Re
     @action(detail=True, methods=["get"])
     def registrations(self, request, pk=None):
         event = self.managed_event()
-        qs = event.registrations.select_related("user__ward").order_by("created_at")
+        qs = event.registrations.select_related("user__ward", "check_in").order_by("created_at")
         if request.query_params.get("status") in Registration.Status.values:
             qs = qs.filter(status=request.query_params["status"])
         return Response(RegistrationSerializer(qs, many=True).data)
@@ -155,3 +170,53 @@ class EventViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.Re
             return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         audit(request, f"registration_{reg.status}", reg, event=str(event.pk), user=str(reg.user_id))
         return Response({"id": str(reg.pk), "status": reg.status})
+
+    def _check_in(self, request, method, **target):
+        event = self.managed_event()
+        try:
+            ci, created = rules.check_in(event.pk, request.user, timezone.now(), method, **target)
+        except rules.CheckInError as e:
+            body = {"result": e.code, "detail": e.detail}
+            if e.member is not None:
+                body["member"] = CheckInMemberSerializer(e.member, context={"request": request}).data
+            if e.registration_status:
+                body["registration_status"] = e.registration_status
+            return Response(body, status=CHECK_IN_ERROR_STATUS.get(e.code, status.HTTP_409_CONFLICT))
+        if created:
+            audit(request, f"check_in_{method}", ci, event=str(event.pk), user=str(ci.user_id))
+        return Response(
+            {
+                "result": "checked_in" if created else "already_checked_in",
+                "detail": "Checked in." if created else "Already checked in.",
+                "checked_in_at": ci.checked_in_at,
+                "method": ci.method,
+                "member": CheckInMemberSerializer(ci.user, context={"request": request}).data,
+            },
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+    @action(detail=True, methods=["post"], url_path="check-in")
+    def check_in(self, request, pk=None):
+        s = ScanSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        token = token_from_payload(s.validated_data["payload"])
+        return self._check_in(request, CheckIn.Method.QR, token=token)
+
+    @action(detail=True, methods=["post"], url_path="check-in/manual")
+    def check_in_manual(self, request, pk=None):
+        s = ManualCheckInSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        return self._check_in(request, CheckIn.Method.MANUAL, registration_id=s.validated_data["registration_id"])
+
+    @action(detail=True, methods=["get"], url_path="check-in/search")
+    def check_in_search(self, request, pk=None):
+        event = self.managed_event()
+        q = request.query_params.get("q", "").strip()
+        if len(q) < 2:
+            raise ValidationError({"q": "Type at least 2 letters of the name."})
+        regs = (
+            event.registrations.select_related("user__ward", "check_in")
+            .filter(Q(user__display_name__icontains=q) | Q(user__first_name__icontains=q) | Q(user__last_name__icontains=q))
+            .order_by("user__display_name")[:20]
+        )
+        return Response(CheckInSearchSerializer(regs, many=True, context={"request": request}).data)
