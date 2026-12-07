@@ -20,7 +20,7 @@ export default function PrivacyPage() {
         <li>Your phone number is hidden by default.</li>
         <li>Location data is removed from photos you upload.</li>
         <li>Your data is not shared with Church membership systems unless that is officially approved and you consent.</li>
-        <li>You can ask a leader to correct or delete your account. Deleted accounts are removed within 30 days and backups within 35 days.</li>
+        <li>You can delete your account yourself under Profile → Delete my account, or ask a leader to correct your details. Your personal data is removed straight away; backups rotate within 35 days.</li>
       </ul>
       <h2>The law</h2>
       <p>Mingle Bible follows Ghana&apos;s Data Protection Act, 2012 (Act 843).</p>

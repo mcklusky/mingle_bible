@@ -93,3 +93,8 @@ One server runs `docker-compose.yml`: Postgres, API (gunicorn), worker loop for 
 ## 021 — Email login codes for the pilot (2026-12-07)
 
 Until an SMS provider is funded, `OTP_CHANNEL=email` sends login codes by email through Django's SMTP backend (Brevo SMTP relay; no new dependency, any SMTP provider works). The phone number stays the account identity so switching back to SMS needs no data migration. To stop account takeover, an existing account only ever receives codes at its own stored email; a new account gives an email once and it is saved on first login; an email already on another account is refused. Trade-off accepted for a closed pilot: phone numbers are not verified, and the request endpoint reveals whether a phone is registered.
+
+## 022 — Self-service account deletion (2026-12-07)
+
+`DELETE /api/me/ {code}` (code from `/api/auth/otp/request/`, as in 04-User-Flows §8). The user row is kept but anonymized at once rather than purged after 30 days, so check-ins and reports stay as anonymous counts and no purge job is needed: names, email, photo, bio, birth date, interests, QR token, roles, group memberships, push subscriptions, notifications and OTP codes are removed; posts and comments become `deleted` with their text and images removed; registrations for events that haven't ended are cancelled (waitlist moves up). The phone is replaced with `deleted-<random>` so the number can sign up again as a new account. Logic in `accounts/deletion.py`; the deletion is audited.
+Not built: data download (07-Safety §7), changing phone number.

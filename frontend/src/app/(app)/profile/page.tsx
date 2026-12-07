@@ -116,6 +116,76 @@ export default function ProfilePage() {
       <Button variant="danger" full onClick={() => { signOut(); router.replace("/login"); }}>
         <LogOut className="size-4" aria-hidden /> Log out
       </Button>
+      <DeleteAccount phone={me.phone} onDeleted={() => { signOut(); router.replace("/login"); }} />
     </div>
+  );
+}
+
+function DeleteAccount({ phone, onDeleted }: { phone: string; onDeleted: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [sentTo, setSentTo] = useState("");
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function run(fn: () => Promise<void>) {
+    setBusy(true);
+    setError("");
+    try {
+      await fn();
+    } catch (err) {
+      setError(err instanceof ApiError ? (err.field("code") ?? err.field("email") ?? err.message) : "That didn't work.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const sendCode = () => run(async () => {
+    const r = await api<{ sent_to: string }>("/api/auth/otp/request/", { body: { phone }, auth: false });
+    setSentTo(r.sent_to);
+  });
+  const confirm = (e: React.FormEvent) => {
+    e.preventDefault();
+    run(async () => {
+      await api("/api/me/", { method: "DELETE", body: { code } });
+      onDeleted();
+    });
+  };
+
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="w-full py-3 text-sm font-semibold text-slate underline">
+        Delete my account
+      </button>
+    );
+  }
+  return (
+    <Card as="section" className="space-y-3">
+      <h2 className="font-display text-lg font-bold">Delete my account</h2>
+      <p className="text-sm text-slate">
+        Your profile, photo, posts and comments are removed and you leave your groups and upcoming events.
+        Past attendance is kept only as anonymous numbers. This can&apos;t be undone.
+      </p>
+      {!sentTo ? (
+        <div className="flex gap-2">
+          <Button variant="ghost" full onClick={() => setOpen(false)}>Keep my account</Button>
+          <Button variant="danger" full busy={busy} onClick={sendCode}>Send me a code</Button>
+        </div>
+      ) : (
+        <form onSubmit={confirm} className="space-y-3">
+          <Field label={`Code sent to ${sentTo}`} error={error || undefined}>
+            {(id, desc) => (
+              <input id={id} aria-describedby={desc} aria-invalid={!!error} className={inputClass} inputMode="numeric"
+                autoComplete="one-time-code" maxLength={6} pattern="\d{6}" required value={code} onChange={(e) => setCode(e.target.value)} />
+            )}
+          </Field>
+          <div className="flex gap-2">
+            <Button type="button" variant="ghost" full onClick={() => { setOpen(false); setSentTo(""); setCode(""); }}>Cancel</Button>
+            <Button type="submit" variant="danger" full busy={busy}>Delete forever</Button>
+          </div>
+        </form>
+      )}
+      {error && !sentTo && <Notice tone="warn">{error}</Notice>}
+    </Card>
   );
 }

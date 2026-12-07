@@ -13,6 +13,7 @@ from moderation.models import audit
 from notifications import triggers
 
 from . import otp, qr
+from .deletion import delete_account
 from .models import Interest, MemberApproval, User
 from .permissions import IsOnboarded, approvable_wards
 from .serializers import (
@@ -77,6 +78,19 @@ class MeView(APIView):
         s.is_valid(raise_exception=True)
         s.save()
         return Response(s.data)
+
+    def delete(self, request):
+        """Delete my account. Confirmed with a login code (request one with /api/auth/otp/request/ first)."""
+        code = request.data.get("code", "")
+        if not str(code).strip().isdigit():
+            return Response({"code": ["Enter the 6-digit code."]}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            otp.verify_code(request.user.phone, str(code))
+        except otp.OTPError as e:
+            return Response({"code": [str(e)]}, status=status.HTTP_400_BAD_REQUEST)
+        audit(request, "account_deleted", request.user)
+        delete_account(request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class MePhotoView(APIView):
