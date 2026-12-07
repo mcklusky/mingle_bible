@@ -16,7 +16,7 @@ export DJANGO_DEBUG=1            # dev only; uses SQLite unless POSTGRES_DB is s
 
 The concurrency test only runs on Postgres: `POSTGRES_DB=... POSTGRES_HOST=... manage.py test`.
 
-API details: [check-in](docs/api/check-in.md), [feed and moderation](docs/api/feed-and-moderation.md), [notifications](docs/api/notifications.md). Run `manage.py notify_tick` every minute to send notifications.
+API details: [check-in](docs/api/check-in.md), [feed and moderation](docs/api/feed-and-moderation.md), [notifications](docs/api/notifications.md), [reports](docs/api/reports.md). Run `manage.py notify_tick` every minute to send notifications.
 
 In dev, OTP codes are written to the server log instead of sent by SMS.
 

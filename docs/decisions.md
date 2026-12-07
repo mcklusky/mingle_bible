@@ -69,3 +69,7 @@ The architecture names Celery + Redis, but there is no Redis or deployment yet. 
 Web push uses `pywebpush` (adds `cryptography`, `aiohttp`, `requests`); encryption and VAPID signing were exercised with real keys and a stubbed network call, but delivery to a real browser is untested until the frontend exists.
 SMS is sent only for reminders and cancellations, and only when push did not reach the person (cost). `common/sms.py` still logs instead of sending.
 Not built: per-user notification preferences, email, "followers notified when an event is published".
+
+## 017 — Reports and CSV export (2026-12-07)
+Reports are computed on request from registrations and check-ins (no stored stats); fine at pilot size. Exports go through the event-management scope, hide phones unless the person allowed it, guard against spreadsheet formula injection and are audited because personal data leaves the system.
+Not built: platform-wide analytics (PRD success metrics), report charts (frontend).

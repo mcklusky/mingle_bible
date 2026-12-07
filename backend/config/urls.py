@@ -8,7 +8,7 @@ from rest_framework_simplejwt.views import TokenRefreshView
 from accounts import views as accounts
 from community.groups import GroupViewSet
 from community.views import CommentDetail, PostViewSet
-from events.views import EventViewSet
+from events.views import EventReportList, EventViewSet
 from moderation import views as moderation
 from notifications import views as notifications
 from org import views as org
@@ -42,5 +42,6 @@ urlpatterns = [
     path("api/notifications/", notifications.NotificationList.as_view()),
     path("api/notifications/read/", notifications.MarkRead.as_view()),
     path("api/notifications/push/", notifications.PushSubscriptionView.as_view()),
+    path("api/reports/events/", EventReportList.as_view()),
     path("api/", include(router.urls)),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)  # serves uploads only when DEBUG

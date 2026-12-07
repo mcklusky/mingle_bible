@@ -1,7 +1,9 @@
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 
 from django.db.models import BooleanField, Case, Count, OuterRef, Q, Subquery, Value, When
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
+from django.utils.text import slugify
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from rest_framework import mixins, status, viewsets
@@ -11,15 +13,16 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from accounts.permissions import IsOnboarded
 from common.images import replace_image
 from moderation.models import audit
 from notifications import triggers
 
-from . import rules
 from accounts.qr import token_from_payload
 
+from . import reports, rules
 from .models import CheckIn, Event, Registration
 from .serializers import (
     CheckInMemberSerializer,
@@ -61,6 +64,7 @@ class EventViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.Re
     POST /api/events/<id>/registrations/<reg_id>/decision/  {approve}   leader
     POST /api/events/<id>/check-in/ {payload}  |  POST .../check-in/manual/ {registration_id}
     GET  /api/events/<id>/check-in/search/?q=   leader; see docs/api/check-in.md
+    GET  /api/events/<id>/report/  ·  GET /api/events/<id>/export/ (CSV)   leader; see docs/api/reports.md
     """
 
     serializer_class = EventSerializer
@@ -222,3 +226,46 @@ class EventViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.Re
             .order_by("user__display_name")[:20]
         )
         return Response(CheckInSearchSerializer(regs, many=True, context={"request": request}).data)
+
+    @action(detail=True, methods=["get"])
+    def report(self, request, pk=None):
+        return Response(reports.event_report(self.managed_event()))
+
+    @action(detail=True, methods=["get"])
+    def export(self, request, pk=None):
+        event = self.managed_event()
+        response = HttpResponse(content_type="text/csv; charset=utf-8")
+        filename = f"attendance-{slugify(event.title)[:40] or 'event'}-{timezone.localtime(event.starts_at):%Y-%m-%d}.csv"
+        response["Content-Disposition"] = f'attachment; filename="{filename}"'
+        response.write("﻿")  # BOM so Excel opens UTF-8 names correctly
+        rows = reports.write_attendance_csv(event, response)
+        audit(request, "attendance_exported", event, rows=rows)  # personal data left the system
+        return response
+
+
+class EventReportList(APIView):
+    """GET /api/reports/events/?from=&to=  events I manage with registration and attendance counts.
+    Default range: 90 days back to 30 days ahead."""
+
+    permission_classes = [IsAuthenticated, IsOnboarded]
+
+    def get(self, request):
+        now = timezone.now()
+        start = day_param(request, "from") or now - timedelta(days=90)
+        end = day_param(request, "to", end_of_day=True) or now + timedelta(days=30)
+        if end < start:
+            raise ValidationError({"to": "Must be after from."})
+        events = (
+            Event.objects.filter(rules.manage_q(request.user), starts_at__gte=start, starts_at__lte=end)
+            .annotate(
+                confirmed=Count("registrations", filter=Q(registrations__status=Registration.Status.CONFIRMED), distinct=True),
+                checked_in=Count("check_ins", distinct=True),
+            )
+            .order_by("-starts_at")[:200]
+        )
+        return Response([
+            {"id": str(e.id), "title": e.title, "starts_at": e.starts_at, "status": e.status,
+             "audience_scope": e.audience_scope, "confirmed": e.confirmed, "checked_in": e.checked_in,
+             "attendance_rate": round(e.checked_in / e.confirmed, 3) if e.confirmed else None}
+            for e in events
+        ])
