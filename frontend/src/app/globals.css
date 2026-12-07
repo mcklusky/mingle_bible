@@ -11,6 +11,8 @@
  *   orange   (logo-blue tint on dark, logo blue on light) selected chips, QR button, progress, focus ring
  *   orange-deep  small highlight text and labels: Facebook's link blue (decision 047)
  *   fb / fb-fill  Facebook blue for hover states only; never at rest, so logo blue stays the main colour
+ *   spark    the logo's orange, for "now" and "celebrate" only: QR button, happening today, achievements
+ *            (decision 048). Fills carry `on-spark` dark text (6.2:1); small text uses `spark-text`.
  */
 @theme {
   --color-canvas: #111315;
@@ -26,6 +28,9 @@
   --color-orange-deep: #4599ff;
   --color-fb: #4599ff;
   --color-fb-fill: #0866ff;
+  --color-spark: #f86800;
+  --color-on-spark: #111315;
+  --color-spark-text: #ff9042;
   --color-on-accent: #111315;
   --color-data: #86a2ea; /* single-series charts: logo-blue tint that reads on dark grey */
   --font-sans: var(--font-inter), system-ui, sans-serif;
@@ -56,6 +61,7 @@
   --color-link: #092363;
   --color-orange-deep: #0064d1;
   --color-fb: #0064d1;
+  --color-spark-text: #a34400;
   --shadow-card: none;
   --radius-card: 16px;
   color: var(--color-ink);

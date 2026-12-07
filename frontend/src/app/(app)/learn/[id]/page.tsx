@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, ChevronLeft, Circle, Video } from "lucide-react";
+import { CheckCircle2, ChevronLeft, Circle, PartyPopper, Video } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -83,7 +83,12 @@ export default function CoursePage() {
           <Bar label="Lessons read" done={p.lessons_done} total={p.lessons_total} />
           <Bar label="Classes attended" done={p.sessions_attended} total={p.sessions_held} />
           <Bar label="Quizzes passed" done={p.quizzes_passed} total={p.quizzes_total} />
-          {p.certificate && <LinkButton variant="primary" href={`/certificates/${p.certificate}`}>View my certificate</LinkButton>}
+          {p.certificate && (
+            <div className="space-y-2 rounded-xl bg-spark/10 p-3 ring-1 ring-spark/30">
+              <p className="flex items-center gap-2 font-semibold text-spark-text"><PartyPopper className="size-5" aria-hidden /> You finished this class. Well done!</p>
+              <LinkButton variant="primary" href={`/certificates/${p.certificate}`}>View my certificate</LinkButton>
+            </div>
+          )}
         </Card>
       )}
 
@@ -154,7 +159,7 @@ function Bar({ label, done, total }: { label: string; done: number; total: numbe
     <div>
       <div className="flex justify-between text-sm"><span>{label}</span><span className="text-slate">{done} of {total}</span></div>
       <div className="mt-1 h-2 overflow-hidden rounded-full bg-mist" role="progressbar" aria-label={label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-        <div className="h-full rounded-full bg-orange" style={{ width: `${pct}%` }} />
+        <div className={`h-full rounded-full ${pct === 100 ? "bg-spark" : "bg-orange"}`} style={{ width: `${pct}%` }} />
       </div>
     </div>
   );

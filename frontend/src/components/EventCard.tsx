@@ -12,8 +12,21 @@ const STATUS_LABEL: Record<RegistrationStatus, string> = {
   cancelled: "",
 };
 
+const HOUR = 3_600_000;
+
+/** "Now" moments get the logo orange. Events without an end time count as two hours long. */
+export function liveLabel(startsAt: string, endsAt: string | null, now = Date.now()) {
+  const start = Date.parse(startsAt);
+  const end = endsAt ? Date.parse(endsAt) : start + 2 * HOUR;
+  if (now >= start && now < end) return "Happening now";
+  if (start > now && start - now <= 2 * HOUR) return "Starting soon";
+  if (start > now && new Date(start).toDateString() === new Date(now).toDateString()) return "Today";
+  return "";
+}
+
 export function EventCard({ event }: { event: Event }) {
   const badge = dayBadge(event.starts_at);
+  const live = event.status === "published" ? liveLabel(event.starts_at, event.ends_at) : "";
   const mine = event.my_registration ? STATUS_LABEL[event.my_registration] : "";
   return (
     <li>
@@ -36,6 +49,7 @@ export function EventCard({ event }: { event: Event }) {
               {event.venue_name || event.gathering_place_name}
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+              {live && <span className="rounded-full bg-spark px-2.5 py-1 font-bold text-on-spark">{live}</span>}
               {event.status === "cancelled" && <span className="rounded-full bg-red-500/10 px-2.5 py-1 text-red-300">Cancelled</span>}
               {event.status === "draft" && <span className="rounded-full bg-mist px-2.5 py-1 text-slate">Draft</span>}
               {mine && <span className="rounded-full bg-orange/10 px-2.5 py-1 text-orange-deep">{mine}</span>}

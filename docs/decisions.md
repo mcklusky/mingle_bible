@@ -253,3 +253,12 @@ Logo blue (`#092363`) stays the main colour for everything at rest: buttons, sel
 - **Hover:** primary buttons fill with `#0866FF` (white text 4.8:1), and sidebar items turn their text Facebook blue (`fb`) on hover.
 
 New tokens: `fb` (text) and `fb-fill` (hover fill).
+
+## 048 — The logo orange as a "now / celebrate" spark
+
+The logo orange (`#F86800`, token `spark`) is back with one meaning: **now** or **celebrate**, at most one or two per screen. Orange fills always carry dark text (`on-spark`, 6.2:1); small orange text uses `spark-text` (`#FF9042` dark, 7.6:1; `#A34400` light, 5.1:1).
+- **My QR button** in the phone tab bar. Check-in is the app's signature action, and this gives the logo's orange a home on every screen.
+- **Event cards:** an orange "Happening now" (between start and end), "Starting soon" (within 2 hours) or "Today" pill on published events. Events without an end time count as two hours. `liveLabel()` in `EventCard.tsx`; checked with six fixed-time cases.
+- **Celebrations:** finishing the welcome path now shows a "Welcome path complete" card (it used to just disappear), dismissible like before. Class progress bars turn orange at 100%. Finishing a class shows an orange "You finished this class. Well done!" note above the certificate button.
+
+The leader's check-in scanner keeps green for "Checked in". Success at the door has to stay unmistakable, so orange isn't used there.

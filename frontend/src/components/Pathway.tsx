@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, X } from "lucide-react";
+import { Check, PartyPopper, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -26,11 +26,24 @@ export function PathwayCard() {
   });
   const steps = data.data?.steps ?? [];
   const done = steps.filter((s) => s.done).length;
-  if (hidden || !steps.length || done === steps.length) return null;
+  if (hidden || !steps.length) return null;
 
   function hide() {
     try { localStorage.setItem(HIDE_KEY, "1"); } catch { /* private mode */ }
     setHidden(true);
+  }
+
+  if (done === steps.length) {
+    return (
+      <Card as="section" className="flex items-start gap-3 ring-1 ring-spark/40">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-spark text-on-spark" aria-hidden><PartyPopper className="size-5" /></span>
+        <div className="flex-1">
+          <h2 className="font-display text-lg font-bold">Welcome path complete</h2>
+          <p className="text-sm text-slate">You&apos;ve done every step. You belong here.</p>
+        </div>
+        <button type="button" onClick={hide} aria-label="Hide" className="grid size-11 place-items-center rounded-full text-slate hover:bg-mist"><X className="size-5" aria-hidden /></button>
+      </Card>
+    );
   }
 
   return (
