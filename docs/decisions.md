@@ -191,3 +191,12 @@ Borrowed patterns members already know from Facebook, built on our own data rule
 - **Feed**: a "What's on your mind?" composer that expands on focus, a reaction summary, an action row (react, comment, share via the phone's share sheet or copy link), the latest two comments inline (prefetched, so there's no N+1), and an inline reply box.
 
 **Leader dashboard** (`GET /api/leader/dashboard/`, event managers only): cards for items needing action (only non-zero ones; the rest collapse into a single "nothing waiting" line to keep mobile uncluttered), week-over-week trends for registrations, check-ins and sign-ups, upcoming events with fill bars and quick edits (change capacity, publish a draft, cancel; all through the existing event endpoints and their permission checks), a recent-activity feed, a tools grid, and a turnout table for recent events. Moderator-only leaders see just the tools.
+
+## 040 — AI study helper (Claude)
+
+A "Study helper" panel on the Come Follow Me tab and on every lesson page. A member picks Explain it, Discussion questions, Quiz me or Ask a question, and types a verse, topic or question. On a lesson page the lesson's title, scriptures and notes are the context, so typing is optional.
+
+- **Backend:** new `assist` app; `GET/POST /api/study-helper/`. All SDK use is in `assist/ai.py` (Anthropic Python SDK, `claude-opus-5-5` by default via `AI_MODEL`). Requests stream server-side to avoid HTTP timeouts and use low effort for short answers. A frozen system prompt keeps the prompt cache stable. Server-side refusal fallbacks are on (`fallbacks: "default"`); a final refusal becomes a friendly message. Lesson context is only taken from courses the member can see.
+- **Guardrails:** the system prompt keeps answers short and scripture-based, forbids invented quotes and references, says it is not an authority on doctrine (pointing to leaders), and gives crisis guidance (112). Each answer shows "AI answers can be wrong".
+- **Cost control:** `AI_DAILY_LIMIT` answers per member per rolling 24 hours (default 10). Failed calls don't count. Each answer is logged as `AssistUse` (mode and token counts only; the question and answer text are **not** stored).
+- **Off by default:** with no `ANTHROPIC_API_KEY`, `GET` reports `enabled: false` and the panel is hidden. Tested with a mocked SDK and with a dummy key (it returns the friendly "not available" message). **Not yet tested against the live API.**

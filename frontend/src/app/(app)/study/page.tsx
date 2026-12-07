@@ -6,6 +6,7 @@ import { useState } from "react";
 import { EventCard } from "@/components/EventCard";
 import { PostCard, TOPIC_LABEL } from "@/components/Feed";
 import { useAuth } from "@/components/Providers";
+import { StudyHelper } from "@/components/StudyHelper";
 import { Button, Card, EmptyState, ErrorState, Field, inputClass, Notice, PageTitle, Spinner, StaleNotice } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { can } from "@/lib/roles";
@@ -83,6 +84,7 @@ export default function StudyPage() {
         ))}
       </div>
       <p className="text-slate">{BLURB[topic]}</p>
+      {topic === "study" && <StudyHelper />}
       {can(me, "events") && <Composer key={topic} topic={topic} onPosted={posts.reload} />}
       {topic === "devotional" && !!devotionals.data?.results.length && (
         <ul className="space-y-2">{devotionals.data.results.slice(0, 3).map((e) => <EventCard key={e.id} event={e} />)}</ul>

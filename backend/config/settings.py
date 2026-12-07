@@ -30,6 +30,7 @@ INSTALLED_APPS = [
     "faith",
     "growth",
     "sms_access",
+    "assist",
 ]
 
 MIDDLEWARE = [
@@ -165,3 +166,8 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_HSTS_SECONDS = 31536000
+
+# AI study helper (Claude). Leave the key empty to keep the helper switched off.
+ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
+AI_MODEL = os.environ.get("AI_MODEL", "claude-opus-5-5")
+AI_DAILY_LIMIT = int(os.environ.get("AI_DAILY_LIMIT", "10"))

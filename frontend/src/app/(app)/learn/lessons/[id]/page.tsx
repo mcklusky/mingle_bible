@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 
+import { StudyHelper } from "@/components/StudyHelper";
 import { Button, Card, ErrorState, Notice, Spinner, StaleNotice } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import type { Lesson } from "@/lib/types";
@@ -51,6 +52,7 @@ export default function LessonPage() {
         <Button full busy={busy} onClick={markDone}>Mark as read</Button>
       )}
       {error && <Notice tone="warn">{error}</Notice>}
+      <StudyHelper lessonId={l.id} />
     </article>
   );
 }
