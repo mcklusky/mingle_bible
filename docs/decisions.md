@@ -58,3 +58,8 @@ Feed types mirror org scopes (gathering place, ward, stake); group feeds come wi
 Moderation scope reuses `scoped_places`. Stake roles now also cover gathering places that serve the stake (needed so a stake leader can moderate the Christiansborg feed; it also lets them run events there).
 Moderation actions are recorded in `AuditLog` only; the separate `ModerationAction` table from the data model was not added because nothing reads it yet.
 Not built yet: warn/suspend users from the queue, reporting users and events, telling reporters the outcome (needs notifications), pinned announcements (step 6).
+
+## 015 — Groups and announcements (2026-12-07)
+Group admins are `GroupMembership.role = admin`, not a `RoleAssignment`, so one table says who is in a group and who runs it. Group admins can edit the group, manage members and announce/pin in it; hiding content stays with the gathering place's moderators.
+Who may announce and pin in a gathering place/ward/stake feed = who may create events for that audience. Pinned posts are returned beside the first page rather than sorted into it, because cursor pagination can't order on a pinned flag.
+Not built: private groups, join requests, notifying members of announcements (step 7).

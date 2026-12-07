@@ -6,6 +6,7 @@ from rest_framework.routers import SimpleRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
 from accounts import views as accounts
+from community.groups import GroupViewSet
 from community.views import CommentDetail, PostViewSet
 from events.views import EventViewSet
 from moderation import views as moderation
@@ -14,6 +15,7 @@ from org import views as org
 router = SimpleRouter()
 router.register("events", EventViewSet, basename="event")
 router.register("posts", PostViewSet, basename="post")
+router.register("groups", GroupViewSet, basename="group")
 
 urlpatterns = [
     path("admin/", admin.site.urls),

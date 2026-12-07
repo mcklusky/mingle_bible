@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.db import models
 
-from org.models import TimeStamped
+from org.models import GatheringPlace, TimeStamped
 
 
 class ContentStatus(models.TextChoices):
@@ -16,7 +16,7 @@ class Post(TimeStamped):
         GATHERING_PLACE = "gathering_place"
         WARD = "ward"
         STAKE = "stake"
-        # "group" arrives with groups (build step 6)
+        GROUP = "group"
 
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="posts")
     feed_type = models.CharField(max_length=20, choices=Feed.choices)
@@ -64,3 +64,33 @@ class Reaction(TimeStamped):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["user", "post"], name="one_reaction_per_user_post")]
+
+
+class Group(TimeStamped):
+    gathering_place = models.ForeignKey(GatheringPlace, on_delete=models.PROTECT, related_name="groups")
+    name = models.CharField(max_length=80)
+    description = models.TextField(blank=True)
+    cover_image = models.ImageField(upload_to="groups/", null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    members = models.ManyToManyField(settings.AUTH_USER_MODEL, through="GroupMembership", related_name="interest_groups")
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["gathering_place", "name"], name="uniq_group_name_per_place")]
+
+    def __str__(self):
+        return self.name
+
+
+class GroupMembership(TimeStamped):
+    class Role(models.TextChoices):
+        MEMBER = "member"
+        ADMIN = "admin"
+
+    group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name="memberships")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="group_memberships")
+    role = models.CharField(max_length=10, choices=Role.choices, default=Role.MEMBER)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["group", "user"], name="one_membership_per_group")]

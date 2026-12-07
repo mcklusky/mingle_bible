@@ -39,3 +39,22 @@ Reasons: `inappropriate, harassment, dating, personal_info, spam, impersonation,
 | POST | `/api/moderation/reports/<id>/dismiss/` | `{outcome?}` | report |
 
 `hide`: from visible or pending_review → hidden, and closes all open reports on it as `actioned`. `restore`: hidden → visible. `approve`: pending_review → visible. Any other change is refused with `409`. Every action is written to the audit log.
+
+## Announcements and pinning
+- `POST /api/posts/` with `"is_announcement": true` — only for leaders who manage the feed (same scope as creating events there) and group admins in their group. Never goes to review. `403` otherwise.
+- `POST /api/posts/<id>/pin/` `{pinned: true|false}` — same people. `404` otherwise.
+- Feed responses without a `cursor` include `pinned: [...]` (newest first) above `results`; pinned posts are left out of `results`.
+
+## Groups
+Interest groups belong to one gathering place. Group feed: `/api/posts/?feed_type=group&feed_id=<group id>`, readable by members and by moderators of the gathering place; members can post.
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/api/groups/` | anyone signed up | active groups at `?gathering_place=` (default: mine), or `?mine=1`. Each: `{id, gathering_place, gathering_place_name, name, description, cover_image, is_active, member_count, my_role, can_manage}` |
+| POST | `/api/groups/` | leaders of that gathering place | `{gathering_place, name, description?}`; creator becomes group admin; name unique per place (case-insensitive) |
+| GET / PATCH | `/api/groups/<id>/` | PATCH: managers | managers = leaders of the place and the group's admins; `is_active: false` archives; can't move to another place |
+| POST | `/api/groups/<id>/join/` | `active`/`limited` users | idempotent |
+| POST | `/api/groups/<id>/leave/` | members | `204` |
+| GET | `/api/groups/<id>/members/` | members and managers | `[{user{id, display_name, photo}, role, created_at}]` |
+| POST / DELETE | `/api/groups/<id>/members/<user_id>/` | managers | POST `{role: member\|admin}`; DELETE removes |
+| PUT | `/api/groups/<id>/cover/` | managers | multipart `cover_image` |

@@ -1,0 +1,108 @@
+from accounts.models import User
+from moderation.models import AuditLog
+
+from .models import Group, GroupMembership, Post
+from .tests import GP, FeedFixture
+
+G = Post.Feed.GROUP
+
+
+class GroupFixture(FeedFixture):
+    def make_group(self, user=None, name="Choir"):
+        r = self.client_for(user or self.gp_admin).post("/api/groups/", {"gathering_place": str(self.gp.id), "name": name}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        return Group.objects.get(pk=r.json()["id"])
+
+    def join(self, user, group):
+        return self.client_for(user).post(f"/api/groups/{group.id}/join/")
+
+
+class GroupTests(GroupFixture):
+    def test_who_can_create(self):
+        g = self.make_group()
+        self.assertEqual(GroupMembership.objects.get(group=g).role, "admin")
+        self.make_group(self.stake_leader, "Football")  # place serves their stake
+        self.make_group(self.national, "Mission Prep")
+        for u in (self.rep_a1, self.m_a1, self.moderator_b):
+            r = self.client_for(u).post("/api/groups/", {"gathering_place": str(self.gp.id), "name": "Tech"}, format="json")
+            self.assertEqual(r.status_code, 403, u)
+        r = self.client_for(self.gp_admin).post("/api/groups/", {"gathering_place": str(self.gp.id), "name": " choir "}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertTrue(AuditLog.objects.filter(action="group_created").exists())
+
+    def test_join_leave_and_list(self):
+        g = self.make_group()
+        self.assertEqual(self.join(self.m_a1, g).json()["my_role"], "member")
+        self.assertEqual(self.join(self.m_a1, g).json()["member_count"], 2)  # idempotent
+        self.assertEqual(self.join(self.friend, g).status_code, 200)
+        self.assertEqual(self.join(self.member("+233241000050", self.a1, User.Status.PENDING), g).status_code, 403)
+        names = [x["name"] for x in self.client_for(self.m_a2).get("/api/groups/").json()]
+        self.assertEqual(names, ["Choir"])
+        self.assertEqual(self.client_for(self.m_a2).get("/api/groups/?mine=1").json(), [])
+        self.assertEqual(self.client_for(self.m_a1).post(f"/api/groups/{g.id}/leave/").status_code, 204)
+        self.assertFalse(GroupMembership.objects.filter(group=g, user=self.m_a1).exists())
+
+    def test_group_feed_is_for_members(self):
+        g = self.make_group()
+        url = f"?feed_type=group&feed_id={g.id}"
+        self.assertEqual(self.post(self.m_a1, G, g.id).status_code, 403)
+        self.assertEqual(self.feed(self.m_a1, url).status_code, 403)
+        self.join(self.m_a1, g)
+        pid = self.post(self.m_a1, G, g.id, text="practice at 5").json()["id"]
+        self.assertEqual(self.feed(self.m_a1, url).json()["results"][0]["text"], "practice at 5")
+        self.assertNotIn(pid, [p["id"] for p in self.feed(self.m_a1).json()["results"]])  # not in GP feed
+        self.assertEqual(self.feed(self.moderator, url).status_code, 200)  # GP moderators can read
+        self.assertEqual(self.feed(self.moderator_b, url).status_code, 403)
+        self.assertEqual(self.client_for(self.moderator).post(f"/api/moderation/post/{pid}/", {"action": "hide", "reason": "x"}, format="json").status_code, 200)
+
+    def test_group_admin_powers(self):
+        g = self.make_group()
+        self.join(self.m_a1, g)
+        self.join(self.m_a2, g)
+        c1, c2 = self.client_for(self.m_a1), self.client_for(self.m_a2)
+        self.assertEqual(c1.patch(f"/api/groups/{g.id}/", {"name": "Choir!"}, format="json").status_code, 404)
+        r = self.client_for(self.gp_admin).post(f"/api/groups/{g.id}/members/{self.m_a1.id}/", {"role": "admin"}, format="json")
+        self.assertEqual(r.json()["role"], "admin")
+        self.assertEqual(c1.patch(f"/api/groups/{g.id}/", {"description": "We sing"}, format="json").json()["description"], "We sing")
+        self.assertEqual(c1.patch(f"/api/groups/{g.id}/", {"gathering_place": str(self.gp.id)}, format="json").status_code, 200)
+        self.assertEqual(self.post(self.m_a1, G, g.id, is_announcement=True).status_code, 201)
+        self.assertEqual(self.post(self.m_a2, G, g.id, is_announcement=True).status_code, 403)
+        self.assertEqual(len(c2.get(f"/api/groups/{g.id}/members/").json()), 3)
+        self.assertEqual(self.client_for(self.friend).get(f"/api/groups/{g.id}/members/").status_code, 403)
+        self.assertEqual(c2.delete(f"/api/groups/{g.id}/members/{self.m_a1.id}/").status_code, 404)
+        self.assertEqual(c1.delete(f"/api/groups/{g.id}/members/{self.m_a2.id}/").status_code, 204)
+        self.assertEqual(self.post(self.m_a2, G, g.id).status_code, 403)
+
+    def test_archive(self):
+        g = self.make_group()
+        self.join(self.m_a1, g)
+        self.assertEqual(self.client_for(self.gp_admin).patch(f"/api/groups/{g.id}/", {"is_active": False}, format="json").status_code, 200)
+        self.assertEqual(self.client_for(self.m_a2).get("/api/groups/").json(), [])
+        self.assertEqual(self.join(self.m_a2, g).status_code, 404)
+        self.assertEqual(self.post(self.m_a1, G, g.id).status_code, 403)
+        self.assertEqual(self.client_for(self.m_a1).post(f"/api/groups/{g.id}/leave/").status_code, 204)
+
+
+class AnnouncementTests(GroupFixture):
+    def test_who_can_announce(self):
+        r = self.post(self.gp_admin, is_announcement=True)
+        self.assertEqual((r.status_code, r.json()["is_announcement"]), (201, True))
+        self.assertTrue(AuditLog.objects.filter(action="announcement_posted").exists())
+        self.assertEqual(self.post(self.m_a1, is_announcement=True).status_code, 403)
+        self.assertEqual(self.post(self.rep_a1, Post.Feed.WARD, self.a1.id, is_announcement=True).status_code, 201)
+        self.assertEqual(self.post(self.rep_a1, is_announcement=True).status_code, 403)  # ward rep: not the GP feed
+
+    def test_pin(self):
+        old = self.post(self.m_a1, text="old news").json()["id"]
+        self.post(self.m_a1, text="newer")
+        self.assertEqual(self.client_for(self.m_a1).post(f"/api/posts/{old}/pin/", {"pinned": True}, format="json").status_code, 404)
+        self.assertEqual(self.client_for(self.rep_a1).post(f"/api/posts/{old}/pin/", {"pinned": True}, format="json").status_code, 404)
+        self.assertTrue(self.client_for(self.gp_admin).post(f"/api/posts/{old}/pin/", {"pinned": True}, format="json").json()["is_pinned"])
+        body = self.feed(self.m_a2).json()
+        self.assertEqual(([p["text"] for p in body["pinned"]], [p["text"] for p in body["results"]]), (["old news"], ["newer"]))
+        self.client_for(self.gp_admin).post(f"/api/posts/{old}/pin/", {"pinned": False}, format="json")
+        self.assertEqual(self.feed(self.m_a2).json()["pinned"], [])
+        self.assertEqual(AuditLog.objects.filter(action__in=["post_pinned", "post_unpinned"]).count(), 2)
+
+    def test_friend_announcement_flag_ignored_for_review(self):
+        self.assertEqual(self.post(self.friend, GP, is_announcement=True).status_code, 403)

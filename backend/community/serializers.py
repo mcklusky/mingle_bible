@@ -2,7 +2,7 @@ from rest_framework import serializers
 
 from common.images import ImageUploadField
 
-from .models import Comment, Post, Reaction
+from .models import Comment, Group, GroupMembership, Post, Reaction
 
 MAX_IMAGES = 4
 
@@ -38,7 +38,7 @@ class PostSerializer(serializers.ModelSerializer):
             "id", "feed_type", "feed_id", "author", "text", "images", "upload_images", "status",
             "is_announcement", "is_pinned", "comment_count", "reactions", "my_reaction", "created_at",
         ]
-        read_only_fields = ["status", "is_announcement", "is_pinned"]
+        read_only_fields = ["status", "is_pinned"]
 
     def get_reactions(self, post):
         return {t: getattr(post, f"n_{t}", 0) for t in Reaction.Type.values}
@@ -66,3 +66,58 @@ class CommentSerializer(serializers.ModelSerializer):
 
 class ReactionSerializer(serializers.Serializer):
     type = serializers.ChoiceField(choices=Reaction.Type.choices)
+
+
+class PinSerializer(serializers.Serializer):
+    pinned = serializers.BooleanField()
+
+
+class GroupSerializer(serializers.ModelSerializer):
+    """member_count, my_role and can_manage come from annotations in GroupViewSet.get_queryset."""
+
+    gathering_place_name = serializers.CharField(source="gathering_place.name", read_only=True)
+    name = serializers.CharField(max_length=80)
+    description = serializers.CharField(max_length=1000, allow_blank=True, required=False)
+    member_count = serializers.IntegerField(read_only=True)
+    my_role = serializers.CharField(read_only=True, allow_null=True)
+    can_manage = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        model = Group
+        fields = [
+            "id", "gathering_place", "gathering_place_name", "name", "description", "cover_image",
+            "is_active", "member_count", "my_role", "can_manage", "created_at",
+        ]
+        read_only_fields = ["cover_image"]
+
+    def validate_name(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("Give the group a name.")
+        return value
+
+    def validate(self, data):
+        place = data.get("gathering_place", getattr(self.instance, "gathering_place", None))
+        name = data.get("name", getattr(self.instance, "name", None))
+        clash = Group.objects.filter(gathering_place=place, name__iexact=name)
+        if self.instance:
+            clash = clash.exclude(pk=self.instance.pk)
+        if clash.exists():
+            raise serializers.ValidationError({"name": "There is already a group with this name here."})
+        return data
+
+
+class GroupMemberSerializer(serializers.ModelSerializer):
+    user = AuthorSerializer()
+
+    class Meta:
+        model = GroupMembership
+        fields = ["user", "role", "created_at"]
+
+
+class GroupRoleSerializer(serializers.Serializer):
+    role = serializers.ChoiceField(choices=GroupMembership.Role.choices)
+
+
+class GroupCoverSerializer(serializers.Serializer):
+    cover_image = ImageUploadField(max_px=1200)

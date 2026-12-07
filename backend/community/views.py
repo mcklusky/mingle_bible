@@ -13,10 +13,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.permissions import IsOnboarded
+from moderation.models import audit
 
 from . import rules
 from .models import Comment, ContentStatus, Post, PostImage, Reaction
-from .serializers import CommentSerializer, PostSerializer, ReactionSerializer
+from .serializers import CommentSerializer, PinSerializer, PostSerializer, ReactionSerializer
 
 
 class NewestFirst(CursorPagination):
@@ -43,6 +44,7 @@ class PostViewSet(mixins.CreateModelMixin, mixins.DestroyModelMixin, viewsets.Re
     GET  /api/posts/?feed_type=&feed_id=   a feed, newest first (default: my gathering place)
     POST /api/posts/                        text and/or up to 4 images (multipart `upload_images`)
     GET/DELETE /api/posts/<id>/             DELETE: author only
+    POST /api/posts/<id>/pin/ {pinned}     leaders who can announce in the feed
     GET/POST   /api/posts/<id>/comments/
     PUT/DELETE /api/posts/<id>/reaction/    {type: like|love|pray|celebrate}
     """
@@ -80,8 +82,11 @@ class PostViewSet(mixins.CreateModelMixin, mixins.DestroyModelMixin, viewsets.Re
         if not rules.can_read_feed(user, feed_type, feed_id):
             raise PermissionDenied("You can't see this feed.")
         qs = self.get_queryset().filter(feed_type=feed_type, feed_id=feed_id)
-        page = self.paginate_queryset(qs)
-        return self.get_paginated_response(self.get_serializer(page, many=True).data)
+        page = self.paginate_queryset(qs.filter(is_pinned=False))
+        response = self.get_paginated_response(self.get_serializer(page, many=True).data)
+        if not request.query_params.get("cursor"):  # pinned posts sit above the first page only
+            response.data["pinned"] = self.get_serializer(qs.filter(is_pinned=True).order_by("-created_at"), many=True).data
+        return response
 
     def create(self, request, *args, **kwargs):
         s = self.get_serializer(data=request.data)
@@ -90,11 +95,17 @@ class PostViewSet(mixins.CreateModelMixin, mixins.DestroyModelMixin, viewsets.Re
         require_interaction(request.user)
         if not rules.can_post_to(request.user, d["feed_type"], d["feed_id"]):
             raise PermissionDenied("You can't post in this feed.")
+        announce = d.get("is_announcement", False)
+        if announce and not rules.can_announce(request.user, d["feed_type"], d["feed_id"]):
+            raise PermissionDenied("Only leaders of this feed can post announcements.")
         with transaction.atomic():
             post = Post.objects.create(
                 author=request.user, feed_type=d["feed_type"], feed_id=d["feed_id"],
-                text=d.get("text", "").strip(), status=rules.initial_post_status(request.user),
+                text=d.get("text", "").strip(), is_announcement=announce,
+                status=ContentStatus.VISIBLE if announce else rules.initial_post_status(request.user),
             )
+            if announce:
+                audit(request, "announcement_posted", post, feed_type=post.feed_type, feed_id=str(post.feed_id))
             for i, img in enumerate(d.get("upload_images", [])):
                 PostImage.objects.create(post=post, file=img, order=i)
         return Response(self.get_serializer(self.get_queryset().get(pk=post.pk)).data, status=status.HTTP_201_CREATED)
@@ -106,6 +117,16 @@ class PostViewSet(mixins.CreateModelMixin, mixins.DestroyModelMixin, viewsets.Re
         post.status = ContentStatus.DELETED
         post.save(update_fields=["status", "updated_at"])
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=["post"])
+    def pin(self, request, pk=None):
+        s = PinSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        post = get_object_or_404(Post.objects.filter(rules.announce_q(request.user), status=ContentStatus.VISIBLE), pk=pk)
+        post.is_pinned = s.validated_data["pinned"]
+        post.save(update_fields=["is_pinned", "updated_at"])
+        audit(request, "post_pinned" if post.is_pinned else "post_unpinned", post)
+        return Response({"id": str(post.pk), "is_pinned": post.is_pinned})
 
     @action(detail=True, methods=["get", "post"])
     def comments(self, request, pk=None):
