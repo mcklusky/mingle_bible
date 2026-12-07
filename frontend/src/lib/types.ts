@@ -55,6 +55,9 @@ export type Event = {
   registration_deadline: string | null;
   requires_approval: boolean;
   cost_text: string;
+  price: string | null;
+  momo_number: string;
+  momo_name: string;
   requirements: string;
   cover_image: string | null;
   status: "draft" | "published" | "cancelled" | "completed";
@@ -62,6 +65,7 @@ export type Event = {
   confirmed_count: number;
   spots_left: number | null;
   my_registration: RegistrationStatus | null;
+  my_payment: PaymentStatus | null;
   can_manage: boolean;
   share_url: string;
   whatsapp_url: string;
@@ -126,7 +130,10 @@ export type PendingMember = {
 export type Registration = {
   id: UUID; status: RegistrationStatus; name: string; membership_type: "member" | "friend";
   ward: string | null; phone: string | null; pickup_point: string; checked_in_at: string | null; created_at: string;
+  payment_status: PaymentStatus | null; payment_method: "momo" | "cash" | null; payment_reference: string | null;
 };
+
+export type PaymentStatus = "submitted" | "confirmed" | "rejected";
 
 export type EventReport = {
   event: { id: UUID; title: string; starts_at: string; status: Event["status"]; capacity: number | null };

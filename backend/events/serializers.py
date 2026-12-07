@@ -21,6 +21,7 @@ class EventSerializer(serializers.ModelSerializer):
     confirmed_count = serializers.IntegerField(read_only=True)
     spots_left = serializers.SerializerMethodField()
     my_registration = serializers.CharField(read_only=True, allow_null=True)
+    my_payment = serializers.CharField(read_only=True, allow_null=True)
     can_manage = serializers.BooleanField(read_only=True)
     share_url = serializers.SerializerMethodField()
     whatsapp_url = serializers.SerializerMethodField()
@@ -31,12 +32,12 @@ class EventSerializer(serializers.ModelSerializer):
             "id", "kind", "title", "description", "gathering_place", "gathering_place_name", "pickup_points",
             "audience_scope", "audience_scope_id", "friends_welcome",
             "starts_at", "ends_at", "venue_name", "venue_address", "map_url",
-            "capacity", "registration_deadline", "requires_approval", "cost_text", "requirements",
+            "capacity", "registration_deadline", "requires_approval", "cost_text", "price", "momo_number", "momo_name", "requirements",
             "cover_image", "status", "organizer",
-            "confirmed_count", "spots_left", "my_registration", "can_manage", "share_url", "whatsapp_url",
+            "confirmed_count", "spots_left", "my_registration", "my_payment", "can_manage", "share_url", "whatsapp_url",
         ]
         read_only_fields = ["cover_image"]
-        extra_kwargs = {"capacity": {"min_value": 1}}
+        extra_kwargs = {"capacity": {"min_value": 1}, "price": {"min_value": 0}}
 
     def validate_pickup_points(self, points):
         if not isinstance(points, list) or len(points) > 10 or not all(isinstance(p, str) and 0 < len(p.strip()) <= 80 for p in points):
@@ -73,6 +74,11 @@ class EventSerializer(serializers.ModelSerializer):
         return data
 
 
+class PaySerializer(serializers.Serializer):
+    reference = serializers.RegexField(r"^[A-Za-z0-9.\-]{4,40}$", error_messages={"invalid": "Enter the transaction ID from your MoMo message."})
+    payer_phone = serializers.CharField(max_length=20, required=False, allow_blank=True)
+
+
 class CoverSerializer(serializers.Serializer):
     cover_image = ImageUploadField(max_px=1200)
 
@@ -86,10 +92,14 @@ class RegistrationSerializer(serializers.ModelSerializer):
     phone = serializers.SerializerMethodField()
 
     checked_in_at = serializers.DateTimeField(source="check_in.checked_in_at", default=None)
+    payment_status = serializers.CharField(source="payment.status", default=None)
+    payment_method = serializers.CharField(source="payment.method", default=None)
+    payment_reference = serializers.CharField(source="payment.reference", default=None)
 
     class Meta:
         model = Registration
-        fields = ["id", "status", "name", "membership_type", "ward", "phone", "pickup_point", "checked_in_at", "created_at", "updated_at"]
+        fields = ["id", "status", "name", "membership_type", "ward", "phone", "pickup_point", "checked_in_at",
+                  "payment_status", "payment_method", "payment_reference", "created_at", "updated_at"]
 
     def get_phone(self, reg):
         return reg.user.phone if reg.user.privacy_show_phone else None

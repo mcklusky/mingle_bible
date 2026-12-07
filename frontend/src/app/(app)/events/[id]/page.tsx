@@ -20,6 +20,53 @@ const RESULT: Record<RegistrationStatus, string> = {
   cancelled: "Your registration is cancelled.",
 };
 
+const PAY_STATUS = {
+  submitted: "Thanks! A leader will check your MoMo transaction ID.",
+  confirmed: "Payment confirmed.",
+  rejected: "We couldn't match your transaction ID. Check it and try again.",
+};
+
+function PayBox({ event: e, onDone }: { event: Event; onDone: () => void }) {
+  const [reference, setReference] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  if (e.my_payment === "confirmed") return <Notice>{PAY_STATUS.confirmed}</Notice>;
+
+  async function submit(x: React.FormEvent) {
+    x.preventDefault();
+    setBusy(true);
+    setError(undefined);
+    try {
+      await api(`/api/events/${e.id}/pay/`, { body: { reference: reference.trim() } });
+      setReference("");
+      onDone();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.field("reference") ?? err.message : "That didn't work.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card as="section" className="space-y-3">
+      <h2 className="font-display text-lg font-bold">Pay GH₵ {Number(e.price).toFixed(2)}</h2>
+      {e.my_payment && <Notice tone={e.my_payment === "rejected" ? "warn" : "info"}>{PAY_STATUS[e.my_payment]}</Notice>}
+      {e.my_payment !== "submitted" && (
+        <form onSubmit={submit} className="space-y-3">
+          {e.momo_number ? (
+            <p>Send the amount by Mobile Money to <strong>{e.momo_number}</strong>{e.momo_name && <> ({e.momo_name})</>}, then enter the transaction ID from your MoMo message.</p>
+          ) : <p>Pay a leader in person, or enter a MoMo transaction ID if they gave you a number.</p>}
+          <label className="block font-semibold">Transaction ID
+            <input required minLength={4} maxLength={40} className={`${inputClass} mt-1`} value={reference} onChange={(x) => setReference(x.target.value)} autoComplete="off" />
+          </label>
+          {error && <Notice tone="warn">{error}</Notice>}
+          <Button type="submit" full busy={busy}>I&apos;ve paid</Button>
+        </form>
+      )}
+    </Card>
+  );
+}
+
 export default function EventPage() {
   const { id } = useParams<{ id: string }>();
   const { me } = useAuth();
@@ -98,6 +145,7 @@ export default function EventPage() {
         {registered ? (
           <>
             <Notice>{RESULT[e.my_registration!]}</Notice>
+            {e.price && <PayBox event={e} onDone={ev.reload} />}
             {e.my_registration === "confirmed" && <Link href="/qr" className="flex min-h-12 items-center justify-center rounded-full bg-navy font-semibold text-white">Show my QR code</Link>}
             <Button variant="ghost" full busy={busy} onClick={() => act("unregister")}>Cancel my registration</Button>
           </>

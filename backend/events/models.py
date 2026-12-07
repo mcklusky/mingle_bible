@@ -41,6 +41,9 @@ class Event(TimeStamped):
     registration_deadline = models.DateTimeField(null=True, blank=True)
     requires_approval = models.BooleanField(default=False)
     cost_text = models.CharField(max_length=120, blank=True)
+    price = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True, help_text="GHS; empty means free")
+    momo_number = models.CharField(max_length=20, blank=True, help_text="Mobile Money number members pay to")
+    momo_name = models.CharField(max_length=80, blank=True, help_text="Name the MoMo number is registered to")
     requirements = models.TextField(blank=True)
     cover_image = models.ImageField(upload_to="events/", null=True, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
@@ -102,3 +105,25 @@ class CheckIn(TimeStamped):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["event", "user"], name="one_check_in_per_user")]
+
+
+class Payment(TimeStamped):
+    """Payment for a paid event (decision 032). A member sends Mobile Money and submits the transaction ID;
+    a leader confirms it against their MoMo statement. Leaders can also record cash."""
+
+    class Method(models.TextChoices):
+        MOMO = "momo"
+        CASH = "cash"
+
+    class Status(models.TextChoices):
+        SUBMITTED = "submitted"
+        CONFIRMED = "confirmed"
+        REJECTED = "rejected"
+
+    registration = models.OneToOneField(Registration, on_delete=models.CASCADE, related_name="payment")
+    amount = models.DecimalField(max_digits=8, decimal_places=2)
+    method = models.CharField(max_length=5, choices=Method.choices, default=Method.MOMO)
+    reference = models.CharField(max_length=40, blank=True, help_text="MoMo transaction ID")
+    payer_phone = models.CharField(max_length=20, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.SUBMITTED)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")

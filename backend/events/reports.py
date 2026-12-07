@@ -47,7 +47,7 @@ def event_report(event):
     }
 
 
-CSV_COLUMNS = ["Name", "Member or friend", "Ward", "Stake", "Registration", "Checked in at", "Check-in method", "Pickup point", "Phone"]
+CSV_COLUMNS = ["Name", "Member or friend", "Ward", "Stake", "Registration", "Checked in at", "Check-in method", "Pickup point", "Payment", "Phone"]
 
 
 def safe_cell(value):
@@ -59,7 +59,7 @@ def safe_cell(value):
 def write_attendance_csv(event, out):
     w = csv.writer(out)
     w.writerow(CSV_COLUMNS)
-    regs = event.registrations.select_related("user__ward__stake", "check_in").order_by("user__display_name")
+    regs = event.registrations.select_related("user__ward__stake", "check_in", "payment").order_by("user__display_name")
     for r in regs:
         u, ci = r.user, getattr(r, "check_in", None)
         w.writerow([safe_cell(v) for v in (
@@ -71,6 +71,7 @@ def write_attendance_csv(event, out):
             timezone.localtime(ci.checked_in_at).strftime("%Y-%m-%d %H:%M") if ci else "",
             ci.method if ci else "",
             r.pickup_point,
+            f"{r.payment.status} ({r.payment.method}{' ' + r.payment.reference if r.payment.reference else ''})" if hasattr(r, "payment") else "",
             u.phone if u.privacy_show_phone else "",  # same rule as the registrations list (decision 011)
         )])
     return regs.count()

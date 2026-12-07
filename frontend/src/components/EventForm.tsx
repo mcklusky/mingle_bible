@@ -29,7 +29,8 @@ export function EventForm({ event }: { event?: Event }) {
     venue_name: event?.venue_name ?? "", venue_address: event?.venue_address ?? "", map_url: event?.map_url ?? "",
     capacity: event?.capacity?.toString() ?? "", registration_deadline: toLocalInput(event?.registration_deadline ?? null),
     requires_approval: event?.requires_approval ?? false, friends_welcome: event?.friends_welcome ?? true,
-    cost_text: event?.cost_text ?? "", requirements: event?.requirements ?? "",
+    cost_text: event?.cost_text ?? "", price: event?.price ?? "", momo_number: event?.momo_number ?? "", momo_name: event?.momo_name ?? "",
+    requirements: event?.requirements ?? "",
     kind: event?.kind ?? "activity", pickup_points: (event?.pickup_points ?? []).join(NL),
   }));
   const [cover, setCover] = useState<File>();
@@ -53,7 +54,8 @@ export function EventForm({ event }: { event?: Event }) {
       venue_name: f.venue_name, venue_address: f.venue_address, map_url: f.map_url,
       capacity: f.capacity ? Number(f.capacity) : null, registration_deadline: fromLocalInput(f.registration_deadline),
       requires_approval: f.requires_approval, friends_welcome: f.friends_welcome,
-      cost_text: f.cost_text, requirements: f.requirements, status, kind: f.kind,
+      cost_text: f.cost_text, price: f.price || null, momo_number: f.momo_number, momo_name: f.momo_name,
+      requirements: f.requirements, status, kind: f.kind,
       pickup_points: f.pickup_points.split(NL).map((p) => p.trim()).filter(Boolean),
     };
     try {
@@ -124,6 +126,13 @@ export function EventForm({ event }: { event?: Event }) {
         {input("venue_address", "Address", { maxLength: 255 })}
         {input("map_url", "Map link", { type: "url", inputMode: "url" })}
         {input("cost_text", "Cost", { maxLength: 120 }, "For example: Free, or GH₵ 20 for food.")}
+        {input("price", "Price to collect in GH₵ (optional)", { type: "number", min: 0, step: "0.01", inputMode: "decimal" }, "Leave empty for free events. Members pay by Mobile Money and enter the transaction ID; you confirm it.")}
+        {f.price && (
+          <div className="grid grid-cols-2 gap-3">
+            {input("momo_number", "MoMo number to pay", { type: "tel", maxLength: 20 })}
+            {input("momo_name", "Registered name", { maxLength: 80 })}
+          </div>
+        )}
         <Field label="Transport pickup points (optional)" error={errors.pickup_points} hint="One per line. People choose one when they register; useful for temple trips.">
           {(id, desc) => <textarea id={id} aria-describedby={desc} rows={3} className={`${inputClass} py-3`} value={f.pickup_points} onChange={set("pickup_points")} />}
         </Field>

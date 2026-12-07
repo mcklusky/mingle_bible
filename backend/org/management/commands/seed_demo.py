@@ -63,7 +63,8 @@ class Command(BaseCommand):
         for title, kind, days, extra in [
             ("Beach clean-up at Labadi", Event.Kind.SERVICE, 5, {"description": "Gloves and bags provided. Log your hours after."}),
             ("Accra Temple trip", Event.Kind.TEMPLE_TRIP, 12, {"description": "Bring your recommend. Bus seats are limited.", "capacity": 30,
-                                                             "pickup_points": ["Osu gathering place", "Labadi junction", "Circle"]}),
+                                                             "pickup_points": ["Osu gathering place", "Labadi junction", "Circle"],
+                                                             "price": "30.00", "cost_text": "GH₵ 30 for the bus", "momo_number": "0244000000", "momo_name": "Christiansborg YSA"}),
         ]:
             at = start + timedelta(days=days)
             Event.objects.get_or_create(title=title, gathering_place=gp, defaults=dict(

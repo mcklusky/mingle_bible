@@ -2,7 +2,7 @@ from django.db.models import F
 from django.utils import timezone
 
 from community.models import Comment, GroupMembership, Post, Reaction
-from events.models import CheckIn, Registration
+from events.models import CheckIn, Payment, Registration
 from faith.models import ServiceHours
 from growth.models import Buddy, Business, MentorProfile, Mentorship
 from messaging.models import Connection, Message
@@ -67,5 +67,7 @@ def export_data(user):
                              mentor_name="mentor__display_name", mentee_name="mentee__display_name"),
         "buddies": _rows(Buddy.objects.filter(newcomer=user) | Buddy.objects.filter(buddy=user), "created_at",
                          newcomer_name="newcomer__display_name", buddy_name="buddy__display_name"),
+        "payments": _rows(Payment.objects.filter(registration__user=user), "amount", "method", "reference", "status", "created_at",
+                          event_title="registration__event__title"),
         "certificates": _rows(Certificate.objects.filter(enrollment__user=user), "code", "created_at", course_title="enrollment__course__title"),
     }

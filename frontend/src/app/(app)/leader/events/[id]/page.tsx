@@ -54,6 +54,8 @@ export default function ManageEventPage() {
 
   const decide = (reg: Registration, approve: boolean) =>
     run(reg.id, () => api(`/api/events/${id}/registrations/${reg.id}/decision/`, { body: { approve } }));
+  const pay = (reg: Registration, action: "confirm" | "reject" | "cash") =>
+    run(reg.id, () => api(`/api/events/${id}/registrations/${reg.id}/payment/`, { body: { action } }));
   const cancel = () => {
     if (confirm(`Cancel ${e.title}? Everyone registered will be told.`)) run("cancel", () => api(`/api/events/${id}/cancel/`, { method: "POST" }), "Event cancelled.");
   };
@@ -115,7 +117,22 @@ export default function ManageEventPage() {
                   <p className="text-xs text-slate">
                     {g.membership_type === "friend" ? "Friend" : g.ward} · {g.status}{g.checked_in_at ? " · checked in" : ""}{g.pickup_point ? ` · pickup: ${g.pickup_point}` : ""}{g.phone ? ` · ${g.phone}` : ""}
                   </p>
+                  {e.price && (
+                    <p className={`text-xs font-semibold ${g.payment_status === "confirmed" ? "text-navy" : "text-orange-deep"}`}>
+                      {g.payment_status === "confirmed" ? `Paid (${g.payment_method === "cash" ? "cash" : `MoMo ${g.payment_reference}`})`
+                        : g.payment_status === "submitted" ? `MoMo ID to check: ${g.payment_reference}`
+                        : g.payment_status === "rejected" ? "Payment not matched" : "Not paid"}
+                    </p>
+                  )}
                 </div>
+                {e.price && g.payment_status !== "confirmed" && ["confirmed", "pending", "waitlist"].includes(g.status) && (
+                  <div className="flex gap-2">
+                    {g.payment_status === "submitted" ? <>
+                      <Button busy={busy === g.id} onClick={() => pay(g, "confirm")}>Confirm paid</Button>
+                      <Button variant="ghost" disabled={busy === g.id} onClick={() => pay(g, "reject")}>Not received</Button>
+                    </> : <Button variant="ghost" busy={busy === g.id} onClick={() => pay(g, "cash")}>Paid cash</Button>}
+                  </div>
+                )}
                 {g.status === "pending" && (
                   <div className="flex gap-2">
                     <Button busy={busy === g.id} onClick={() => decide(g, true)}>Approve</Button>

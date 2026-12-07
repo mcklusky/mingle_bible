@@ -19,11 +19,13 @@ from accounts.permissions import IsOnboarded
 from common.images import replace_image
 from moderation.models import audit
 from notifications import triggers
+from notifications.models import Notification
+from notifications.service import notify
 
 from accounts.qr import token_from_payload
 
 from . import reports, rules
-from .models import CheckIn, Event, Registration
+from .models import CheckIn, Event, Payment, Registration
 from org.models import GatheringPlace
 from .serializers import (
     CheckInMemberSerializer,
@@ -32,6 +34,7 @@ from .serializers import (
     DecisionSerializer,
     EventSerializer,
     ManualCheckInSerializer,
+    PaySerializer,
     RegistrationSerializer,
     ScanSerializer,
 )
@@ -82,6 +85,9 @@ class EventViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.Re
                 confirmed_count=Count("registrations", filter=Q(registrations__status=Registration.Status.CONFIRMED)),
                 my_registration=Subquery(
                     Registration.objects.filter(event=OuterRef("pk"), user=user).values("status")[:1]
+                ),
+                my_payment=Subquery(
+                    Payment.objects.filter(registration__event=OuterRef("pk"), registration__user=user).values("status")[:1]
                 ),
                 can_manage=Case(When(rules.manage_q(user), then=Value(True)), default=Value(False), output_field=BooleanField()),
             )
@@ -154,6 +160,51 @@ class EventViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.Re
         return Response({"status": reg.status})
 
     @action(detail=True, methods=["post"])
+    def pay(self, request, pk=None):
+        """POST /api/events/<id>/pay/ {reference, payer_phone}: I sent MoMo, here is the transaction ID."""
+        event = self.get_object()
+        reg = Registration.objects.filter(event=event, user=request.user, status__in=Registration.ACTIVE).first()
+        if not event.price or reg is None:
+            return Response({"detail": "Register first. Only paid events take payments."}, status=400)
+        s = PaySerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        ref = s.validated_data["reference"]
+        existing = getattr(reg, "payment", None)
+        if existing and existing.status == Payment.Status.CONFIRMED:
+            return Response({"detail": "Your payment is already confirmed."}, status=400)
+        if Payment.objects.filter(registration__event=event, reference__iexact=ref).exclude(registration=reg).exists():
+            return Response({"reference": ["This transaction ID was already used for this event."]}, status=400)
+        Payment.objects.update_or_create(registration=reg, defaults=dict(
+            amount=event.price, method=Payment.Method.MOMO, reference=ref,
+            payer_phone=s.validated_data.get("payer_phone", ""), status=Payment.Status.SUBMITTED, reviewed_by=None,
+        ))
+        return Response({"status": Payment.Status.SUBMITTED})
+
+    @action(detail=True, methods=["post"], url_path=r"registrations/(?P<reg_id>[0-9a-f-]{36})/payment")
+    def payment(self, request, pk=None, reg_id=None):
+        """Leader: {action: confirm|reject|cash}. Cash records a confirmed payment of the event price."""
+        event = self.managed_event()
+        reg = get_object_or_404(event.registrations.select_related("user"), pk=reg_id)
+        act = request.data.get("action")
+        pay = getattr(reg, "payment", None)
+        if act == "cash":
+            if not event.price:
+                return Response({"detail": "This event is free."}, status=400)
+            Payment.objects.update_or_create(registration=reg, defaults=dict(
+                amount=event.price, method=Payment.Method.CASH, reference="", status=Payment.Status.CONFIRMED, reviewed_by=request.user))
+        elif act in ("confirm", "reject") and pay and pay.status == Payment.Status.SUBMITTED:
+            pay.status = Payment.Status.CONFIRMED if act == "confirm" else Payment.Status.REJECTED
+            pay.reviewed_by = request.user
+            pay.save(update_fields=["status", "reviewed_by", "updated_at"])
+            if act == "reject":
+                notify([reg.user], Notification.Type.REGISTRATION, f"Payment for {event.title} not confirmed",
+                       "We couldn't match your MoMo transaction ID. Check it and submit again.", f"/events/{event.pk}")
+        else:
+            return Response({"detail": "Nothing to do for this payment."}, status=400)
+        audit(request, f"payment_{act}", reg, event=str(event.pk), user=str(reg.user_id))
+        return Response(RegistrationSerializer(event.registrations.select_related("user__ward", "check_in", "payment").get(pk=reg.pk)).data)
+
+    @action(detail=True, methods=["post"])
     def unregister(self, request, pk=None):
         event = self.get_object()
         try:
@@ -183,7 +234,7 @@ class EventViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.Re
     @action(detail=True, methods=["get"])
     def registrations(self, request, pk=None):
         event = self.managed_event()
-        qs = event.registrations.select_related("user__ward", "check_in").order_by("created_at")
+        qs = event.registrations.select_related("user__ward", "check_in", "payment").order_by("created_at")
         if request.query_params.get("status") in Registration.Status.values:
             qs = qs.filter(status=request.query_params["status"])
         return Response(RegistrationSerializer(qs, many=True).data)
