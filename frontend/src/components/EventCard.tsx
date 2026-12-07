@@ -1,4 +1,4 @@
-import { MapPin } from "lucide-react";
+import { ChevronRight, MapPin, Users } from "lucide-react";
 import Link from "next/link";
 
 import { dayBadge, eventWhen, KIND_LABEL } from "@/lib/format";
@@ -57,6 +57,35 @@ export function EventCard({ event }: { event: Event }) {
             </div>
           </div>
         </div>
+      </Link>
+    </li>
+  );
+}
+
+const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Accra" });
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Africa/Accra" });
+
+/** Compact row for side lists: a time chip, the title, where, and who's coming. */
+export function EventRow({ event }: { event: Event }) {
+  const live = event.status === "published" ? liveLabel(event.starts_at, event.ends_at) : "";
+  return (
+    <li>
+      <Link href={`/events/${event.id}`} className="surface-gloss group flex items-center gap-3 rounded-[var(--radius-card)] p-3.5 transition-colors hover:bg-mist focus-visible:ring-2 focus-visible:ring-orange">
+        <div className="min-w-0 flex-1">
+          <p className="inline-flex rounded-full bg-mist px-2.5 py-0.5 text-[11px] font-bold text-orange-deep">
+            {clock(event.starts_at)}{event.ends_at && `–${clock(event.ends_at)}`} · {day(event.starts_at)}
+          </p>
+          <p className="mt-1.5 truncate font-display font-bold leading-snug group-hover:text-orange-deep">{event.title}</p>
+          <p className="mt-0.5 flex items-center gap-1 truncate text-sm text-slate">
+            <MapPin className="size-3.5 shrink-0" aria-hidden />
+            <span className="truncate">{event.venue_name || event.gathering_place_name}</span>
+          </p>
+          <p className="mt-1 flex items-center gap-1 text-xs text-slate">
+            <Users className="size-3.5" aria-hidden /> {event.confirmed_count} going
+            {live && <span className="ml-1 rounded-full bg-spark px-2 py-0.5 font-bold text-on-spark">{live}</span>}
+          </p>
+        </div>
+        <ChevronRight className="size-5 shrink-0 text-slate" aria-hidden />
       </Link>
     </li>
   );

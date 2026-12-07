@@ -4,7 +4,8 @@ import { CalendarDays } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
-import { EventCard } from "@/components/EventCard";
+import { EventRow } from "@/components/EventCard";
+import { FeaturedEvents, QuickCheckIn } from "@/components/FeaturedEvents";
 import { Feed } from "@/components/Feed";
 import { Birthdays } from "@/components/Birthdays";
 import { PathwayCard } from "@/components/Pathway";
@@ -69,6 +70,8 @@ export default function HomePage() {
         </Notice>
       )}
       {me.status !== "pending" && <Birthdays firstName={me.display_name || me.first_name} />}
+      <FeaturedEvents />
+      {me.status !== "pending" && <QuickCheckIn />}
       {me.status !== "pending" && <PathwayCard />}
       {hasLeaderTools(me) && <LinkButton variant="navy" href="/leader" className="w-full md:hidden">{t("leaderTools")}</LinkButton>}
 
@@ -81,7 +84,7 @@ export default function HomePage() {
         {upcoming.loading && !upcoming.data ? (
           <Spinner />
         ) : upcoming.data?.results.length ? (
-          <ul className="space-y-3">{upcoming.data.results.slice(0, 3).map((e) => <EventCard key={e.id} event={e} />)}</ul>
+          <ul className="space-y-2.5">{upcoming.data.results.slice(0, 3).map((e) => <EventRow key={e.id} event={e} />)}</ul>
         ) : (
           <Link href="/events" className="flex items-center gap-3 rounded-[var(--radius-card)] bg-surface p-4 text-slate">
             <CalendarDays className="size-6 text-orange-deep" aria-hidden />

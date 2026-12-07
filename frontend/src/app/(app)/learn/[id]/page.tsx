@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, ChevronLeft, Circle, PartyPopper, Video } from "lucide-react";
+import { BookOpen, CheckCircle2, ChevronLeft, Circle, GraduationCap, MapPin, PartyPopper, Share2, Users, Video, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -23,6 +23,7 @@ export default function CoursePage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [now] = useState(() => Date.now());
+  const [shared, setShared] = useState(false);
 
   if (course.loading && !course.data) return <Spinner />;
   if (course.error) return <ErrorState error={course.error} onRetry={course.reload} />;
@@ -44,6 +45,19 @@ export default function CoursePage() {
     }
   }
 
+  async function share() {
+    const url = window.location.href;
+    try {
+      if (navigator.share) await navigator.share({ title: c.title, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        setShared(true);
+      }
+    } catch {
+      // the person closed the share sheet
+    }
+  }
+
   const p = progress.data;
   const upcoming = (sessions.data ?? []).filter((s) => new Date(s.starts_at).getTime() > now - 3 * 3600_000);
 
@@ -53,14 +67,27 @@ export default function CoursePage() {
         <ChevronLeft className="size-5" aria-hidden /> Learn
       </Link>
       <StaleNotice show={course.stale} />
-      <Card className="space-y-2">
-        <p className="text-xs font-bold text-orange-deep">{CATEGORY[c.category]}{!c.is_published && " · Draft"}</p>
-        <h1 className="font-display text-2xl font-extrabold">{c.title}</h1>
-        <p className="text-sm text-slate">
-          {[c.gathering_place_name, c.schedule, c.mode === "online" ? "Online" : c.venue, dateRange(c.starts_on, c.ends_on)].filter(Boolean).join(" · ")}
-        </p>
-        {c.teacher_name && <p className="text-sm text-slate">Teacher: <strong className="text-ink">{c.teacher_name}</strong></p>}
-        {c.description && <p className="whitespace-pre-line text-slate">{c.description}</p>}
+      <header>
+        <div className="relative h-36 overflow-hidden rounded-[1.4rem] bg-[radial-gradient(120%_90%_at_100%_0%,#2a56c7_0%,transparent_60%),linear-gradient(160deg,#173682,#092363)] p-4 text-white sm:h-44">
+          <BookOpen aria-hidden className="absolute -bottom-6 -right-4 size-40 text-white/10" />
+          <p className="inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-bold">{CATEGORY[c.category]}{!c.is_published && " · Draft"}</p>
+        </div>
+        <div className="surface-gloss relative mx-3 -mt-10 flex items-center gap-3 rounded-2xl p-3.5 shadow-lg sm:mx-6">
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="font-bold">{dateRange(c.starts_on, c.ends_on) || "Dates to be set"}</p>
+            {c.schedule && <p className="truncate text-slate">{c.schedule}</p>}
+          </div>
+          <Button variant="ghost" className="shrink-0" onClick={share}><Share2 className="size-4" aria-hidden /> {shared ? "Link copied" : "Share"}</Button>
+        </div>
+      </header>
+
+      <section className="space-y-3">
+        <h1 className="font-display text-[1.75rem] font-extrabold leading-tight">{c.title}</h1>
+        <ul className="space-y-2">
+          {c.teacher_name && <Detail icon={GraduationCap} label="Teacher" value={c.teacher_name} />}
+          <Detail icon={c.mode === "online" ? Video : MapPin} label={c.mode === "online" ? "Online class" : c.gathering_place_name} value={c.mode === "online" ? "Join from anywhere" : c.venue || c.gathering_place_name} />
+          <Detail icon={Users} label="Classmates" value={`${c.enrolled_count} enrolled${c.capacity ? ` · ${Math.max(c.capacity - c.enrolled_count, 0)} spots left` : ""}`} />
+        </ul>
         {c.meeting_url && (
           <a href={c.meeting_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 font-semibold text-orange-deep underline">
             <Video className="size-4" aria-hidden /> Join the online class
@@ -75,7 +102,38 @@ export default function CoursePage() {
           {c.can_manage && <LinkButton variant="navy" href={`/learn/${id}/manage`}>Manage class</LinkButton>}
         </div>
         {error && <Notice tone="warn">{error}</Notice>}
-      </Card>
+      </section>
+
+      {inClass && (upcoming[0] || (p && p.sessions_held > 0)) && (
+        <section aria-labelledby="your-class" className="space-y-2">
+          <h2 id="your-class" className="font-display text-lg font-bold">Your class</h2>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {upcoming[0] && (
+              <div className="rounded-2xl bg-navy p-4 text-white">
+                <p className="text-xs font-semibold text-white/70">Next class</p>
+                <p className="mt-1 font-display text-lg font-bold">{eventWhen(upcoming[0].starts_at)}</p>
+                {upcoming[0].lesson_title && <p className="mt-0.5 truncate text-sm text-white/80">{upcoming[0].lesson_title}</p>}
+              </div>
+            )}
+            {p && p.sessions_held > 0 && (
+              <div className="surface-gloss flex items-center justify-between gap-3 rounded-2xl p-4">
+                <div>
+                  <p className="text-xs font-semibold text-slate">Attendance</p>
+                  <p className="mt-1 font-display text-lg font-bold">{p.sessions_attended} of {p.sessions_held} classes</p>
+                </div>
+                <span className="rounded-full bg-spark px-3 py-1 font-display font-extrabold text-on-spark">{Math.round((100 * p.sessions_attended) / p.sessions_held)}%</span>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {c.description && (
+        <section aria-labelledby="about" className="space-y-1">
+          <h2 id="about" className="font-display text-lg font-bold">About this class</h2>
+          <p className="whitespace-pre-line leading-relaxed text-slate">{c.description}</p>
+        </section>
+      )}
 
       {inClass && p && (
         <Card className="space-y-2">
@@ -162,5 +220,17 @@ function Bar({ label, done, total }: { label: string; done: number; total: numbe
         <div className={`h-full rounded-full ${pct === 100 ? "bg-spark" : "bg-orange"}`} style={{ width: `${pct}%` }} />
       </div>
     </div>
+  );
+}
+
+function Detail({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
+  return (
+    <li className="flex items-center gap-3">
+      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-mist text-orange-deep"><Icon className="size-5" aria-hidden /></span>
+      <span className="min-w-0">
+        <span className="block text-xs text-slate">{label}</span>
+        <span className="block truncate font-semibold">{value}</span>
+      </span>
+    </li>
   );
 }

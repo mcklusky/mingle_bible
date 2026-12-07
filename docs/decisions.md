@@ -349,3 +349,10 @@ Tapping a photo opens a full-screen viewer. The viewer is now a shared `Lightbox
 - **Who sees it.** The list is empty for anyone who can't send connection requests yet, so the carousel never offers a button that would fail.
 
 The home feed shows it after the second post as a horizontal carousel. Each card has a photo, or initials on navy, plus an ✕ to dismiss, the name, the mutual count with tiny faces, and a Connect button. "See all" goes to Messages → Find people. Connecting uses the existing request rules: a daily limit and notifications.
+
+## 057 — Gathering-place layout patterns (home and class page)
+
+Borrowed layout patterns, not looks, from a YSA gathering-place app screenshot. Everything uses our own navy, spark and theme tokens.
+- Home: a swipeable strip of up to 6 published upcoming events (`FeaturedEvents`: cover or navy gradient, white date badge, place and title), a navy "Quick check-in" card linking to `/qr` for members who aren't pending, and compact `EventRow` cards (time chip, title, place, number going, chevron) in the upcoming list. The strip uses `contain: inline-size` so its scroll content can't widen the page on desktop.
+- Class page: a gradient hero with an overlapping info card (dates, schedule, Share via the Web Share API or a copied link), icon rows for teacher, place and classmates/spots left, a "Your class" block (next class and attendance %) for enrolled members, then "About this class".
+No API changes.
