@@ -117,7 +117,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className={`relative flex min-h-[58px] flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-semibold transition-colors ${active(href) ? "text-orange-deep" : "text-slate hover:text-ink"}`}
               >
                 {center ? (
-                  <span className="-mt-8 mb-0.5 grid size-[58px] place-items-center rounded-[21px] bg-gradient-to-br from-[#89b8ff] via-orange to-[#0058d6] text-on-accent shadow-[0_12px_28px_-12px_rgb(66_144_255_/_0.9)] ring-[5px] ring-canvas">
+                  <span className="-mt-8 mb-0.5 grid size-[58px] place-items-center rounded-[21px] bg-orange text-on-accent shadow-[0_12px_28px_-12px_rgb(0_0_0_/_0.8)] ring-[5px] ring-canvas">
                     <Icon className="size-6" aria-hidden />
                   </span>
                 ) : (

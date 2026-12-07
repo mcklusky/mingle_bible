@@ -236,3 +236,12 @@ At the owner's request the orange highlights became blue, so the app is navy and
 The logo's navy is `#092363`. In dark mode, cards (`#0B1F52`) and raised fills (`#143070`) now lean toward that indigo instead of a neutral navy, with lines `#24448A`. The page stays deep navy `#030F28` and primary buttons stay royal blue `#0047AB`, so the three blues sit side by side: logo indigo for surfaces, royal for actions, sky for highlights. In light mode, primary buttons and my chat bubbles use the logo blue itself (white text, about 15:1), and links stay royal blue. Text contrast on the new surfaces is at least 6.1:1.
 
 The sidebar's selected item lost its blue left bar. It is now a lighter fill (`mist`) behind ink text, with hover staying on `surface`.
+
+## 046 — Logo blue only, original greys back
+
+This replaces the colours in 043–045, at the owner's request: no Facebook-style royal or sky blue. The surfaces go back to the neutral greys from 038 (dark: canvas `#111315`, cards `#191C1F`, fills `#24282C`, lines `#343A40`; light: `#F2F3F4` / white / `#E7E9EB`). The only brand colour is the logo blue `#092363`:
+- **Light mode:** logo blue for primary buttons, selected chips, the QR button, progress, links and small highlight text (13:1 on the canvas, white text on it 14.7:1).
+- **Dark mode:** primary buttons and my chat bubbles are logo blue with white text, plus a faint ring in a tint of the logo hue, because the logo blue alone is only 1.2:1 against dark grey. Highlights (selected chips, QR button, progress, focus ring, links, small labels) use tints of the same hue, `#86A2EA` (6.8:1) and `#A0B6EE` (8.5:1), with dark text on tinted fills (7.4:1).
+- The secondary (`navy`) button is a quiet tint-outlined button. The QR button is flat, without the gradient. `theme-color`, the manifest and the offline page use the grey and the logo blue.
+
+The sidebar highlight from 045 stays: a lighter fill with no bar.
