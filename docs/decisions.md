@@ -97,8 +97,12 @@ Until an SMS provider is funded, `OTP_CHANNEL=email` sends login codes by email 
 ## 022 — Self-service account deletion (2026-12-07)
 
 `DELETE /api/me/ {code}` (code from `/api/auth/otp/request/`, as in 04-User-Flows §8). The user row is kept but anonymized at once rather than purged after 30 days, so check-ins and reports stay as anonymous counts and no purge job is needed: names, email, photo, bio, birth date, interests, QR token, roles, group memberships, push subscriptions, notifications and OTP codes are removed; posts and comments become `deleted` with their text and images removed; registrations for events that haven't ended are cancelled (waitlist moves up). The phone is replaced with `deleted-<random>` so the number can sign up again as a new account. Logic in `accounts/deletion.py`; the deletion is audited.
-Not built: changing phone number.
+Phone changes: see 024.
 
 ## 023 — Download my data (2026-12-07)
 
 `GET /api/me/export/` returns one JSON file (Profile → Download my data): profile, registrations, check-ins, groups, posts with image links, comments, reactions, reports filed and feedback. Left out: the QR token (a credential) and other people's personal data (who handled a report, who approved a registration). Each export is audited. Built in `accounts/export.py`.
+
+## 024 — Changing phone number (2026-12-07)
+
+`POST /api/me/phone/ {phone}` sends a code, `{phone, code}` switches the account to it (Profile → Change phone number). With `OTP_CHANNEL=sms` the code goes to the new number, which proves the user holds it. With `OTP_CHANNEL=email` (pilot) it goes to the account's own email, so the new number is not verified, same trade-off as 021. Numbers already on another account are refused; the change is audited.

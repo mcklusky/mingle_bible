@@ -26,6 +26,12 @@ class NeedEmail(OTPError):
     status = 400
 
 
+class NeedPhone(OTPError):
+    """Phone change refused; shown on the phone field."""
+
+    status = 400
+
+
 class SendFailed(OTPError):
     status = 503
 
@@ -70,19 +76,31 @@ def _hash(phone: str, code: str) -> str:
 
 
 def request_code(phone: str, email: str | None = None) -> str:
-    """Send a code; returns where it went (phone, or masked email)."""
+    """Send a login code; returns where it went (phone, or masked email)."""
+    dest = _email_for(phone, email) if settings.OTP_CHANNEL == "email" else ""
+    return _send(phone, dest)
+
+
+def request_phone_change(user, new_phone: str) -> str:
+    """Code for moving user to new_phone: by SMS to the new phone, or (email channel) to the user's own email."""
+    if User.objects.filter(phone=new_phone).exists():
+        raise NeedPhone("This phone number is already used by another account.")
+    if settings.OTP_CHANNEL == "email" and not user.email:
+        raise NeedPhone("Add an email to your profile first.")
+    return _send(new_phone, user.email if settings.OTP_CHANNEL == "email" else "")
+
+
+def _send(phone: str, dest: str) -> str:
     now = timezone.now()
     recent = OTPCode.objects.filter(phone=phone, created_at__gte=now - timedelta(hours=1)).count()
     if recent >= settings.OTP_MAX_SENDS_PER_HOUR:
         raise OTPError("Too many codes requested. Try again later.")
-    by_email = settings.OTP_CHANNEL == "email"
-    dest = _email_for(phone, email) if by_email else ""
     code = f"{secrets.randbelow(10**6):06d}"
     OTPCode.objects.create(
         phone=phone, email=dest, code_hash=_hash(phone, code), expires_at=now + timedelta(seconds=settings.OTP_TTL_SECONDS)
     )
     text = f"Your Mingle Bible code is {code}. It expires in 5 minutes."
-    if not by_email:
+    if not dest:
         send_sms(phone, text)
         return phone
     try:

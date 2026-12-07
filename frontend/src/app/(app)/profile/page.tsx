@@ -124,6 +124,8 @@ export default function ProfilePage() {
         </form>
       </Card>
 
+      <ChangePhone onChanged={setMe} />
+
       {hasLeaderTools(me) && <LinkButton variant="navy" href="/leader" className="w-full">Leader tools</LinkButton>}
       <LinkButton variant="ghost" href="/feedback" className="w-full">Send feedback</LinkButton>
       <Button variant="ghost" full busy={exporting} onClick={exportData}>
@@ -203,6 +205,73 @@ function DeleteAccount({ phone, onDeleted }: { phone: string; onDeleted: () => v
         </form>
       )}
       {error && !sentTo && <Notice tone="warn">{error}</Notice>}
+    </Card>
+  );
+}
+
+function ChangePhone({ onChanged }: { onChanged: (me: Me) => void }) {
+  const [open, setOpen] = useState(false);
+  const [phone, setPhone] = useState("");
+  const [sentTo, setSentTo] = useState("");
+  const [code, setCode] = useState("");
+  const [errors, setErrors] = useState<{ phone?: string; code?: string }>({});
+  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setErrors({});
+    try {
+      if (!sentTo) {
+        setSentTo((await api<{ sent_to: string }>("/api/me/phone/", { body: { phone } })).sent_to);
+      } else {
+        onChanged(await api<Me>("/api/me/phone/", { body: { phone, code } }));
+        setOpen(false);
+        setSentTo("");
+        setCode("");
+        setDone(true);
+      }
+    } catch (err) {
+      if (err instanceof ApiError) setErrors({ phone: err.field("phone"), code: err.field("code") ?? (err.field("phone") ? undefined : err.message) });
+      else setErrors({ code: "That didn't work." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!open) {
+    return (
+      <>
+        {done && <Notice>Phone number changed.</Notice>}
+        <Button variant="ghost" full onClick={() => { setOpen(true); setDone(false); }}>Change phone number</Button>
+      </>
+    );
+  }
+  return (
+    <Card as="section">
+      <form onSubmit={submit} className="space-y-3">
+        <h2 className="font-display text-lg font-bold">Change phone number</h2>
+        <Field label="New phone number" error={errors.phone}>
+          {(id, desc) => (
+            <input id={id} aria-describedby={desc} aria-invalid={!!errors.phone} className={inputClass} type="tel" inputMode="tel"
+              autoComplete="tel" required disabled={!!sentTo} value={phone} onChange={(e) => setPhone(e.target.value)} />
+          )}
+        </Field>
+        {sentTo && (
+          <Field label={`Code sent to ${sentTo}`} error={errors.code}>
+            {(id, desc) => (
+              <input id={id} aria-describedby={desc} aria-invalid={!!errors.code} className={inputClass} inputMode="numeric"
+                autoComplete="one-time-code" maxLength={6} pattern="\d{6}" required value={code} onChange={(e) => setCode(e.target.value)} />
+            )}
+          </Field>
+        )}
+        {!sentTo && errors.code && <Notice tone="warn">{errors.code}</Notice>}
+        <div className="flex gap-2">
+          <Button type="button" variant="ghost" full onClick={() => { setOpen(false); setSentTo(""); setCode(""); setErrors({}); }}>Cancel</Button>
+          <Button type="submit" full busy={busy}>{sentTo ? "Confirm" : "Send code"}</Button>
+        </div>
+      </form>
     </Card>
   );
 }

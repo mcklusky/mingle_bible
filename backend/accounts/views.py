@@ -1,4 +1,4 @@
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
@@ -25,6 +25,7 @@ from .serializers import (
     OnboardingSerializer,
     PendingMemberSerializer,
     OTPRequestSerializer,
+    PhoneSerializer,
     PhotoSerializer,
     VerifySerializer,
 )
@@ -93,6 +94,36 @@ class MeView(APIView):
         audit(request, "account_deleted", request.user)
         delete_account(request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class MePhoneView(APIView):
+    """POST {phone}: send a code for the new number. POST {phone, code}: switch to it."""
+
+    throttle_scope = "otp"
+
+    def post(self, request):
+        s = (VerifySerializer if "code" in request.data else PhoneSerializer)(data=request.data)
+        s.is_valid(raise_exception=True)
+        phone, user = s.validated_data["phone"], request.user
+        if phone == user.phone:
+            return Response({"phone": ["This is already your number."]}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            if "code" not in s.validated_data:
+                return Response({"phone": phone, "sent_to": otp.request_phone_change(user, phone)}, status=status.HTTP_202_ACCEPTED)
+            otp.verify_code(phone, s.validated_data["code"])
+        except otp.NeedPhone as e:
+            return Response({"phone": [str(e)]}, status=e.status)
+        except otp.OTPError as e:
+            return Response({"code" if "code" in s.validated_data else "detail": [str(e)]}, status=status.HTTP_400_BAD_REQUEST)
+        old = user.phone
+        try:
+            with transaction.atomic():
+                user.phone = phone
+                user.save(update_fields=["phone", "updated_at"])
+        except IntegrityError:
+            return Response({"phone": ["This phone number is already used by another account."]}, status=status.HTTP_400_BAD_REQUEST)
+        audit(request, "phone_changed", user, old=old, new=phone)
+        return Response(MeSerializer(user, context={"request": request}).data)
 
 
 class MeExportView(APIView):
