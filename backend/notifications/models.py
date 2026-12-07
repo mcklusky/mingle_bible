@@ -20,6 +20,7 @@ class Notification(TimeStamped):
         ACCOUNT = "account"
         MESSAGE = "message"
         CONNECTION = "connection"
+        BIRTHDAY = "birthday"
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications")
     type = models.CharField(max_length=20, choices=Type.choices)

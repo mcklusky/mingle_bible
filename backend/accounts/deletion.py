@@ -53,7 +53,7 @@ def delete_account(user):
         user.photo = None
         user.date_of_birth = None
         user.invited_by = None
-        user.wants_to_learn_more = user.privacy_show_phone = False
+        user.wants_to_learn_more = user.privacy_show_phone = user.celebrate_birthday = False
         user.qr_token = None
         user.status = User.Status.DELETED
         user.set_unusable_password()

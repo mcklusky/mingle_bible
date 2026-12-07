@@ -35,6 +35,7 @@ def export_data(user):
         "status": user.status,
         "interests": list(user.interests.values_list("name", flat=True)),
         "privacy_show_phone": user.privacy_show_phone,
+        "celebrate_birthday": user.celebrate_birthday,
         "sms_event_updates": user.sms_event_updates,
         "wants_to_learn_more": user.wants_to_learn_more,
         "joined_at": user.created_at,

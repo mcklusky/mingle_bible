@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { EventCard } from "@/components/EventCard";
 import { Feed } from "@/components/Feed";
+import { Birthdays } from "@/components/Birthdays";
 import { PathwayCard } from "@/components/Pathway";
 import { useAuth } from "@/components/Providers";
 import { Button, Chip, LinkButton, Notice, Spinner } from "@/components/ui";
@@ -66,6 +67,7 @@ export default function HomePage() {
           Your account can&apos;t post or register {me.suspended_until ? `until ${eventWhen(me.suspended_until)}` : "right now"}. Speak to a leader.
         </Notice>
       )}
+      {me.status !== "pending" && <Birthdays firstName={me.display_name || me.first_name} />}
       {me.status !== "pending" && <PathwayCard />}
       {hasLeaderTools(me) && <LinkButton variant="navy" href="/leader" className="w-full md:hidden">{t("leaderTools")}</LinkButton>}
 

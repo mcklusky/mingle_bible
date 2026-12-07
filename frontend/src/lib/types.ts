@@ -16,6 +16,7 @@ export type Me = {
   photo: string | null;
   interests: UUID[];
   privacy_show_phone: boolean;
+  celebrate_birthday: boolean;
   sms_event_updates: boolean;
   wants_to_learn_more: boolean;
   language: "en" | "tw" | "gaa";

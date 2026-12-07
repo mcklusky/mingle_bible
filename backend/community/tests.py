@@ -189,3 +189,52 @@ class CommentPreviewTests(FeedFixture):
         Comment.objects.create(post=post, author=self.m_a2, text="hidden", status="hidden")
         row = self.client_for(self.m_a1).get(f"/api/posts/?feed_type=gathering_place&feed_id={self.gp.id}").json()["results"][0]
         self.assertEqual([c["text"] for c in row["latest_comments"]], ["second", "third"])
+
+
+class BirthdayTests(EventFixture):
+    def setUp(self):
+        super().setUp()
+        from datetime import date
+
+        from django.utils import timezone
+
+        from org.models import GatheringPlace
+
+        today = timezone.localdate()
+        self.bday = date(today.year - 25, today.month, min(today.day, 28))
+        self.today = today
+        for u, name in ((self.m_a1, "Ama"), (self.m_a2, "Esi")):
+            u.first_name = name
+            u.save(update_fields=["first_name"])
+        self.m_a1.date_of_birth = self.bday if today.day <= 28 else today.replace(year=today.year - 25)
+        self.m_a1.save(update_fields=["date_of_birth"])
+        self.elsewhere = GatheringPlace.objects.create(name="Kumasi")
+
+    def test_opt_in_wish_once_and_notify(self):
+        from notifications.models import Notification
+
+        ama, esi = self.client_for(self.m_a1), self.client_for(self.m_a2)
+        self.assertEqual(esi.get("/api/birthdays/").json()["today"], [])  # not opted in: nobody sees it
+        self.assertEqual(esi.post(f"/api/birthdays/{self.m_a1.id}/wish/").status_code, 404)
+        ama.patch("/api/me/", {"celebrate_birthday": True}, format="json")
+        today = esi.get("/api/birthdays/").json()["today"]
+        self.assertEqual([(p["name"], p["wished"]) for p in today], [("Ama", False)])
+        self.assertNotIn("date_of_birth", str(today))
+        self.assertEqual(esi.post(f"/api/birthdays/{self.m_a1.id}/wish/").status_code, 201)
+        self.assertEqual(esi.post(f"/api/birthdays/{self.m_a1.id}/wish/").status_code, 200)  # again: no second notification
+        self.assertEqual(Notification.objects.filter(user=self.m_a1, type="birthday").count(), 1)
+        self.assertTrue(esi.get("/api/birthdays/").json()["today"][0]["wished"])
+        self.assertEqual(ama.get("/api/birthdays/").json()["mine"], {"wishes": ["Esi"]})
+        self.assertIsNone(esi.get("/api/birthdays/").json()["mine"])
+
+    def test_only_same_gathering_place_and_not_blocked(self):
+        from messaging.models import Block
+
+        self.m_a1.celebrate_birthday = True
+        self.m_a1.save(update_fields=["celebrate_birthday"])
+        self.m_b1.home_gathering_place = self.elsewhere
+        self.m_b1.save(update_fields=["home_gathering_place"])
+        self.assertEqual(self.client_for(self.m_b1).get("/api/birthdays/").json()["today"], [])
+        self.assertEqual(self.client_for(self.m_b1).post(f"/api/birthdays/{self.m_a1.id}/wish/").status_code, 404)
+        Block.objects.create(blocker=self.m_a1, blocked=self.m_a2)
+        self.assertEqual(self.client_for(self.m_a2).get("/api/birthdays/").json()["today"], [])

@@ -130,3 +130,14 @@ class GroupJoinRequest(TimeStamped):
         constraints = [models.UniqueConstraint(
             fields=["group", "user"], condition=Q(status="pending"), name="one_pending_group_join_request"
         )]
+
+
+class BirthdayWish(TimeStamped):
+    """One "happy birthday" from one member to another, at most once a year."""
+
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="birthday_wishes")
+    year = models.PositiveSmallIntegerField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["sender", "recipient", "year"], name="one_wish_a_year")]

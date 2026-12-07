@@ -30,6 +30,7 @@ export default function ProfilePage() {
   const [form, setForm] = useState(() => ({
     display_name: me?.display_name ?? "", first_name: me?.first_name ?? "", last_name: me?.last_name ?? "",
     bio: me?.bio ?? "", email: me?.email ?? "", privacy_show_phone: me?.privacy_show_phone ?? false,
+    celebrate_birthday: me?.celebrate_birthday ?? false,
     sms_event_updates: me?.sms_event_updates ?? false,
   }));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -125,6 +126,10 @@ export default function ProfilePage() {
           <label className="flex items-start gap-3">
             <input type="checkbox" className="mt-1 size-5 accent-orange" checked={form.privacy_show_phone} onChange={(e) => setForm({ ...form, privacy_show_phone: e.target.checked })} />
             <span className="text-sm text-slate">Let event organisers see my phone number</span>
+          </label>
+          <label className="flex items-start gap-3">
+            <input type="checkbox" className="mt-1 size-5 accent-orange" checked={form.celebrate_birthday} onChange={(e) => setForm({ ...form, celebrate_birthday: e.target.checked })} />
+            <span className="text-sm text-slate">Celebrate my birthday with my gathering place. They see the day, never the year or my age.</span>
           </label>
           <label className="flex items-start gap-3">
             <input type="checkbox" className="mt-1 size-5 accent-orange" checked={form.sms_event_updates} onChange={(e) => setForm({ ...form, sms_event_updates: e.target.checked })} />

@@ -289,3 +289,13 @@ Privacy:
 - Trees are visible only to their owner and are left out of the Django admin.
 - Both models are included in "Download my data" and are deleted with the account (cascade).
 - We link out to FamilySearch for the actual research. There is no FamilySearch integration.
+
+## 052 — Birthday shout-outs (2026-12-07)
+
+Birthdays are **opt-in**. Until now `date_of_birth` was used only to confirm 18+, so it is shared only if the member ticks "Celebrate my birthday with my gathering place" (`User.celebrate_birthday`, default off). Even then only the day is shown, never the year or age.
+- `GET /api/birthdays/` lists people at the viewer's home gathering place whose birthday is today and who opted in. Blocked people are excluded both ways. Leap-day birthdays are celebrated on 28 Feb in other years.
+- `POST /api/birthdays/<id>/wish/` sends one "happy birthday" per person per year (`community.BirthdayWish`, unique per sender, recipient and year). It notifies the recipient, and repeat taps change nothing.
+- On your own birthday the home page shows a navy card with a one-time confetti fall (hidden under reduced motion) and who has wished you.
+- The flag is in "Download my data" and is cleared when the account is deleted.
+
+The privacy note in `07-Safety-Privacy-Moderation.md` should mention this optional use of the date of birth.
