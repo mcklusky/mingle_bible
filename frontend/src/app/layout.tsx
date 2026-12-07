@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter, Montserrat } from "next/font/google";
 
 import { Providers } from "@/components/Providers";
+import { THEME_SCRIPT } from "@/lib/theme";
 
 import "./globals.css";
 
@@ -24,7 +25,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en-GH" className={`${inter.variable} ${montserrat.variable}`}>
+    <html lang="en-GH" data-theme="dark" className={`${inter.variable} ${montserrat.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Tiny static script: sets the theme before first paint so light-mode users see no dark flash. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-dvh antialiased">
         <Providers>{children}</Providers>
       </body>

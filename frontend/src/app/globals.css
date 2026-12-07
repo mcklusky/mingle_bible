@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *, .theme-light, .theme-light *));
+
 /*
  * Dark-first theme (decision 038). Token names are kept from the light theme so every screen moves together:
  *   canvas   page background            surface  cards, sheets, nav bars
@@ -28,11 +30,19 @@
   --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 10px 30px -18px rgb(0 0 0 / 0.8);
 }
 
-/* Printable documents (certificates) keep the light brand palette. */
-.theme-light {
+/* Light mode (Profile → Appearance) and printable documents (certificates) use the light brand palette. */
+.theme-light,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --glow: rgb(10 36 99 / 0.07);
+  --color-data: #1b3a8a;
+  --color-on-accent: #0a2463;
+  /* Status text tuned for dark surfaces is too pale on white: map it back to the deep shades. */
+  --color-red-300: #b91c1c;
+  --color-emerald-300: #047857;
   --color-canvas: #f6f7fb;
   --color-surface: #ffffff;
-  --color-mist: #f6f7fb;
+  --color-mist: #eaeef6;
   --color-line: #e3e6ef;
   --color-ink: #0a2463;
   --color-slate: #3b4a6b;
@@ -56,7 +66,7 @@
 
 /* Sticky bars: mostly opaque so text under them never shows through enough to hurt legibility. */
 @utility bar-glass {
-  background-color: rgb(12 19 34 / 0.9);
+  background-color: color-mix(in srgb, var(--color-canvas) 90%, transparent);
   backdrop-filter: blur(10px);
 }
 
@@ -71,11 +81,18 @@
 html {
   -webkit-tap-highlight-color: transparent;
   color-scheme: dark;
+  --glow: rgb(32 61 140 / 0.38);
+}
+
+/* Two logo files: white for dark backgrounds, navy for light ones. */
+:root[data-theme="light"] .logo-on-dark,
+:root:not([data-theme="light"]) .logo-on-light {
+  display: none;
 }
 
 body {
   background:
-    radial-gradient(900px 480px at 50% -160px, rgb(32 61 140 / 0.38), transparent 70%) no-repeat,
+    radial-gradient(900px 480px at 50% -160px, var(--glow), transparent 70%) no-repeat,
     var(--color-canvas);
   color: var(--color-ink);
   font-family: var(--font-sans);

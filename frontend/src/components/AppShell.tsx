@@ -1,10 +1,11 @@
 "use client";
 
 import { Bell, BookOpen, CalendarDays, Home, MessageCircle, QrCode, ShieldCheck, User, Users } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
+
+import { Logo } from "@/components/Logo";
 
 import { type Key, useT } from "@/lib/i18n";
 import { hasLeaderTools } from "@/lib/roles";
@@ -50,9 +51,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh md:flex">
       {/* Tablet and desktop: side navigation instead of the bottom tabs. */}
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-8 border-r border-line bg-gradient-to-b from-navy/40 via-surface to-canvas px-4 py-6 md:flex">
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-8 border-r border-line bg-gradient-to-b from-navy/40 via-surface light:from-navy/10 to-canvas px-4 py-6 md:flex">
         <Link href="/" aria-label="Mingle Bible home" className="px-2">
-          <Image src="/logo-white.webp" alt="Mingle Bible" width={140} height={62} priority />
+          <Logo width={140} height={62} priority />
         </Link>
         <nav aria-label="Main">
           <ul className="space-y-1">
@@ -61,7 +62,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Link
                   href={href}
                   aria-current={active(href) ? "page" : undefined}
-                  className={`flex min-h-11 items-center gap-3 rounded-full px-4 font-semibold transition ${active(href) ? "bg-orange text-on-accent gloss-accent" : "text-slate hover:bg-white/5 hover:text-ink"}`}
+                  className={`flex min-h-11 items-center gap-3 rounded-full px-4 font-semibold transition ${active(href) ? "bg-orange text-on-accent gloss-accent" : "text-slate hover:bg-mist hover:text-ink"}`}
                 >
                   <Icon className="size-5" aria-hidden /> {t(label)}
                 </Link>
@@ -74,16 +75,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col md:max-w-5xl">
         <header className="bar-glass sticky top-0 z-20 flex items-center justify-between border-b border-line px-4 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] md:hidden">
           <Link href="/" aria-label="Mingle Bible home">
-            <Image src="/logo-white.webp" alt="Mingle Bible" width={120} height={53} priority />
+            <Logo width={120} height={53} priority />
           </Link>
           <div className="flex items-center">
-            <Link href="/messages" className="grid size-11 place-items-center rounded-full text-ink hover:bg-white/10" aria-label={t("messages")}>
+            <Link href="/messages" className="grid size-11 place-items-center rounded-full text-ink hover:bg-mist" aria-label={t("messages")}>
               <MessageCircle className="size-6" aria-hidden />
             </Link>
-            <Link href="/notifications" className="grid size-11 place-items-center rounded-full text-ink hover:bg-white/10" aria-label={t("notifications")}>
+            <Link href="/notifications" className="grid size-11 place-items-center rounded-full text-ink hover:bg-mist" aria-label={t("notifications")}>
               <Bell className="size-6" aria-hidden />
             </Link>
-            <Link href="/profile" className="grid size-11 place-items-center rounded-full text-ink hover:bg-white/10" aria-label={t("myProfile")}>
+            <Link href="/profile" className="grid size-11 place-items-center rounded-full text-ink hover:bg-mist" aria-label={t("myProfile")}>
               <User className="size-6" aria-hidden />
             </Link>
           </div>

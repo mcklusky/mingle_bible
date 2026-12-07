@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { BuddyToggle } from "@/components/Pathway";
+import { ThemePicker } from "@/components/ThemePicker";
 import { useAuth } from "@/components/Providers";
 import { Avatar, Button, Card, Field, inputClass, LinkButton, Notice, PageTitle } from "@/components/ui";
 import { api, ApiError, download } from "@/lib/api";
@@ -142,6 +143,7 @@ export default function ProfilePage() {
             </select>
           )}
         </Field>
+        <div className="mt-5"><ThemePicker /></div>
       </Card>
 
       <ChangePhone onChanged={setMe} />

@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
 import { api, ApiError, tokens, type Tokens } from "@/lib/api";
+import { applyTheme, readTheme } from "@/lib/theme";
 import type { Me } from "@/lib/types";
 import { clearSaved } from "@/lib/useLoad";
 
@@ -51,6 +52,14 @@ export function Providers({ children }: { children: React.ReactNode }) {
       if (e instanceof ApiError && e.status === 401) signOut();
     }
   }, [setMe, signOut]);
+
+  // "Match my phone": follow the system setting live.
+  useEffect(() => {
+    const mq = matchMedia("(prefers-color-scheme: light)");
+    const follow = () => { if (readTheme() === "system") applyTheme("system"); };
+    mq.addEventListener("change", follow);
+    return () => mq.removeEventListener("change", follow);
+  }, []);
 
   useEffect(() => {
     const cached = localStorage.getItem(ME_CACHE);

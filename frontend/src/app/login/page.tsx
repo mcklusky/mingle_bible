@@ -1,9 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { Logo } from "@/components/Logo";
 import { useAuth } from "@/components/Providers";
 import { Button, Field, inputClass } from "@/components/ui";
 import { api, ApiError, type Tokens } from "@/lib/api";
@@ -95,7 +95,7 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-dvh flex-col px-6 pb-10 pt-[max(3rem,env(safe-area-inset-top))] text-ink">
       <div className="mx-auto w-full max-w-sm flex-1">
-        <Image src="/logo-white.webp" alt="Mingle Bible" width={200} height={88} priority className="mx-auto" />
+        <Logo width={200} height={88} priority className="mx-auto" />
         <p className="mt-4 text-center font-display text-xl font-bold">Connect. Grow. Belong.</p>
         <p className="mt-2 text-center text-slate">Akwaaba! Sign in with your phone number. No password needed.</p>
 
