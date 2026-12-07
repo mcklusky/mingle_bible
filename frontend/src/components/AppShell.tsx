@@ -16,10 +16,9 @@ import { useBadges } from "@/lib/useBadges";
 import { useAuth } from "./Providers";
 import { Avatar, Spinner } from "./ui";
 
-const TABS: { href: string; label: Key; Icon: typeof Home; center?: boolean }[] = [
+const TABS: { href: string; label: Key; Icon: typeof Home }[] = [
   { href: "/", label: "home", Icon: Home },
   { href: "/events", label: "events", Icon: CalendarDays },
-  { href: "/qr", label: "myQr", Icon: QrCode, center: true },
   { href: "/learn", label: "learn", Icon: BookOpen },
   { href: "/groups", label: "groups", Icon: Users },
 ];
@@ -45,7 +44,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
   const side: typeof TABS = [
-    ...TABS,
+    TABS[0],
+    TABS[1],
+    { href: "/qr", label: "myQr", Icon: QrCode },
+    ...TABS.slice(2),
     { href: "/messages", label: "messages", Icon: MessageCircle },
     { href: "/notifications", label: "notifications", Icon: Bell },
     { href: "/profile", label: "me", Icon: User },
@@ -68,6 +70,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
         <div className="flex items-center gap-0.5 md:gap-1">
           <ThemeToggle className="max-[380px]:hidden" />
+          <Link href="/qr" className="grid size-11 place-items-center rounded-full text-ink hover:bg-mist max-[380px]:size-9 md:hidden" aria-label={t("myQr")}><QrCode className="size-5" aria-hidden /></Link>
           <Link href="/search" className="grid size-11 place-items-center rounded-full text-ink hover:bg-mist max-[380px]:size-9 md:hidden" aria-label="Search"><Search className="size-5" aria-hidden /></Link>
           <MessengerMenu count={unread["/messages"]} label={t("messages")} className="hidden md:block" />
           <Link href="/messages" className="relative grid size-11 md:hidden place-items-center rounded-full text-ink hover:bg-mist max-[380px]:size-9" aria-label={t("messages")}>
@@ -108,24 +111,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Floating mobile dock with room around every edge and above the safe area. */}
       <nav aria-label="Main" className="glass-rail fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto max-w-[440px] rounded-[24px] p-1.5 shadow-[0_12px_36px_-16px_rgb(0_0_0_/_0.8)] md:hidden">
-        <ul className="grid grid-cols-5">
-          {TABS.map(({ href, label, Icon, center }) => (
+        <ul className="grid grid-cols-4">
+          {TABS.map(({ href, label, Icon }) => (
             <li key={href}>
               <Link
                 href={href}
                 aria-current={active(href) ? "page" : undefined}
                 className={`relative flex min-h-[58px] flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-semibold transition-colors ${active(href) ? "text-orange-deep" : "text-slate hover:text-ink"}`}
               >
-                {center ? (
-                  <span className="-mt-8 mb-0.5 grid size-[58px] place-items-center rounded-[21px] bg-spark text-on-spark shadow-[0_12px_28px_-12px_rgb(248_104_0_/_0.6)] ring-[5px] ring-canvas">
-                    <Icon className="size-6" aria-hidden />
-                  </span>
-                ) : (
-                  <>
-                    {active(href) && <span className="absolute top-1 h-1 w-1 rounded-full bg-orange" aria-hidden />}
-                    <Icon className="size-[21px]" aria-hidden />
-                  </>
-                )}
+                {active(href) && <span className="absolute top-1 h-1 w-1 rounded-full bg-orange" aria-hidden />}
+                <Icon className="size-[21px]" aria-hidden />
                 {t(label)}
               </Link>
             </li>

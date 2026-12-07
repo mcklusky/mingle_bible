@@ -356,3 +356,7 @@ Borrowed layout patterns, not looks, from a YSA gathering-place app screenshot. 
 - Home: a swipeable strip of up to 6 published upcoming events (`FeaturedEvents`: cover or navy gradient, white date badge, place and title), a navy "Quick check-in" card linking to `/qr` for members who aren't pending, and compact `EventRow` cards (time chip, title, place, number going, chevron) in the upcoming list. The strip uses `contain: inline-size` so its scroll content can't widen the page on desktop.
 - Class page: a gradient hero with an overlapping info card (dates, schedule, Share via the Web Share API or a copied link), icon rows for teacher, place and classmates/spots left, a "Your class" block (next class and attendance %) for enrolled members, then "About this class".
 No API changes.
+
+## 058 — QR code moves out of the bottom bar
+
+The raised orange QR button left the mobile bottom bar, which is now four tabs (Home, Events, Learn, Groups). On phones the QR code opens from a QR icon in the top bar and from the home "Quick check-in" card. The desktop sidebar keeps "My QR". Leaders still scan from each event's scan page.
