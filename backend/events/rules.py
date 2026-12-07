@@ -137,6 +137,16 @@ def _promote_waitlist(event):
         nxt.status = R.CONFIRMED
         nxt.save(update_fields=["status", "updated_at"])
         triggers.registration_changed(nxt)
+        return True
+    return False
+
+
+def fill_from_waitlist(event_id):
+    """After capacity was raised or removed: confirm waitlisted people, oldest first, while seats are free."""
+    with transaction.atomic():
+        event = Event.objects.select_for_update().get(pk=event_id)
+        while _promote_waitlist(event):
+            pass
 
 
 def check_in(event_id, leader, now, method, *, token=None, registration_id=None):

@@ -158,6 +158,21 @@ class RegistrationTests(EventFixture):
         # can re-register after cancelling; event is full again so goes to waitlist
         self.assertEqual(self.reg(self.m_a1, e).json()["status"], "waitlist")
 
+    def test_raising_capacity_confirms_waitlist_in_order(self):
+        e = self.event(capacity=1)
+        third = self.member("+233240000014", self.a1)
+        self.assertEqual(self.reg(self.friend, e).json()["status"], "confirmed")
+        for u in (self.m_a1, self.m_a2, third):
+            self.assertEqual(self.reg(u, e).json()["status"], "waitlist")
+        c = self.client_for(self.national)
+        self.assertEqual(c.patch(f"/api/events/{e.id}/", {"capacity": 3}, format="json").status_code, 200)
+        status = dict(Registration.objects.filter(event=e).values_list("user__phone", "status"))
+        self.assertEqual(status[self.m_a1.phone], "confirmed")
+        self.assertEqual(status[self.m_a2.phone], "confirmed")
+        self.assertEqual(status[third.phone], "waitlist")
+        c.patch(f"/api/events/{e.id}/", {"capacity": None}, format="json")
+        self.assertEqual(Registration.objects.get(event=e, user=third).status, "confirmed")
+
     def test_refusals(self):
         closed = self.event(registration_deadline=self.now - timedelta(minutes=1))
         cancelled = self.event(status=Event.Status.CANCELLED)

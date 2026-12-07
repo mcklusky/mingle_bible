@@ -39,7 +39,7 @@ The hosting `gathering_place` is not tied to the creator's scope; only the audie
 
 ## 011 — Registration rules (2026-12-07)
 One row per user per event, reused if they cancel and come back. Closes at `registration_deadline`, else at `starts_at`. `pending` and `suspended` users can't register; friends (`limited`) can.
-Capacity counts `confirmed` only. When full, new and newly approved registrations go to `waitlist`; when a confirmed person cancels, the earliest waitlisted person is confirmed automatically. Raising capacity does not promote the waitlist yet.
+Capacity counts `confirmed` only. When full, new and newly approved registrations go to `waitlist`; when a confirmed person cancels, the earliest waitlisted person is confirmed automatically.
 Every register/cancel/decision locks the event row so capacity can't be oversold. A rejected registration can't re-register. Leader decisions and event cancellations write the audit log.
 Registration lists show a phone number only when that user turned on `privacy_show_phone`; the matrix lets leaders see contact details in their scope, but that needs a product decision on what "contact details" covers.
 

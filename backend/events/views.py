@@ -119,6 +119,8 @@ class EventViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.Re
         s = self.get_serializer(event, data=request.data, partial=True)
         s.is_valid(raise_exception=True)
         s.save()
+        if "capacity" in s.validated_data:
+            rules.fill_from_waitlist(event.pk)
         return Response(self.get_serializer(self.base_queryset().get(pk=event.pk)).data)
 
     @action(detail=True, methods=["post"])
