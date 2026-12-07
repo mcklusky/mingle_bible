@@ -274,3 +274,7 @@ The four reaction buttons became one Facebook-style **Like** button with a react
 - The composer prompt now uses only the first word of the first name.
 
 Verified in headless Chrome: desktop hover opens the tray, picking Love sets it, and tapping the main button removes it. A phone press-and-hold opens the tray without liking, and the tray stays open after release.
+
+## 050. Reaction tray art: Like and Love as colour badges
+
+Like and Love render as filled badges (white thumb on blue, white heart on red, light top-to-bottom gradient), matching the Facebook tray the owner shared; the faces stay system emoji. The tray is packed tight with no gaps between emoji. The same art is used in the tray, on the reacted button (a filled thumb in fb blue for Like) and in the overlapping summary. We draw the two badges ourselves with lucide icons, with no copied Facebook artwork.

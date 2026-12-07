@@ -1,6 +1,6 @@
 "use client";
 
-import { ThumbsUp } from "lucide-react";
+import { Heart, ThumbsUp } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import type { ReactionType } from "@/lib/types";
@@ -18,6 +18,19 @@ export const REACTIONS: { type: ReactionType; emoji: string; label: string; colo
   { type: "celebrate", emoji: "🎉", label: "Celebrate", color: "text-spark-text" },
 ];
 const BY_TYPE = Object.fromEntries(REACTIONS.map((r) => [r.type, r])) as Record<ReactionType, (typeof REACTIONS)[number]>;
+
+/** Like and Love are filled colour badges (white icon in a circle); the rest are emoji faces. Sized by font-size. */
+function Glyph({ type }: { type: ReactionType }) {
+  if (type === "like" || type === "love") {
+    const Icon = type === "like" ? ThumbsUp : Heart;
+    return (
+      <span aria-hidden className={`grid size-[1.12em] place-items-center rounded-full bg-gradient-to-b ${type === "like" ? "from-[#3d8bff] to-[#0559e0]" : "from-[#ff6b81] to-[#e41e3f]"}`}>
+        <Icon className="size-[0.55em] fill-white stroke-white" strokeWidth={1.5} />
+      </span>
+    );
+  }
+  return <span aria-hidden>{BY_TYPE[type].emoji}</span>;
+}
 
 const OPEN_DELAY = 450; // hover (mouse) or press-and-hold (touch), like Facebook
 const CLOSE_DELAY = 300;
@@ -66,11 +79,11 @@ export function ReactionButton({ mine, disabled, onReact }: { mine: ReactionType
             else return;
             e.preventDefault();
           }}
-          className="absolute bottom-full left-0 z-20 mb-2 flex items-end gap-0.5 rounded-full bg-surface px-1.5 py-1 shadow-[0_8px_28px_-6px_rgb(0_0_0_/_0.5)] ring-1 ring-line motion-safe:animate-[react-pop_160ms_ease-out] sm:gap-1 sm:px-2">
+          className="absolute bottom-full left-0 z-20 mb-2 flex items-end rounded-full bg-surface p-1 shadow-[0_8px_28px_-6px_rgb(0_0_0_/_0.5)] ring-1 ring-line motion-safe:animate-[react-pop_160ms_ease-out]">
           {REACTIONS.map((r) => (
             <button key={r.type} type="button" onClick={() => pick(r.type)} aria-label={r.label} aria-pressed={mine === r.type}
               className="group/r relative grid size-9 origin-bottom place-items-center rounded-full text-[26px] leading-none transition-transform hover:-translate-y-1 hover:scale-125 focus-visible:-translate-y-1 focus-visible:scale-125 sm:size-11 sm:text-[30px] motion-reduce:transform-none">
-              <span aria-hidden>{r.emoji}</span>
+              <Glyph type={r.type} />
               <span className="pointer-events-none absolute -top-7 hidden whitespace-nowrap rounded-full bg-ink px-2 py-0.5 text-[11px] font-semibold text-canvas group-hover/r:block group-focus-visible/r:block" aria-hidden>{r.label}</span>
             </button>
           ))}
@@ -93,7 +106,9 @@ export function ReactionButton({ mine, disabled, onReact }: { mine: ReactionType
           requestAnimationFrame(() => wrap.current?.querySelector<HTMLButtonElement>('[role="toolbar"] button')?.focus());
         }}
         className={`flex min-h-10 flex-1 select-none items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-semibold [-webkit-touch-callout:none] hover:bg-mist disabled:opacity-50 ${current ? current.color : "text-slate"}`}>
-        {current ? <span aria-hidden className="text-lg leading-none">{current.emoji}</span> : <ThumbsUp className="size-[18px]" aria-hidden />}
+        {mine === "like" ? <ThumbsUp className="size-[18px] fill-current" aria-hidden />
+          : current ? <span className="text-lg leading-none"><Glyph type={current.type} /></span>
+          : <ThumbsUp className="size-[18px]" aria-hidden />}
         {current ? current.label : "Like"}
       </button>
       <span id={hint} className="sr-only">Hold, or press Arrow Up, for more reactions.</span>
@@ -112,7 +127,7 @@ export function ReactionSummary({ counts, mine }: { counts: Record<ReactionType,
     <span className="flex items-center gap-1.5" title={top.map((r) => `${r.label} ${counts[r.type]}`).join(" · ")}>
       <span className="flex -space-x-1" aria-hidden>
         {top.map((r, i) => (
-          <span key={r.type} style={{ zIndex: 3 - i }} className="relative grid size-[22px] place-items-center rounded-full bg-mist text-[13px] leading-none ring-2 ring-surface">{r.emoji}</span>
+          <span key={r.type} style={{ zIndex: 3 - i }} className="relative grid size-[20px] place-items-center rounded-full bg-surface text-[18px] leading-none ring-2 ring-surface"><Glyph type={r.type} /></span>
         ))}
       </span>
       <span>{text}<span className="sr-only"> reacted: {top.map((r) => `${counts[r.type]} ${r.label}`).join(", ")}</span></span>
