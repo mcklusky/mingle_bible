@@ -89,7 +89,7 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework_simplejwt.authentication.JWTAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
-    "DEFAULT_THROTTLE_RATES": {"otp": "30/hour"},  # per IP; per-phone limit lives in accounts/otp.py
+    "DEFAULT_THROTTLE_RATES": {"otp": "30/hour", "feedback": "20/day"},  # per IP; per-phone limit lives in accounts/otp.py
 }
 
 SIMPLE_JWT = {
@@ -100,6 +100,7 @@ SIMPLE_JWT = {
 
 # Used to build share links (WhatsApp etc.)
 FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:3000").rstrip("/")
+CSRF_TRUSTED_ORIGINS = [FRONTEND_URL]  # Django admin login behind the proxy
 
 # Web push (VAPID). Generate once with `.venv/Scripts/vapid --gen --applicationServerKey`:
 # VAPID_PRIVATE_KEY = path to private_key.pem, VAPID_PUBLIC_KEY = the printed application server key. Empty = push off.
@@ -115,6 +116,7 @@ OTP_MAX_SENDS_PER_HOUR = 5
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = True
+    SECURE_REDIRECT_EXEMPT = [r"^api/health/$"]  # container health checks call plain http
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_HSTS_SECONDS = 31536000

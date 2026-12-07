@@ -2,6 +2,10 @@
 
 Mobile-first PWA for Young Single Adults in Ghana. Product docs live in `../Mingle Bible Docs`.
 
+## Deploy (pilot)
+
+`cp .env.example .env`, fill it in, `docker compose up -d --build`. Full steps, tester script and known limits: [docs/pilot.md](docs/pilot.md).
+
 ## Frontend (Next.js PWA)
 
 ```bash
@@ -53,4 +57,6 @@ In dev, OTP codes are written to the server log instead of sent by SMS.
 | `GET/POST /api/me/qr/` | My QR payload / replace it (old code stops working) |
 | `POST /api/events/<id>/check-in/` `{payload}` | Leader: check in by QR scan |
 | `POST /api/events/<id>/check-in/manual/` `{registration_id}`, `GET .../check-in/search/?q=` | Leader: manual check-in by name |
+| `POST /api/feedback/` `{message}` | Any signed-in user: pilot feedback (20/day) |
+| `GET /api/health/` | Public: 200 when API and database are up |
 | `/admin/` | Countries, regions, stakes, wards, gathering places, users, roles, audit log |

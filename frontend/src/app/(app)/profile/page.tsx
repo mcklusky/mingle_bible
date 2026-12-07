@@ -112,6 +112,7 @@ export default function ProfilePage() {
       </Card>
 
       {hasLeaderTools(me) && <LinkButton variant="navy" href="/leader" className="w-full">Leader tools</LinkButton>}
+      <LinkButton variant="ghost" href="/feedback" className="w-full">Send feedback</LinkButton>
       <Button variant="danger" full onClick={() => { signOut(); router.replace("/login"); }}>
         <LogOut className="size-4" aria-hidden /> Log out
       </Button>

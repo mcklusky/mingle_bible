@@ -72,3 +72,18 @@ class Report(TimeStamped):
                 name="one_open_report_per_reporter_target",
             )
         ]
+
+
+class Feedback(TimeStamped):
+    """Pilot feedback from the in-app form; read by admins in /admin/."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    message = models.TextField()
+    page = models.CharField(max_length=200, blank=True)
+    user_agent = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.message[:60]

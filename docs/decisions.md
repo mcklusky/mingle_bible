@@ -85,3 +85,7 @@ Leader tools live in the same app under `/leader`, shown when the user's roles a
 Scanner: built-in `BarcodeDetector` where the browser has it (Chrome on Android), otherwise `jsqr`, loaded only on those browsers. Check-in stays online-only: the server must decide each scan (duplicates, eligibility), so an offline queue would show false greens at the door. Manual check-in by name covers phones without signal.
 Warn/suspend added to the API (03-Roles matrix): warned members become `limited` so their posts need review again. Leaders cannot be warned or suspended through the app; that stays with national admins in Django admin.
 Not built yet: suspension end dates, group member management screens, offline check-in queue.
+
+## 020 — Pilot hosting: Docker Compose with Caddy (2026-12-07)
+
+One server runs `docker-compose.yml`: Postgres, API (gunicorn), worker loop for `notify_tick`, Next.js standalone, Caddy and a daily `pg_dump`. Caddy replaces the planned nginx because it obtains and renews HTTPS certificates itself, removing certbot setup. Redis is left out for the pilot: the only consumer would be the per-IP OTP throttle. Feedback is stored in `moderation.Feedback` and read in the admin; `GET /api/health/` serves uptime monitors. Runbook: `docs/pilot.md`.

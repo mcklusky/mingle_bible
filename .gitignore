@@ -7,3 +7,5 @@ staticfiles/
 .env
 node_modules/
 .next/
+backups/
+secrets/

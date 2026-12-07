@@ -1,0 +1,20 @@
+# Caddy gets and renews the HTTPS certificate for DOMAIN by itself (ports 80 and 443 must be open).
+# DOMAIN=localhost gives a self-signed certificate for a local trial.
+{$DOMAIN} {
+	encode gzip
+
+	@django path /api/* /admin/*
+	reverse_proxy @django api:8000
+
+	handle_path /static/* {
+		root * /srv/static
+		file_server
+	}
+	handle_path /media/* {
+		root * /srv/media
+		header Cache-Control "public, max-age=86400"
+		file_server
+	}
+
+	reverse_proxy frontend:3000
+}

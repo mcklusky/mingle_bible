@@ -14,7 +14,7 @@ from community.models import Comment, ContentStatus, Post
 
 from notifications import triggers
 
-from .models import Report, audit
+from .models import Feedback, Report, audit
 
 TARGETS = {Report.Target.POST: Post, Report.Target.COMMENT: Comment}
 
@@ -203,3 +203,30 @@ class UserAction(APIView):
             audit(request, f"user_{action}", member, reason=reason, old_status=old)
             triggers.account_action(member, action, reason)
         return Response({"id": str(member.pk), "status": member.status})
+
+
+# ---------- Pilot feedback ----------
+
+class FeedbackSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Feedback
+        fields = ["id", "message", "page", "created_at"]
+        extra_kwargs = {"message": {"max_length": 2000}}
+
+    def validate_message(self, value):
+        if not value.strip():
+            raise serializers.ValidationError("Please write something.")
+        return value.strip()
+
+
+class FeedbackCreate(APIView):
+    """POST /api/feedback/ {message, page?}. Open to any signed-in user, pending ones included."""
+
+    permission_classes = [IsAuthenticated]
+    throttle_scope = "feedback"
+
+    def post(self, request):
+        s = FeedbackSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        s.save(user=request.user, user_agent=request.META.get("HTTP_USER_AGENT", "")[:300])
+        return Response(s.data, status=status.HTTP_201_CREATED)

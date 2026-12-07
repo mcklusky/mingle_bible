@@ -5,6 +5,8 @@ from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
+from common.health import health
+
 from accounts import views as accounts
 from community.groups import GroupViewSet
 from community.views import CommentDetail, PostViewSet
@@ -35,6 +37,8 @@ urlpatterns = [
     path("api/org/wards/", org.WardList.as_view()),
     path("api/org/gathering-places/", org.GatheringPlaceList.as_view()),
     path("api/comments/<uuid:comment_id>/", CommentDetail.as_view()),
+    path("api/health/", health),
+    path("api/feedback/", moderation.FeedbackCreate.as_view()),
     path("api/reports/", moderation.ReportCreate.as_view()),
     path("api/moderation/queue/", moderation.Queue.as_view()),
     path("api/moderation/reports/<uuid:report_id>/dismiss/", moderation.DismissReport.as_view()),
