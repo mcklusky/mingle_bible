@@ -1,9 +1,10 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Flag, ImagePlus, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Flag, ImagePlus, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
 
 import { ReportForm } from "@/components/Feed";
+import { Lightbox, lightboxButton } from "@/components/Lightbox";
 import { Avatar, Card, Notice } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { shrinkImage } from "@/lib/shrinkImage";
@@ -96,15 +97,9 @@ export function EventPhotos({ eventId }: { eventId: UUID }) {
 function Viewer({ photos, index, onIndex, onClose, onDeleted, eventId }: {
   photos: Photo[]; index: number; onIndex: (i: number) => void; onClose: () => void; onDeleted: () => void; eventId: UUID;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const touchX = useRef<number | null>(null);
-  const closeBtn = useRef<HTMLButtonElement>(null);
   const [reporting, setReporting] = useState(false);
   const [busy, setBusy] = useState(false);
   const p = photos[index];
-  const go = (d: number) => { setReporting(false); onIndex((index + d + photos.length) % photos.length); };
-  // showModal focuses the first button (Delete); start on Close instead so Enter can never delete by accident.
-  useEffect(() => { ref.current?.showModal(); closeBtn.current?.focus(); }, []);
 
   async function remove() {
     if (!confirm("Delete this photo for everyone?")) return;
@@ -112,46 +107,20 @@ function Viewer({ photos, index, onIndex, onClose, onDeleted, eventId }: {
     try { await api(`/api/events/${eventId}/photos/${p.id}/`, { method: "DELETE" }); onDeleted(); } catch { setBusy(false); }
   }
 
-  const iconBtn = "grid size-11 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20";
   return (
-    <dialog ref={ref} onClose={onClose} aria-label="Event photos"
-      className="m-0 h-dvh max-h-none w-screen max-w-none bg-black p-0 text-white backdrop:bg-black"
-      onKeyDown={(e) => { if (e.key === "ArrowRight") go(1); else if (e.key === "ArrowLeft") go(-1); }}>
-      <div className="flex h-full flex-col">
-        <header className="flex items-center gap-3 p-3">
-          <Avatar name={p.author.display_name} photo={p.author.photo} size={36} />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold">{p.author.display_name}</p>
-            <p className="text-xs text-white/70">{index + 1} of {photos.length}</p>
-          </div>
-          {p.can_delete && <button type="button" className={iconBtn} aria-label="Delete photo" disabled={busy} onClick={remove}><Trash2 className="size-5" aria-hidden /></button>}
-          {!p.mine && <button type="button" className={iconBtn} aria-label="Report photo" aria-expanded={reporting} onClick={() => setReporting((r) => !r)}><Flag className="size-5" aria-hidden /></button>}
-          <button ref={closeBtn} type="button" className={iconBtn} aria-label="Close" onClick={() => ref.current?.close()}><X className="size-5" aria-hidden /></button>
-        </header>
-        <div className="relative min-h-0 flex-1"
-          onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
-          onTouchEnd={(e) => {
-            if (touchX.current === null) return;
-            const dx = e.changedTouches[0].clientX - touchX.current;
-            touchX.current = null;
-            if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
-          }}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- resized WebP from the API */}
-          <img key={p.id} src={p.url} alt={p.text || `Photo by ${p.author.display_name}`} className="size-full object-contain motion-safe:animate-[react-pop_200ms_ease-out]" />
-          {photos.length > 1 && (
-            <>
-              <button type="button" onClick={() => go(-1)} aria-label="Previous photo" className={`absolute left-3 top-1/2 hidden -translate-y-1/2 sm:grid ${iconBtn}`}><ChevronLeft className="size-6" aria-hidden /></button>
-              <button type="button" onClick={() => go(1)} aria-label="Next photo" className={`absolute right-3 top-1/2 hidden -translate-y-1/2 sm:grid ${iconBtn}`}><ChevronRight className="size-6" aria-hidden /></button>
-            </>
-          )}
-        </div>
-        {(p.text || reporting) && (
-          <footer className="mx-auto w-full max-w-lg p-3">
-            {p.text && <p className="text-center text-sm text-white/90">{p.text}</p>}
-            {reporting && <div className="rounded-2xl bg-surface p-1 text-ink"><ReportForm targetType="photo" targetId={p.id} onClose={() => setReporting(false)} /></div>}
-          </footer>
-        )}
-      </div>
-    </dialog>
+    <Lightbox label="Event photos" index={index} onClose={onClose} onIndex={(i) => { setReporting(false); onIndex(i); }}
+      images={photos.map((x) => ({ key: x.id, src: x.url, alt: x.text || `Photo by ${x.author.display_name}` }))}
+      header={<>
+        <Avatar name={p.author.display_name} photo={p.author.photo} size={36} />
+        <p className="truncate text-sm font-semibold">{p.author.display_name}</p>
+      </>}
+      actions={<>
+        {p.can_delete && <button type="button" className={lightboxButton} aria-label="Delete photo" disabled={busy} onClick={remove}><Trash2 className="size-5" aria-hidden /></button>}
+        {!p.mine && <button type="button" className={lightboxButton} aria-label="Report photo" aria-expanded={reporting} onClick={() => setReporting((r) => !r)}><Flag className="size-5" aria-hidden /></button>}
+      </>}
+      footer={(p.text || reporting) && <>
+        {p.text && <p className="text-center text-sm text-white/90">{p.text}</p>}
+        {reporting && <div className="rounded-2xl bg-surface p-1 text-ink"><ReportForm targetType="photo" targetId={p.id} onClose={() => setReporting(false)} /></div>}
+      </>} />
   );
 }

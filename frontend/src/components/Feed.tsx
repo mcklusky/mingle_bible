@@ -2,7 +2,7 @@
 
 import { Flag, ImagePlus, Megaphone, MessageCircle, Pin, SendHorizontal, Share2, X } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 
 import { api, ApiError } from "@/lib/api";
 import { shrinkImage } from "@/lib/shrinkImage";
@@ -11,6 +11,7 @@ import type { Comment, FeedPage, Post, ReactionType, ReportTarget } from "@/lib/
 import { useLoad } from "@/lib/useLoad";
 
 import { useAuth } from "./Providers";
+import { PhotoCollage } from "./PhotoCollage";
 import { REACTIONS, ReactionButton, ReactionSummary } from "./Reactions";
 import { Avatar, Button, Card, EmptyState, ErrorState, Notice, Spinner, StaleNotice } from "./ui";
 
@@ -24,7 +25,8 @@ export const REPORT_REASONS = [
   ["other", "Something else"],
 ] as const;
 
-export function Feed({ feedType, feedId, canAnnounce }: { feedType: Post["feed_type"]; feedId: string; canAnnounce?: boolean }) {
+/** `extra` (e.g. People you may know) goes after the second post, or at the end of a shorter feed. */
+export function Feed({ feedType, feedId, canAnnounce, extra }: { feedType: Post["feed_type"]; feedId: string; canAnnounce?: boolean; extra?: React.ReactNode }) {
   const key = `${feedType}:${feedId}`;
   const [more, setMore] = useState<{ next: string | null; extra: Post[] }>({ next: null, extra: [] });
   const feed = useLoad<FeedPage>(key, async () => {
@@ -60,7 +62,12 @@ export function Feed({ feedType, feedId, canAnnounce }: { feedType: Post["feed_t
         <EmptyState icon={<MessageCircle className="size-8" />} title="No posts yet" body="Be the first to say hello." />
       ) : (
         <ul className="space-y-3">
-          {posts.map((p) => <PostCard key={p.id} post={p} onRemoved={feed.reload} />)}
+          {posts.map((p, i) => (
+            <Fragment key={p.id}>
+              <PostCard post={p} onRemoved={feed.reload} />
+              {i === Math.min(1, posts.length - 1) && extra}
+            </Fragment>
+          ))}
         </ul>
       )}
       {more.next && <Button variant="ghost" full busy={loadingMore} onClick={loadMore}>Show more</Button>}
@@ -227,14 +234,7 @@ export function PostCard({ post, onRemoved, full }: { post: Post; onRemoved?: ()
       {p.topic && <p className="mt-3 text-xs font-bold text-orange-deep">{TOPIC_LABEL[p.topic]}</p>}
       {p.title && <h3 className={`${p.topic ? "mt-0.5" : "mt-3"} font-display text-lg font-bold`}>{p.title}</h3>}
       {p.text && <p className={`mt-3 whitespace-pre-line break-words ${full ? "" : "line-clamp-6"}`}>{p.text}</p>}
-      {p.images.length > 0 && (
-        <div className={`mt-3 grid gap-1 overflow-hidden rounded-xl ${p.images.length > 1 ? "grid-cols-2" : ""}`}>
-          {p.images.map((img) => (
-            // eslint-disable-next-line @next/next/no-img-element -- already resized WebP from the API
-            <img key={img.url} src={img.url} alt="" width={img.width} height={img.height} loading="lazy" decoding="async" className="aspect-square w-full object-cover" />
-          ))}
-        </div>
-      )}
+      <PhotoCollage images={p.images} author={p.author} />
       {(totalReactions > 0 || p.comment_count > 0) && (
         <div className="mt-3 flex items-center justify-between gap-2 text-sm text-slate">
           <ReactionSummary counts={p.reactions} mine={p.my_reaction} />

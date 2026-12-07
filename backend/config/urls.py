@@ -16,6 +16,7 @@ from org.analytics import Analytics
 from assist.views import StudyHelper
 from community.birthdays import Birthdays, WishBirthday
 from events.photos import EventPhotoDetail, EventPhotos
+from messaging.suggestions import DismissSuggestion, PeopleYouMayKnow
 from org import hub
 from growth import views as growth
 from learning import views as learning
@@ -81,6 +82,8 @@ urlpatterns = [
     path("api/notifications/read/", notifications.MarkRead.as_view()),
     path("api/notifications/push/", notifications.PushSubscriptionView.as_view()),
     path("api/reports/events/", EventReportList.as_view()),
+    path("api/people/suggestions/", PeopleYouMayKnow.as_view()),
+    path("api/people/suggestions/<uuid:user_id>/dismiss/", DismissSuggestion.as_view()),
     path("api/people/", messaging.People.as_view()),
     path("api/connections/", messaging.Connections.as_view()),
     path("api/connections/<uuid:pk>/", messaging.ConnectionDetail.as_view()),

@@ -65,6 +65,9 @@ class ConnectionTests(MessagingFixture):
         self.assertEqual(self.client_for(self.rep_a1).post("/api/connections/", {"user_id": str(self.m_a2.id)}, format="json").status_code, 400)
 
     def test_report_message_goes_to_moderators(self):
+        for u, n in ((self.m_a1, "Ama"), (self.m_a2, "Esi"), (self.m_b1, "Kofi")):
+            u.display_name = n
+            u.save(update_fields=["display_name"])
         self.connect(self.m_a1, self.m_a2)
         msg_id = self.send(self.m_a1, self.m_a2, "rude thing").json()["id"]
         self.assertEqual(self.client_for(self.m_a1).post(f"/api/messages/{msg_id}/report/", {"reason": "harassment"}, format="json").status_code, 404)
@@ -77,3 +80,49 @@ class ConnectionTests(MessagingFixture):
         self.assertEqual(MessageReport.objects.get().status, "actioned")
         thread = self.client_for(self.m_a2).get(f"/api/conversations/{self.m_a1.id}/").json()
         self.assertEqual(thread["messages"][0]["text"], "")
+
+
+class PeopleYouMayKnowTests(MessagingFixture):
+    def names(self, user):
+        r = self.client_for(user).get("/api/people/suggestions/")
+        self.assertEqual(r.status_code, 200, r.content)
+        return r.json()
+
+    def test_ranked_by_mutual_then_ward_and_dismissable(self):
+        from accounts.models import User
+
+        for u, n in ((self.m_a1, "Ama"), (self.m_a2, "Esi"), (self.m_b1, "Kofi")):
+            u.display_name = n
+            u.save(update_fields=["display_name"])
+        self.connect(self.m_a1, self.m_a2)
+        self.connect(self.m_b1, self.m_a2)
+        same_ward = User.objects.create_user("+233240000031", membership_type="member", ward=self.a1, home_gathering_place=self.gp,
+                                             status=User.Status.ACTIVE, display_name="Yaw")
+        rows = self.names(self.m_a1)
+        ids = [r["id"] for r in rows]
+        unfinished = User.objects.create_user("+233240000032", status=User.Status.ACTIVE, home_gathering_place=self.gp, display_name="Kojo")
+        nameless = User.objects.create_user("+233240000033", membership_type="member", ward=self.a1, home_gathering_place=self.gp, status=User.Status.ACTIVE)
+        rows = self.names(self.m_a1)
+        ids = [r["id"] for r in rows]
+        self.assertEqual(ids[0], str(self.m_b1.id), rows)  # a mutual connection beats everything
+        self.assertIn(str(same_ward.id), ids)
+        self.assertNotIn(str(self.m_a2.id), ids)  # already connected
+        self.assertNotIn(str(unfinished.id), ids)  # never finished signing up
+        self.assertNotIn(str(nameless.id), ids)  # nothing to show on a card
+        top = rows[0]
+        self.assertEqual((top["mutual"], top["reason"], top["mutual_people"][0]["id"]), (1, "1 mutual connection", str(self.m_a2.id)))
+        self.assertEqual(next(r for r in rows if r["id"] == str(same_ward.id))["reason"], "Osu ward")
+        self.assertEqual(self.client_for(self.m_a1).post(f"/api/people/suggestions/{same_ward.id}/dismiss/").status_code, 204)
+        self.assertNotIn(str(same_ward.id), [r["id"] for r in self.names(self.m_a1)])
+        # Sending a request also takes them off the list.
+        self.client_for(self.m_a1).post("/api/connections/", {"user_id": str(self.m_b1.id)}, format="json")
+        self.assertNotIn(str(self.m_b1.id), [r["id"] for r in self.names(self.m_a1)])
+
+    def test_blocked_hidden_and_only_for_people_who_can_request(self):
+        from .models import Block
+
+        self.m_b1.display_name = "Kofi"
+        self.m_b1.save(update_fields=["display_name"])
+        Block.objects.create(blocker=self.m_b1, blocked=self.m_a1)
+        self.assertNotIn(str(self.m_b1.id), [r["id"] for r in self.names(self.m_a1)])
+        self.assertEqual(self.names(self.friend), [])  # limited and never checked in: can't send requests yet

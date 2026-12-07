@@ -8,6 +8,7 @@ import { EventCard } from "@/components/EventCard";
 import { Feed } from "@/components/Feed";
 import { Birthdays } from "@/components/Birthdays";
 import { PathwayCard } from "@/components/Pathway";
+import { PeopleYouMayKnow } from "@/components/PeopleYouMayKnow";
 import { useAuth } from "@/components/Providers";
 import { Button, Chip, LinkButton, Notice, Spinner } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -115,7 +116,7 @@ function HomeFeed({ me }: { me: Me }) {
           {feeds.map((f) => <Chip key={f.type} active={f.type === feed.type} onClick={() => setType(f.type)}>{f.label}</Chip>)}
         </div>
       )}
-      <Feed key={feed.type} feedType={feed.type} feedId={feed.id!} canAnnounce={isLeader(me)} />
+      <Feed key={feed.type} feedType={feed.type} feedId={feed.id!} canAnnounce={isLeader(me)} extra={me.status !== "pending" && <PeopleYouMayKnow />} />
     </section>
   );
 }

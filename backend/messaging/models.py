@@ -81,3 +81,13 @@ class MessageReport(TimeStamped):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["message", "reporter"], name="one_report_per_message")]
+
+
+class SuggestionDismissal(TimeStamped):
+    """Someone a member closed in "People you may know"; they aren't suggested to that member again."""
+
+    user = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="+")
+    dismissed = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="+")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "dismissed"], name="one_dismissal_per_pair")]

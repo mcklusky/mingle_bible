@@ -332,3 +332,20 @@ On the event page the album is a mosaic: one large tile and five small, with "+N
 Ward and branch names aren't published anywhere reliable, so none were invented. Stake leaders or staff type them on the stake's admin page (a new wards inline, with a ward count in the list). Gathering places are also entered by hand.
 
 The region, stake and ward pickers (sign-up, ward change, friend-to-member) now offer only stakes that are **ready**: at least one active ward and an active gathering place serving them. That way nobody can pick a stake and get stuck. The admin shows all units.
+
+## 056 — Photo collages and "People you may know" (2026-12-07)
+
+**Photo collage.** Post photos now use Facebook's layouts:
+- 1 photo keeps its own shape, between 4:5 and 1.91:1.
+- 2 photos sit side by side.
+- 3 or 4 photos put the first one large on the left, with the rest stacked on the right.
+
+Tapping a photo opens a full-screen viewer. The viewer is now a shared `Lightbox` component, which the event albums use too.
+
+**People you may know.** `GET /api/people/suggestions/` returns up to 15 people.
+- **Who appears.** People at your gathering place, in your ward or in your groups who are active, have finished signing up and have a name.
+- **Who is excluded.** Anyone you already have a connection or request with (in either direction, including declined), anyone blocked either way, and anyone you dismissed (`messaging.SuggestionDismissal`, cleared when either account is deleted).
+- **Ranking.** Mutual connections count most, then same ward, then shared groups, then having a photo.
+- **Who sees it.** The list is empty for anyone who can't send connection requests yet, so the carousel never offers a button that would fail.
+
+The home feed shows it after the second post as a horizontal carousel. Each card has a photo, or initials on navy, plus an ✕ to dismiss, the name, the mutual count with tiny faces, and a Connect button. "See all" goes to Messages → Find people. Connecting uses the existing request rules: a daily limit and notifications.
