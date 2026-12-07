@@ -33,11 +33,11 @@ The concurrency test only runs on Postgres: `POSTGRES_DB=... POSTGRES_HOST=... m
 
 API details: [check-in](docs/api/check-in.md), [feed and moderation](docs/api/feed-and-moderation.md), [notifications](docs/api/notifications.md), [reports](docs/api/reports.md). Run `manage.py notify_tick` every minute to send notifications.
 
-In dev, OTP codes are written to the server log instead of sent by SMS.
+In dev, OTP codes are written to the server log (SMS stub, or console email backend when `OTP_CHANNEL=email` and no `EMAIL_HOST`).
 
 | Endpoint | Purpose |
 |---|---|
-| `POST /api/auth/otp/request/` `{phone}` | Send a 6-digit code (5/hour per phone, 30/hour per IP) |
+| `POST /api/auth/otp/request/` `{phone, email?}` | Send a 6-digit code (5/hour per phone, 30/hour per IP). With `OTP_CHANNEL=email`, new users must give an email (400 on `email` otherwise); existing users always get it at their stored email. Returns `sent_to` (masked) |
 | `POST /api/auth/otp/verify/` `{phone, code}` | Returns `access`, `refresh`, `is_new`, `user` |
 | `POST /api/auth/refresh/` `{refresh}` | New access token (refresh rotates) |
 | `GET/PATCH /api/me/` | Current user, roles, approval result; edit profile fields |

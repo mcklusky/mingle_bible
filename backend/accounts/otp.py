@@ -1,19 +1,52 @@
 import hashlib
 import hmac
+import logging
 import re
 import secrets
 from datetime import timedelta
 
 from django.conf import settings
+from django.core.mail import send_mail
 from django.utils import timezone
 
 from common.sms import send_sms
 
-from .models import OTPCode
+from .models import OTPCode, User
+
+log = logging.getLogger(__name__)
 
 
 class OTPError(Exception):
-    pass
+    status = 429
+
+
+class NeedEmail(OTPError):
+    """Email channel: the caller must (re)enter an email; shown on the email field."""
+
+    status = 400
+
+
+class SendFailed(OTPError):
+    status = 503
+
+
+def mask_email(email: str) -> str:
+    name, _, domain = email.partition("@")
+    return f"{name[:1]}***@{domain}"
+
+
+def _email_for(phone: str, email: str | None) -> str:
+    """Where the code goes. An existing account only ever gets it at its own stored email."""
+    user = User.objects.filter(phone=phone).first()
+    if user:
+        if not user.email:
+            raise NeedEmail("This account has no email yet. Ask a leader to add it.")
+        return user.email
+    if not email:
+        raise NeedEmail("Enter your email to get your code.")
+    if User.objects.filter(email__iexact=email).exists():
+        raise NeedEmail("This email is already used by another account.")
+    return email
 
 
 def normalize_phone(raw: str) -> str:
@@ -36,19 +69,31 @@ def _hash(phone: str, code: str) -> str:
     return hmac.new(settings.SECRET_KEY.encode(), f"{phone}:{code}".encode(), hashlib.sha256).hexdigest()
 
 
-def request_code(phone: str) -> None:
+def request_code(phone: str, email: str | None = None) -> str:
+    """Send a code; returns where it went (phone, or masked email)."""
     now = timezone.now()
     recent = OTPCode.objects.filter(phone=phone, created_at__gte=now - timedelta(hours=1)).count()
     if recent >= settings.OTP_MAX_SENDS_PER_HOUR:
         raise OTPError("Too many codes requested. Try again later.")
+    by_email = settings.OTP_CHANNEL == "email"
+    dest = _email_for(phone, email) if by_email else ""
     code = f"{secrets.randbelow(10**6):06d}"
     OTPCode.objects.create(
-        phone=phone, code_hash=_hash(phone, code), expires_at=now + timedelta(seconds=settings.OTP_TTL_SECONDS)
+        phone=phone, email=dest, code_hash=_hash(phone, code), expires_at=now + timedelta(seconds=settings.OTP_TTL_SECONDS)
     )
-    send_sms(phone, f"Your Mingle Bible code is {code}. It expires in 5 minutes.")
+    text = f"Your Mingle Bible code is {code}. It expires in 5 minutes."
+    if not by_email:
+        send_sms(phone, text)
+        return phone
+    try:
+        send_mail("Your Mingle Bible code", text + "\n\nIf you didn't ask for it, ignore this email.", None, [dest])
+    except Exception:
+        log.exception("OTP email to %s failed", mask_email(dest))
+        raise SendFailed("We couldn't send the email. Try again in a minute.")
+    return mask_email(dest)
 
 
-def verify_code(phone: str, code: str) -> None:
+def verify_code(phone: str, code: str) -> OTPCode:
     otp = (
         OTPCode.objects.filter(phone=phone, used_at__isnull=True, expires_at__gt=timezone.now())
         .order_by("-created_at")
@@ -62,3 +107,4 @@ def verify_code(phone: str, code: str) -> None:
         raise OTPError("Wrong code.")
     otp.used_at = timezone.now()
     otp.save(update_fields=["attempts", "used_at", "updated_at"])
+    return otp

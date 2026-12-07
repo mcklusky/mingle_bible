@@ -21,7 +21,7 @@ from .serializers import (
     MeSerializer,
     OnboardingSerializer,
     PendingMemberSerializer,
-    PhoneSerializer,
+    OTPRequestSerializer,
     PhotoSerializer,
     VerifySerializer,
 )
@@ -32,13 +32,16 @@ class OTPRequestView(APIView):
     throttle_scope = "otp"
 
     def post(self, request):
-        s = PhoneSerializer(data=request.data)
+        s = OTPRequestSerializer(data=request.data)
         s.is_valid(raise_exception=True)
+        phone = s.validated_data["phone"]
         try:
-            otp.request_code(s.validated_data["phone"])
+            sent_to = otp.request_code(phone, s.validated_data.get("email"))
+        except otp.NeedEmail as e:
+            return Response({"email": [str(e)]}, status=e.status)
         except otp.OTPError as e:
-            return Response({"detail": str(e)}, status=status.HTTP_429_TOO_MANY_REQUESTS)
-        return Response({"phone": s.validated_data["phone"]}, status=status.HTTP_202_ACCEPTED)
+            return Response({"detail": str(e)}, status=e.status)
+        return Response({"phone": phone, "sent_to": sent_to}, status=status.HTTP_202_ACCEPTED)
 
 
 class OTPVerifyView(APIView):
@@ -50,10 +53,10 @@ class OTPVerifyView(APIView):
         s.is_valid(raise_exception=True)
         phone = s.validated_data["phone"]
         try:
-            otp.verify_code(phone, s.validated_data["code"])
+            code = otp.verify_code(phone, s.validated_data["code"])
         except otp.OTPError as e:
             return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
-        user, created = User.objects.get_or_create(phone=phone)
+        user, created = User.objects.get_or_create(phone=phone, defaults={"email": code.email or None})
         if not user.is_active:
             return Response({"detail": "This account was deleted."}, status=status.HTTP_403_FORBIDDEN)
         refresh = RefreshToken.for_user(user)

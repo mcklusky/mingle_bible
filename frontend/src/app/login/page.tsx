@@ -13,7 +13,12 @@ export default function LoginPage() {
   const { me, ready, signIn } = useAuth();
   const router = useRouter();
   const [phone, setPhone] = useState("");
+  // Pilot: codes go by email until SMS is live. The API asks for an email only when it needs one.
+  const [email, setEmail] = useState("");
+  const [askEmail, setAskEmail] = useState(false);
+  const [emailError, setEmailError] = useState<string>();
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [sentLabel, setSentLabel] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -26,11 +31,20 @@ export default function LoginPage() {
     e.preventDefault();
     setBusy(true);
     setError(undefined);
+    setEmailError(undefined);
     try {
-      const r = await api<{ phone: string }>("/api/auth/otp/request/", { body: { phone }, auth: false });
+      const r = await api<{ phone: string; sent_to: string }>("/api/auth/otp/request/", { body: { phone, email }, auth: false });
       setSentTo(r.phone);
+      setSentLabel(r.sent_to);
     } catch (err) {
-      setError(err instanceof ApiError ? (err.field("phone") ?? err.message) : String(err));
+      const emailMsg = err instanceof ApiError ? err.field("email") : undefined;
+      if (emailMsg) {
+        setAskEmail(true);
+        // First ask is a prompt, not a mistake.
+        setEmailError(email ? emailMsg : undefined);
+      } else {
+        setError(err instanceof ApiError ? (err.field("phone") ?? err.message) : String(err));
+      }
     } finally {
       setBusy(false);
     }
@@ -60,20 +74,31 @@ export default function LoginPage() {
         <div className="mt-10 rounded-[var(--radius-card)] bg-white p-5 text-navy">
           {sentTo === null ? (
             <form onSubmit={requestCode} className="space-y-4" noValidate>
-              <Field label="Phone number" error={error} hint="We'll text you a 6-digit code.">
+              <Field label="Phone number" error={error} hint="We'll send you a 6-digit code.">
                 {(id, desc) => (
                   <input
                     id={id} aria-describedby={desc} aria-invalid={!!error}
                     className={inputClass} type="tel" inputMode="tel" autoComplete="tel"
-                    placeholder="024 123 4567" value={phone} onChange={(e) => setPhone(e.target.value)} required
+                    placeholder="024 123 4567" value={phone} onChange={(e) => { setPhone(e.target.value); setAskEmail(false); setEmail(""); }} required
                   />
                 )}
               </Field>
-              <Button type="submit" full busy={busy} disabled={phone.replace(/\D/g, "").length < 9}>Send code</Button>
+              {askEmail && (
+                <Field label="Email" error={emailError} hint="New here? For now we email your code. You'll use the same email next time.">
+                  {(id, desc) => (
+                    <input
+                      id={id} aria-describedby={desc} aria-invalid={!!emailError}
+                      className={inputClass} type="email" inputMode="email" autoComplete="email"
+                      placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus required
+                    />
+                  )}
+                </Field>
+              )}
+              <Button type="submit" full busy={busy} disabled={phone.replace(/\D/g, "").length < 9 || (askEmail && !email.includes("@"))}>Send code</Button>
             </form>
           ) : (
             <form onSubmit={verify} className="space-y-4" noValidate>
-              <Field label={`Code sent to ${sentTo}`} error={error}>
+              <Field label={`Code sent to ${sentLabel}`} error={error}>
                 {(id, desc) => (
                   <input
                     id={id} aria-describedby={desc} aria-invalid={!!error}

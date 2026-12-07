@@ -26,6 +26,10 @@ class PhoneSerializer(serializers.Serializer):
             raise serializers.ValidationError(str(e))
 
 
+class OTPRequestSerializer(PhoneSerializer):
+    email = serializers.EmailField(required=False, allow_blank=True)  # used only when OTP_CHANNEL is "email"
+
+
 class VerifySerializer(PhoneSerializer):
     code = serializers.RegexField(r"^\s*\d{6}\s*$", error_messages={"invalid": "Enter the 6-digit code."})
 

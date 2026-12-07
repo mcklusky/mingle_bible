@@ -89,6 +89,7 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStamped):
 
 class OTPCode(TimeStamped):
     phone = models.CharField(max_length=16, db_index=True)
+    email = models.EmailField(blank=True)  # where the code went when OTP_CHANNEL is "email"
     code_hash = models.CharField(max_length=64)
     expires_at = models.DateTimeField()
     attempts = models.PositiveSmallIntegerField(default=0)

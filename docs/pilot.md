@@ -20,7 +20,7 @@ Monitoring: point an uptime monitor (e.g. a free one) at `https://DOMAIN/api/hea
 
 ## 2. Before testers arrive
 
-- **SMS provider (blocker).** `backend/common/sms.py` only writes codes to the API log. Until a provider (Hubtel, Arkesel or mNotify) is chosen, funded, wired in and tested, codes can only be read with `docker compose logs api | grep "SMS to"`. That is acceptable for a closed tester group only.
+- **Login codes by email (Brevo) for the pilot.** In Brevo: verify a sender address, then copy the SMTP login and key (SMTP & API → SMTP) into `.env` (`EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL` = the verified sender). New users enter phone + email once; after that the code always goes to the email stored on the account. Accounts created in `/admin/` need an email filled in, or they can't log in. Brevo's free plan allows 300 emails a day. Send yourself a code before testers arrive and check it isn't in spam.
 - In `/admin/`: enter the region, stake, wards and gathering place; give leaders their roles (gathering place admin, stake leader, moderator).
 - Leaders create the first 3 real events.
 - Copy `./backups` off the server (S3 or similar) and test a restore once.
@@ -44,7 +44,7 @@ Feedback is in `/admin/` → Moderation → Feedback.
 
 ## 4. Known limits going into the pilot
 
-- No real SMS yet (see above).
+- Codes go by email; SMS (Hubtel, Arkesel or mNotify) comes later: set `OTP_CHANNEL=sms` once `common/sms.py` sends for real. During the email pilot phone numbers are not verified, and the login screen shows whether a phone number is already registered.
 - Check-in needs a connection; check-in by name is the fallback.
 - Suspensions don't end on their own.
 - Per-IP OTP throttle is per gunicorn worker (in-memory cache); add Redis before a public launch.

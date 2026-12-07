@@ -31,7 +31,7 @@ class Command(BaseCommand):
             Interest.objects.get_or_create(name=name)
 
         leader, created = User.objects.get_or_create(phone=LEADER_PHONE, defaults=dict(
-            first_name="Ama", last_name="Mensah", display_name="Ama Mensah", status=User.Status.ACTIVE,
+            email="ama@example.com", first_name="Ama", last_name="Mensah", display_name="Ama Mensah", status=User.Status.ACTIVE,
             membership_type="member", ward=osu, home_gathering_place=gp, date_of_birth=date(1998, 4, 2),
             terms_accepted_at=timezone.now(),
         ))
@@ -39,12 +39,12 @@ class Command(BaseCommand):
         RoleAssignment.objects.get_or_create(user=leader, role="stake_leader", scope_type="stake", scope_id=stake.id)
         # Someone waiting for approval, and a member to register and check in.
         User.objects.get_or_create(phone="+233200000002", defaults=dict(
-            first_name="Kofi", last_name="Owusu", display_name="Kofi Owusu", status=User.Status.PENDING,
+            email="kofi@example.com", first_name="Kofi", last_name="Owusu", display_name="Kofi Owusu", status=User.Status.PENDING,
             membership_type="member", ward=osu, home_gathering_place=gp, date_of_birth=date(2000, 1, 9),
             terms_accepted_at=timezone.now(),
         ))
         member, _ = User.objects.get_or_create(phone="+233200000003", defaults=dict(
-            first_name="Esi", last_name="Boateng", display_name="Esi Boateng", status=User.Status.ACTIVE,
+            email="esi@example.com", first_name="Esi", last_name="Boateng", display_name="Esi Boateng", status=User.Status.ACTIVE,
             membership_type="member", ward=osu, home_gathering_place=gp, date_of_birth=date(1999, 7, 21),
             terms_accepted_at=timezone.now(),
         ))

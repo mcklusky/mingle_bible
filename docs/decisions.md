@@ -89,3 +89,7 @@ Not built yet: suspension end dates, group member management screens, offline ch
 ## 020 — Pilot hosting: Docker Compose with Caddy (2026-12-07)
 
 One server runs `docker-compose.yml`: Postgres, API (gunicorn), worker loop for `notify_tick`, Next.js standalone, Caddy and a daily `pg_dump`. Caddy replaces the planned nginx because it obtains and renews HTTPS certificates itself, removing certbot setup. Redis is left out for the pilot: the only consumer would be the per-IP OTP throttle. Feedback is stored in `moderation.Feedback` and read in the admin; `GET /api/health/` serves uptime monitors. Runbook: `docs/pilot.md`.
+
+## 021 — Email login codes for the pilot (2026-12-07)
+
+Until an SMS provider is funded, `OTP_CHANNEL=email` sends login codes by email through Django's SMTP backend (Brevo SMTP relay; no new dependency, any SMTP provider works). The phone number stays the account identity so switching back to SMS needs no data migration. To stop account takeover, an existing account only ever receives codes at its own stored email; a new account gives an email once and it is saved on first login; an email already on another account is refused. Trade-off accepted for a closed pilot: phone numbers are not verified, and the request endpoint reveals whether a phone is registered.
