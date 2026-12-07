@@ -321,3 +321,14 @@ On the event page the album is a mosaic: one large tile and five small, with "+N
 - `deploy/Caddyfile` now sends hardening headers on every response: HSTS, nosniff, `X-Frame-Options: DENY`, a strict referrer policy, and a Permissions-Policy that allows the camera for this site only, for QR scanning. `/media/*` gets a sandboxing CSP so an upload can never run as a page.
 - Event photo uploads are throttled per IP (`upload`: 120/hour).
 - `docs/launch.md` lists what's ready and what the owner must do before public launch: Data Protection Commission registration, legal review, off-site backups with a tested restore, real organisation data, push and login providers, the HSTS-subdomain decision, and a slow-3G check.
+
+## 055 — Real Ghana stakes and districts (2026-12-07)
+
+`manage.py load_ghana_units` loads the Church's 32 stakes and 14 districts in Ghana from `org/data/ghana_units.py`.
+- **Source.** Wikipedia's unit table, "as of July 2026". Sources disagreed on the totals: the infobox says 31 stakes and 13 districts. I used the dated table, which includes the Kpong Stake (Jul 2026) and the Effiduasi and Mampong Districts (Nov 2026). A leader should confirm the list against the Church's directory.
+- **Regions.** Units are grouped under Ghana's administrative regions (10 used), worked out from each unit's town. The Accra Kasoa Stake goes under Central, because Kasoa is in the Central Region.
+- **Safe to re-run.** The command adds missing units and fixes names, types and regions, but never deletes anything. It renames the demo "Christiansborg" stake in place, so existing members and events stay linked.
+
+Ward and branch names aren't published anywhere reliable, so none were invented. Stake leaders or staff type them on the stake's admin page (a new wards inline, with a ward count in the list). Gathering places are also entered by hand.
+
+The region, stake and ward pickers (sign-up, ward change, friend-to-member) now offer only stakes that are **ready**: at least one active ward and an active gathering place serving them. That way nobody can pick a stake and get stuck. The admin shows all units.

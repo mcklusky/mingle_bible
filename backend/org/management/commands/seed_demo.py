@@ -22,7 +22,7 @@ class Command(BaseCommand):
             raise CommandError("seed_demo only runs with DEBUG on.")
         gh, _ = Country.objects.get_or_create(code="GH", defaults={"name": "Ghana"})
         region, _ = Region.objects.get_or_create(country=gh, name="Greater Accra")
-        stake, _ = Stake.objects.get_or_create(region=region, name="Christiansborg")
+        stake, _ = Stake.objects.get_or_create(region=region, name="Accra Ghana Christiansborg Stake")
         osu, _ = Ward.objects.get_or_create(stake=stake, name="Osu")
         Ward.objects.get_or_create(stake=stake, name="Labadi")
         gp, _ = GatheringPlace.objects.get_or_create(name="Christiansborg Gathering Place", defaults={"address": "Osu, Accra"})

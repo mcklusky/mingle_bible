@@ -28,7 +28,7 @@ Monitoring: point an uptime monitor (e.g. a free one) at `https://DOMAIN/api/hea
 
 - **Login codes by email (Brevo) for the pilot.** In Brevo: verify a sender address, then copy the SMTP login and key (SMTP & API → SMTP) into `.env` (`EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL` = the verified sender). New users enter phone + email once; after that the code always goes to the email stored on the account. Accounts created in `/admin/` need an email filled in, or they can't log in. Brevo's free plan allows 300 emails a day. Send yourself a code before testers arrive and check it isn't in spam.
 - To switch login codes or SMS fallbacks to mNotify, configure `MNOTIFY_API_KEY`, an approved `MNOTIFY_SMS_SENDER`, and `OTP_CHANNEL=sms` as described in [SMS setup](api/sms.md). Test with a small, authorized recipient list before changing the pilot channel.
-- In `/admin/`: enter the region, stake, wards and gathering place; give leaders their roles (gathering place admin, stake leader, moderator).
+- Run `docker compose exec api python manage.py load_ghana_units` to load all 46 Ghana stakes and districts (safe to run again). Then in `/admin/` → Org → Stakes, open each stake that is joining and type its wards and branches; add the gathering place and tick the stakes it serves; give leaders their roles (gathering place admin, stake leader, moderator). A stake only appears in sign-up once it has a ward and a gathering place.
 - Leaders create the first 3 real events.
 - Copy `./backups` off the server (S3 or similar) and test a restore once.
 - Terms and privacy pages are drafts: get them reviewed before public launch.

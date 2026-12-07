@@ -1,5 +1,6 @@
 import uuid
 
+from django.db.models import Exists, OuterRef
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.generics import ListAPIView
@@ -28,9 +29,23 @@ def uuid_param(request, name):
         raise ValidationError({name: "Not a valid id."})
 
 
+def ready_stakes():
+    """Stakes someone can actually join: at least one active ward and a gathering place serving them.
+    The full Ghana list is loaded (load_ghana_units) before leaders add wards, and pickers must not dead-end."""
+    return Stake.objects.filter(
+        Exists(Ward.objects.filter(stake=OuterRef("pk"), is_active=True)),
+        Exists(GatheringPlace.stakes.through.objects.filter(stake=OuterRef("pk"), gatheringplace__is_active=True)),
+        is_active=True,
+    )
+
+
 class RegionList(ListAPIView):
+    """Regions with at least one stake that is ready to join."""
+
     serializer_class = NamedSerializer
-    queryset = Region.objects.all()
+
+    def get_queryset(self):
+        return Region.objects.filter(pk__in=ready_stakes().values("region_id"))
 
 
 class StakeList(ListAPIView):
@@ -39,7 +54,7 @@ class StakeList(ListAPIView):
     serializer_class = NamedSerializer
 
     def get_queryset(self):
-        qs = Stake.objects.filter(is_active=True)
+        qs = ready_stakes()
         region = uuid_param(self.request, "region")
         return qs.filter(region_id=region) if region else qs
 
