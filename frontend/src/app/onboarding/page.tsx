@@ -99,15 +99,15 @@ export default function OnboardingPage() {
       <Field label="Date of birth" error={errors.date_of_birth} hint="Only used to confirm you are 18 or over. Never shown to anyone.">
         {(id, desc) => <input id={id} aria-describedby={desc} type="date" className={inputClass} value={dob} onChange={(e) => setDob(e.target.value)} max={new Date().toISOString().slice(0, 10)} />}
       </Field>
-      <label className="flex items-start gap-3 rounded-2xl bg-white p-4 ring-1 ring-line">
-        <input type="checkbox" className="mt-1 size-5 accent-navy" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
+      <label className="flex items-start gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line">
+        <input type="checkbox" className="mt-1 size-5 accent-orange" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
         <span className="text-sm text-slate">
           I accept the <a className="font-semibold text-orange-deep underline" href="/terms" target="_blank">terms</a>,{" "}
           <a className="font-semibold text-orange-deep underline" href="/privacy" target="_blank">privacy policy</a> and{" "}
           <a className="font-semibold text-orange-deep underline" href="/guidelines" target="_blank">community guidelines</a>.
         </span>
       </label>
-      {errors.accept_terms && <p role="alert" className="text-sm font-medium text-red-700">{errors.accept_terms}</p>}
+      {errors.accept_terms && <p role="alert" className="text-sm font-medium text-red-300">{errors.accept_terms}</p>}
       <Button full disabled={!dob || !terms} onClick={() => setStep(1)}>Continue</Button>
     </section>,
 
@@ -118,7 +118,7 @@ export default function OnboardingPage() {
         ["friend", HandHeart, "I'm a friend of the Church", "Join events and the community at your gathering place."],
       ] as const).map(([value, Icon, title, body]) => (
         <button key={value} type="button" onClick={() => { setKind(value); setStep(2); }}
-          className={`flex w-full items-start gap-4 rounded-[var(--radius-card)] bg-white p-5 text-left ring-2 ${kind === value ? "ring-orange" : "ring-transparent"}`}>
+          className={`flex w-full items-start gap-4 rounded-[var(--radius-card)] bg-surface p-5 text-left ring-2 ${kind === value ? "ring-orange" : "ring-transparent"}`}>
           <Icon className="mt-0.5 size-7 shrink-0 text-orange-deep" aria-hidden />
           <span><span className="block font-semibold">{title}</span><span className="text-sm text-slate">{body}</span></span>
         </button>
@@ -136,8 +136,8 @@ export default function OnboardingPage() {
       )}
       {(kind === "friend" || stake) && select("Gathering place", place, setPlace, places.data, places.loading, errors.home_gathering_place)}
       {kind === "friend" && (
-        <label className="flex items-start gap-3 rounded-2xl bg-white p-4 ring-1 ring-line">
-          <input type="checkbox" className="mt-1 size-5 accent-navy" checked={learnMore} onChange={(e) => setLearnMore(e.target.checked)} />
+        <label className="flex items-start gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line">
+          <input type="checkbox" className="mt-1 size-5 accent-orange" checked={learnMore} onChange={(e) => setLearnMore(e.target.checked)} />
           <span className="text-sm text-slate">I&apos;d like to learn more about the Church (optional)</span>
         </label>
       )}
@@ -161,7 +161,7 @@ export default function OnboardingPage() {
               return (
                 <button key={i.id} type="button" aria-pressed={on}
                   onClick={() => setInterests(on ? interests.filter((x) => x !== i.id) : [...interests, i.id])}
-                  className={`min-h-10 rounded-full px-4 text-sm font-semibold ${on ? "bg-navy text-white" : "bg-white ring-1 ring-line"}`}>
+                  className={`min-h-11 rounded-full px-4 text-sm font-semibold ${on ? "bg-orange text-on-accent gloss-accent" : "bg-surface text-slate ring-1 ring-line hover:text-ink"}`}>
                   {i.name}
                 </button>
               );
@@ -169,16 +169,16 @@ export default function OnboardingPage() {
           </div>
         </fieldset>
       )}
-      {errors.detail && <p role="alert" className="text-sm font-medium text-red-700">{errors.detail}</p>}
+      {errors.detail && <p role="alert" className="text-sm font-medium text-red-300">{errors.detail}</p>}
       <Button full busy={busy} disabled={!firstName.trim()} onClick={submit}>Finish</Button>
     </section>,
   ];
 
   return (
-    <main className="mx-auto min-h-dvh max-w-md px-5 pb-10 pt-[max(1.5rem,env(safe-area-inset-top))] text-navy">
+    <main className="mx-auto min-h-dvh max-w-md px-5 pb-10 pt-[max(1.5rem,env(safe-area-inset-top))] text-ink">
       <div className="mb-6 flex items-center gap-3">
         {step > 0 && (
-          <button type="button" onClick={() => setStep(step - 1)} className="grid size-11 place-items-center rounded-full bg-white ring-1 ring-line" aria-label="Back">
+          <button type="button" onClick={() => setStep(step - 1)} className="grid size-11 place-items-center rounded-full bg-surface ring-1 ring-line" aria-label="Back">
             <ChevronLeft className="size-5" aria-hidden />
           </button>
         )}

@@ -58,14 +58,14 @@ export function EventCalendar({ filter }: { filter: string }) {
 
   return (
     <div className="space-y-4 md:grid md:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] md:items-start md:gap-8 md:space-y-0">
-      <section aria-label="Calendar" className="rounded-[var(--radius-card)] bg-white p-4 shadow-[0_1px_2px_rgba(10,36,99,0.06)]">
+      <section aria-label="Calendar" className="rounded-[var(--radius-card)] bg-surface p-4 shadow-card">
         <div className="mb-3 flex items-center justify-between">
           <button type="button" onClick={() => shift(-1)} disabled={month <= today.slice(0, 7) + "-01"} aria-label="Previous month"
-            className="grid size-11 place-items-center rounded-full text-navy hover:bg-navy/5 disabled:opacity-30">
+            className="grid size-11 place-items-center rounded-full text-ink hover:bg-navy/5 disabled:opacity-30">
             <ChevronLeft className="size-5" aria-hidden />
           </button>
           <h2 className="font-display text-lg font-bold" aria-live="polite">{title}</h2>
-          <button type="button" onClick={() => shift(1)} aria-label="Next month" className="grid size-11 place-items-center rounded-full text-navy hover:bg-navy/5">
+          <button type="button" onClick={() => shift(1)} aria-label="Next month" className="grid size-11 place-items-center rounded-full text-ink hover:bg-navy/5">
             <ChevronRight className="size-5" aria-hidden />
           </button>
         </div>

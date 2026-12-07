@@ -32,7 +32,7 @@ export default function ManageCoursePage() {
         <ChevronLeft className="size-5" aria-hidden /> {c.title}
       </Link>
       <PageTitle>Manage class</PageTitle>
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Sections">
+      <div className="-mx-4 flex gap-2 no-scrollbar overflow-x-auto px-4 pb-1" role="tablist" aria-label="Sections">
         {TABS.map((t) => <Chip key={t} active={tab === t} onClick={() => setTab(t)}>{t}</Chip>)}
       </div>
       {tab === "Details" && <CourseForm course={c} onSaved={course.reload} />}
@@ -64,7 +64,7 @@ function Lessons({ courseId }: { courseId: string }) {
       <ul className="space-y-2">
         {lessons.map((l) => (
           <li key={l.id}>
-            <button type="button" onClick={() => setEditing(l)} className="flex min-h-12 w-full items-center gap-3 rounded-2xl bg-white px-4 py-3 text-left hover:ring-2 hover:ring-navy/10">
+            <button type="button" onClick={() => setEditing(l)} className="flex min-h-12 w-full items-center gap-3 rounded-2xl bg-surface px-4 py-3 text-left hover:ring-2 hover:ring-navy/10">
               <span className="text-sm text-slate">{l.order + 1}.</span>
               <span className="font-semibold">{l.title}</span>
               {l.scriptures && <span className="truncate text-sm text-slate">· {l.scriptures}</span>}
@@ -229,7 +229,7 @@ function Attendance({ sessionId, onChange }: { sessionId: string; onChange: () =
           <li key={p.id} className="flex min-h-12 items-center gap-3">
             <Avatar name={p.display_name} photo={p.photo} size={32} />
             <span className="flex-1">{p.display_name}</span>
-            {p.present ? <span className="text-sm font-semibold text-green-700">Present</span> : <Button variant="ghost" onClick={() => mark(p.id)}>Mark present</Button>}
+            {p.present ? <span className="text-sm font-semibold text-emerald-300">Present</span> : <Button variant="ghost" onClick={() => mark(p.id)}>Mark present</Button>}
           </li>
         ))}
       </ul>
@@ -304,7 +304,7 @@ function Quizzes({ courseId }: { courseId: string }) {
       <ul className="space-y-2">
         {list.data!.map((q) => (
           <li key={q.id}>
-            <button type="button" onClick={() => setEditing(q)} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 text-left hover:ring-2 hover:ring-navy/10">
+            <button type="button" onClick={() => setEditing(q)} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3 text-left hover:ring-2 hover:ring-navy/10">
               <span className="font-semibold">{q.title}</span>
               <span className="text-sm text-slate">{q.questions.length} questions · {q.is_published ? "published" : "draft"}</span>
             </button>
@@ -354,7 +354,7 @@ function QuizBuilder({ courseId, quiz, onDone }: { courseId: string; quiz?: Quiz
             <p className="text-sm text-slate">Options. Tick the right one.</p>
             {q.choices.map((c, j) => (
               <div key={j} className="flex items-center gap-2">
-                <input type="radio" name={`answer-${i}`} aria-label={`Option ${j + 1} is right`} className="size-5 accent-navy" checked={q.answer === j} onChange={() => setQ(i, { answer: j })} />
+                <input type="radio" name={`answer-${i}`} aria-label={`Option ${j + 1} is right`} className="size-5 accent-orange" checked={q.answer === j} onChange={() => setQ(i, { answer: j })} />
                 <input aria-label={`Option ${j + 1}`} required className={inputClass} value={c} onChange={(e) => setQ(i, { choices: q.choices.map((x, k) => (k === j ? e.target.value : x)) })} />
                 {q.choices.length > 2 && (
                   <button type="button" aria-label={`Remove option ${j + 1}`} className="grid size-11 shrink-0 place-items-center text-slate"
@@ -372,7 +372,7 @@ function QuizBuilder({ courseId, quiz, onDone }: { courseId: string; quiz?: Quiz
         ))}
         <Button type="button" variant="ghost" onClick={() => setQuestions([...questions, blankQuestion()])}><Plus className="size-4" aria-hidden /> Add question</Button>
         <label className="flex items-start gap-3">
-          <input type="checkbox" className="mt-1 size-5 accent-navy" checked={published} onChange={(e) => setPublished(e.target.checked)} />
+          <input type="checkbox" className="mt-1 size-5 accent-orange" checked={published} onChange={(e) => setPublished(e.target.checked)} />
           <span>Published (learners can take it)</span>
         </label>
         {error && <Notice tone="warn">{error}</Notice>}

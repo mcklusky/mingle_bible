@@ -175,3 +175,8 @@ Because mNotify's documented SMS API does not provide inbound SMS callbacks, a s
 ## 037 — Keep refresh tokens in an HttpOnly cookie
 
 OTP sign-in and token refresh set the rotating refresh token in an HttpOnly, same-site cookie scoped to `/api/auth/`. The frontend keeps only the short-lived access token in localStorage so the app shell and personal QR can still render offline. The refresh endpoint accepts an old body token once and migrates it into the cookie. This reduces long-lived credential exposure to injected scripts; the access token remains readable by JavaScript and should be revisited before wider rollout.
+
+## 038 — Dark-first visual theme (2026-12-07)
+
+The app is dark-first: deep navy-charcoal canvas (`#0C1322`), surfaces `#141E33`, raised fills `#1C2844`, ink `#F1F4FA`, secondary text `#B4BED4` (about 8.7:1 on surfaces, chosen for outdoor readability), brand navy `#203D8C` for filled marks, and orange `#FF7A1A` for primary actions with dark text on it (`on-accent`). Small orange text uses `#FFA45E`. Tokens live in `frontend/src/app/globals.css`; components use semantic classes (`bg-surface`, `text-ink`, `bg-mist`, `text-slate`), so a future light theme is a token swap. `.theme-light` restores the light palette for printable certificates.
+The one glossy signature is `gloss-accent` on primary actions (top highlight plus an ember underglow), with `gloss-navy` for navy marks such as the event date badge. Sticky bars use a mostly opaque `bar-glass` with light blur. There are no glass content panels. Page loads show skeleton rows; offline errors say so with their own icon; all motion is behind `motion-safe` or the reduced-motion rule. Fonts are unchanged (Montserrat display, Inter body) and the white logo is used throughout.

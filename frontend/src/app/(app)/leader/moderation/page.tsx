@@ -61,7 +61,7 @@ function Item({ target, type, header, reportId, onDone }: {
     <Card as="li" className="space-y-3">
       <div className="text-xs text-slate">{header}</div>
       <blockquote className="whitespace-pre-line rounded-2xl bg-mist p-3 text-sm">{target.text || <em>(photos only)</em>}</blockquote>
-      <p className="text-sm text-slate">By <strong className="text-navy">{target.author.display_name}</strong> · {type} · {target.status.replace("_", " ")}</p>
+      <p className="text-sm text-slate">By <strong className="text-ink">{target.author.display_name}</strong> · {type} · {target.status.replace("_", " ")}</p>
       {pending ? (
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(pending); }}>
           <Field label={pending.kind === "user" ? `Why? ${target.author.display_name} will see this.` : "Why? The author and reporter will be told."}>
@@ -178,7 +178,7 @@ function MessageReports() {
           <Card as="li" key={r.id} className="space-y-2">
             <p className="text-xs text-slate"><strong className="text-orange-deep">{REASON_LABEL[r.reason] ?? r.reason}</strong> · reported {timeAgo(r.created_at)}{r.text && <> · &ldquo;{r.text}&rdquo;</>}</p>
             <blockquote className="whitespace-pre-line rounded-2xl bg-mist p-3 text-sm">{r.message.text}</blockquote>
-            <p className="text-sm text-slate">Sent by <strong className="text-navy">{r.sender.display_name}</strong></p>
+            <p className="text-sm text-slate">Sent by <strong className="text-ink">{r.sender.display_name}</strong></p>
             <div className="flex flex-wrap gap-2">
               <Button variant="navy" onClick={() => act(r.id, "hide")}>Remove message</Button>
               <Button variant="ghost" onClick={() => act(r.id, "dismiss")}>Keep it</Button>

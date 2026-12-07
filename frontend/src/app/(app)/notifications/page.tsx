@@ -39,7 +39,7 @@ export default function NotificationsPage() {
                 </span>
               </>
             );
-            const cls = "flex gap-3 rounded-[var(--radius-card)] bg-white p-4";
+            const cls = "flex gap-3 rounded-[var(--radius-card)] bg-surface p-4";
             return <li key={n.id}>{n.link ? <Link href={n.link} className={cls}>{body}</Link> : <div className={cls}>{body}</div>}</li>;
           })}
         </ul>

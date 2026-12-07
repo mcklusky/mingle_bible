@@ -38,7 +38,7 @@ export function PathwayCard() {
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="font-display text-lg font-bold">Your welcome path</h2>
-          <p className="text-sm text-slate">{done} of {steps.length} done{data.data?.buddy && <> · your buddy is <Link className="font-semibold text-navy underline" href={`/messages/${data.data.buddy.id}`}>{data.data.buddy.name}</Link></>}</p>
+          <p className="text-sm text-slate">{done} of {steps.length} done{data.data?.buddy && <> · your buddy is <Link className="font-semibold text-ink underline" href={`/messages/${data.data.buddy.id}`}>{data.data.buddy.name}</Link></>}</p>
         </div>
         <button type="button" onClick={hide} className="grid size-11 place-items-center rounded-full text-slate hover:bg-mist" aria-label="Hide welcome path"><X className="size-5" /></button>
       </div>

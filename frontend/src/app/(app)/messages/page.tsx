@@ -46,7 +46,7 @@ function Chats() {
     <ul className="space-y-2">
       {list.data!.map((c) => (
         <li key={c.user.id}>
-          <Link href={`/messages/${c.user.id}`} className="flex min-h-16 items-center gap-3 rounded-2xl bg-white px-4 py-3 hover:ring-2 hover:ring-navy/10">
+          <Link href={`/messages/${c.user.id}`} className="flex min-h-16 items-center gap-3 rounded-2xl bg-surface px-4 py-3 hover:ring-2 hover:ring-navy/10">
             <Avatar name={c.user.display_name} photo={c.user.photo} />
             <span className="min-w-0 flex-1">
               <span className="flex justify-between gap-2">
@@ -57,7 +57,7 @@ function Chats() {
                 {c.last ? (c.last.hidden ? "Message removed" : `${c.last.mine ? "You: " : ""}${c.last.text}`) : ""}
               </span>
             </span>
-            {c.unread > 0 && <span className="grid size-6 place-items-center rounded-full bg-orange text-xs font-bold text-navy" aria-label={`${c.unread} unread`}>{c.unread}</span>}
+            {c.unread > 0 && <span className="grid size-6 place-items-center rounded-full bg-orange text-xs font-bold text-on-accent" aria-label={`${c.unread} unread`}>{c.unread}</span>}
           </Link>
         </li>
       ))}
@@ -111,7 +111,7 @@ function Requests({ conns }: { conns: ReturnType<typeof useLoad<Connections>> })
       <section className="space-y-2" aria-labelledby="connected">
         <h2 id="connected" className="font-display font-bold">Connections ({d.connected.length})</h2>
         {d.connected.map((c) => (
-          <Link key={c.id} href={`/messages/${c.user.id}`} className="flex min-h-14 items-center gap-3 rounded-2xl bg-white px-4 py-2 hover:ring-2 hover:ring-navy/10">
+          <Link key={c.id} href={`/messages/${c.user.id}`} className="flex min-h-14 items-center gap-3 rounded-2xl bg-surface px-4 py-2 hover:ring-2 hover:ring-navy/10">
             <Avatar name={c.user.display_name} photo={c.user.photo} />
             <span className="flex-1 font-semibold">{c.user.display_name}</span>
             <MessageCircle className="size-5 text-orange-deep" aria-hidden />

@@ -13,10 +13,10 @@ import { useLoad } from "@/lib/useLoad";
 
 function Tile({ href, icon, title, count }: { href: string; icon: React.ReactNode; title: string; count?: number }) {
   return (
-    <Link href={href} className="flex min-h-16 items-center gap-3 rounded-[var(--radius-card)] bg-white p-4 shadow-[0_1px_2px_rgba(10,36,99,0.06)]">
+    <Link href={href} className="flex min-h-16 items-center gap-3 rounded-[var(--radius-card)] bg-surface p-4 shadow-card">
       <span className="grid size-10 place-items-center rounded-2xl bg-navy text-orange" aria-hidden>{icon}</span>
       <span className="flex-1 font-semibold">{title}</span>
-      {!!count && <span className="rounded-full bg-orange px-2.5 py-0.5 text-sm font-bold text-navy">{count}<span className="sr-only"> waiting</span></span>}
+      {!!count && <span className="rounded-full bg-orange px-2.5 py-0.5 text-sm font-bold text-on-accent">{count}<span className="sr-only"> waiting</span></span>}
       <ChevronRight className="size-5 text-slate" aria-hidden />
     </Link>
   );
@@ -62,7 +62,7 @@ export default function LeaderPage() {
             <ul className="space-y-3">
               {events.data.map((e) => (
                 <li key={e.id}>
-                  <Link href={`/leader/events/${e.id}`} className="block rounded-[var(--radius-card)] bg-white p-4 shadow-[0_1px_2px_rgba(10,36,99,0.06)]">
+                  <Link href={`/leader/events/${e.id}`} className="block rounded-[var(--radius-card)] bg-surface p-4 shadow-card">
                     <span className="block font-semibold">{e.title}{e.status !== "published" && <span className="ml-2 text-sm font-normal text-slate">({e.status})</span>}</span>
                     <span className="block text-sm text-slate">{eventWhen(e.starts_at)}</span>
                     <span className="block text-sm text-slate">{e.confirmed} registered · {e.checked_in} checked in</span>

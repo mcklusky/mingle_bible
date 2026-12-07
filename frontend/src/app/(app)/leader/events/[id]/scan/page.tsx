@@ -13,7 +13,7 @@ import type { CheckInMember, CheckInResult, RegistrationStatus } from "@/lib/typ
 // 04-User-Flows: green = in, amber = already in, red = can't check in.
 const TONE: Record<CheckInResult["result"], { bg: string; title: string }> = {
   checked_in: { bg: "bg-green-700 text-white", title: "Checked in" },
-  already_checked_in: { bg: "bg-amber-300 text-navy", title: "Already checked in" },
+  already_checked_in: { bg: "bg-amber-300 text-ink", title: "Already checked in" },
   not_registered: { bg: "bg-red-700 text-white", title: "Not registered" },
   registration_not_confirmed: { bg: "bg-red-700 text-white", title: "Registration not confirmed" },
   member_not_eligible: { bg: "bg-red-700 text-white", title: "Can't check in" },
@@ -123,7 +123,7 @@ export default function ScanPage() {
         <Link href={`/leader/events/${id}`} className="inline-flex min-h-11 items-center gap-1 font-semibold text-slate">
           <ChevronLeft className="size-5" aria-hidden /> Event
         </Link>
-        <p className="text-sm font-semibold text-navy" aria-live="polite">{count} checked in on this phone</p>
+        <p className="text-sm font-semibold text-ink" aria-live="polite">{count} checked in on this phone</p>
       </div>
 
       <div className="relative aspect-square overflow-hidden rounded-[var(--radius-card)] bg-navy">
@@ -150,10 +150,10 @@ export default function ScanPage() {
           </button>
         )}
       </div>
-      <label className="flex items-start gap-3 rounded-[var(--radius-card)] bg-white p-4 shadow-[0_1px_2px_rgba(10,36,99,0.06)]">
+      <label className="flex items-start gap-3 rounded-[var(--radius-card)] bg-surface p-4 shadow-card">
         <input
           type="checkbox"
-          className="mt-1 size-5 accent-navy"
+          className="mt-1 size-5 accent-orange"
           checked={walkInMode}
           onChange={(e) => { walkInModeRef.current = e.target.checked; setWalkInMode(e.target.checked); }}
         />

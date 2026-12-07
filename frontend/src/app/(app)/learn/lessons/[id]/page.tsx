@@ -43,7 +43,7 @@ export default function LessonPage() {
       <Card className="space-y-3">
         <h1 className="font-display text-2xl font-extrabold">{l.title}</h1>
         {l.scriptures && <p className="font-semibold text-orange-deep">{l.scriptures}</p>}
-        <div className="whitespace-pre-line leading-relaxed text-navy">{l.content || "No lesson notes yet."}</div>
+        <div className="whitespace-pre-line leading-relaxed text-ink">{l.content || "No lesson notes yet."}</div>
       </Card>
       {l.done ? (
         <Notice><CheckCircle2 className="mr-1 inline size-4" aria-hidden /> You&apos;ve read this lesson.</Notice>

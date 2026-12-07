@@ -87,12 +87,12 @@ function Opportunities() {
         <ul className="space-y-2">
           {list.data!.map((o) => (
             <Card as="li" key={o.id} className="space-y-1">
-              <p className="text-xs font-bold uppercase tracking-wide text-orange-deep">{KINDS[o.kind].replace(/s$/, "")}{o.closes_on && ` · closes ${day(o.closes_on)}`}</p>
+              <p className="text-xs font-bold text-orange-deep">{KINDS[o.kind].replace(/s$/, "")}{o.closes_on && ` · closes ${day(o.closes_on)}`}</p>
               <h3 className="font-display text-lg font-bold">{o.title}</h3>
               <p className="text-sm text-slate">{[o.organisation, o.location].filter(Boolean).join(" · ")}</p>
               <p className="whitespace-pre-line text-sm">{o.description}</p>
               <div className="flex items-center gap-3 pt-1">
-                {o.link && <a href={o.link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1 font-semibold text-navy underline">Open link <ExternalLink className="size-4" aria-hidden /></a>}
+                {o.link && <a href={o.link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1 font-semibold text-ink underline">Open link <ExternalLink className="size-4" aria-hidden /></a>}
                 {o.can_delete && <button type="button" onClick={() => remove(o.id)} className="ml-auto grid size-11 place-items-center rounded-full text-slate hover:bg-mist" aria-label={`Delete ${o.title}`}><Trash2 className="size-5" /></button>}
               </div>
             </Card>
@@ -142,11 +142,11 @@ function Businesses() {
         <ul className="grid gap-2 sm:grid-cols-2">
           {list.data!.results.map((b) => (
             <Card as="li" key={b.id} className="space-y-1">
-              <p className="text-xs font-bold uppercase tracking-wide text-orange-deep">{b.category}</p>
+              <p className="text-xs font-bold text-orange-deep">{b.category}</p>
               <h3 className="font-display text-lg font-bold">{b.name}</h3>
               <p className="text-sm text-slate">{[b.owner_name, b.location].filter(Boolean).join(" · ")}</p>
               <p className="text-sm">{b.description}</p>
-              <div className="flex flex-wrap gap-3 pt-1 font-semibold text-navy">
+              <div className="flex flex-wrap gap-3 pt-1 font-semibold text-ink">
                 {b.contact_phone && <a className="inline-flex min-h-11 items-center underline" href={`tel:${b.contact_phone}`}>Call {b.contact_phone}</a>}
                 {b.website && <a className="inline-flex min-h-11 items-center underline" href={b.website} target="_blank" rel="noopener noreferrer">Website</a>}
               </div>
@@ -166,7 +166,7 @@ export default function CareerPage() {
       <div role="tablist" className="grid grid-cols-2 rounded-full bg-mist p-1">
         {([["opps", "Opportunities"], ["biz", "Member businesses"]] as const).map(([k, label]) => (
           <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setTab(k)}
-            className={`min-h-11 rounded-full font-semibold ${tab === k ? "bg-white text-navy shadow" : "text-slate"}`}>{label}</button>
+            className={`min-h-11 rounded-full font-semibold ${tab === k ? "bg-navy text-white gloss-navy" : "text-slate"}`}>{label}</button>
         ))}
       </div>
       {tab === "opps" ? <Opportunities /> : <Businesses />}

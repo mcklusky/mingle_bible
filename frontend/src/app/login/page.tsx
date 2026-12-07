@@ -93,13 +93,13 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-dvh flex-col bg-navy px-6 pb-10 pt-[max(3rem,env(safe-area-inset-top))] text-white">
+    <main className="flex min-h-dvh flex-col px-6 pb-10 pt-[max(3rem,env(safe-area-inset-top))] text-ink">
       <div className="mx-auto w-full max-w-sm flex-1">
         <Image src="/logo-white.webp" alt="Mingle Bible" width={200} height={88} priority className="mx-auto" />
         <p className="mt-4 text-center font-display text-xl font-bold">Connect. Grow. Belong.</p>
-        <p className="mt-2 text-center text-white/80">Akwaaba! Sign in with your phone number. No password needed.</p>
+        <p className="mt-2 text-center text-slate">Akwaaba! Sign in with your phone number. No password needed.</p>
 
-        <div className="mt-10 rounded-[var(--radius-card)] bg-white p-5 text-navy">
+        <div className="mt-10 rounded-[var(--radius-card)] bg-surface p-5 text-ink shadow-card ring-1 ring-white/5">
           {sentTo === null ? (
             <form onSubmit={requestCode} className="space-y-4" noValidate>
               <Field label="Phone number" error={error} hint="We'll send you a 6-digit code.">
@@ -140,7 +140,7 @@ export default function LoginPage() {
               <Button type="submit" full busy={busy} disabled={code.length !== 6}>Sign in</Button>
               <div className="text-center text-sm" aria-live="polite">
                 {resendIn > 0 ? <p className="text-slate">You can request another code in {resendIn}s.</p> : (
-                  <button type="button" className="min-h-11 font-semibold text-navy underline" onClick={resendCode} disabled={busy}>Resend code</button>
+                  <button type="button" className="min-h-11 font-semibold text-ink underline" onClick={resendCode} disabled={busy}>Resend code</button>
                 )}
               </div>
               <button type="button" className="min-h-11 w-full text-sm font-semibold text-orange-deep" onClick={() => { setSentTo(null); setCode(""); setError(undefined); }}>

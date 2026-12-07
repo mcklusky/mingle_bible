@@ -84,7 +84,7 @@ export function EventForm({ event }: { event?: Event }) {
   );
   const check = (k: "requires_approval" | "friends_welcome", label: string) => (
     <label className="flex items-start gap-3">
-      <input type="checkbox" className="mt-1 size-5 accent-navy" checked={f[k]} onChange={set(k)} />
+      <input type="checkbox" className="mt-1 size-5 accent-orange" checked={f[k]} onChange={set(k)} />
       <span className="text-sm">{label}</span>
     </label>
   );

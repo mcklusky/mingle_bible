@@ -19,7 +19,7 @@ const FILTERS: { label: string; status?: RegistrationStatus }[] = [
 function Stat({ label, value }: { label: string; value: string | number }) {
   return (
     <div className="rounded-2xl bg-mist p-3 text-center">
-      <p className="font-display text-2xl font-extrabold text-navy">{value}</p>
+      <p className="font-display text-2xl font-extrabold text-ink">{value}</p>
       <p className="text-xs text-slate">{label}</p>
     </div>
   );
@@ -88,7 +88,7 @@ export default function ManageEventPage() {
         <h1 className="font-display text-2xl font-extrabold">{e.title}</h1>
         <p className="text-sm text-slate">{eventWhen(e.starts_at, e.ends_at)} · {e.venue_name || e.gathering_place_name}</p>
         {e.status !== "published" && <p className="text-sm font-semibold text-orange-deep">{e.status === "draft" ? "Draft: only leaders can see it." : `This event is ${e.status}.`}</p>}
-        <Link href={`/events/${e.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-navy underline">See what members see</Link>
+        <Link href={`/events/${e.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-ink underline">See what members see</Link>
       </Card>
 
       {e.status === "published" && <LinkButton href={`/leader/events/${id}/scan`} className="w-full"><ScanLine className="size-5" aria-hidden /> Check people in</LinkButton>}
@@ -124,7 +124,7 @@ export default function ManageEventPage() {
           <p className="text-xs text-slate">Check-ins include walk-ins registered at the door.</p>
         </Card>
         {r.by_ward.length > 0 && (
-          <table className="w-full overflow-hidden rounded-2xl bg-white text-sm">
+          <table className="w-full overflow-hidden rounded-2xl bg-surface text-sm">
             <caption className="sr-only">Attendance by ward</caption>
             <thead className="bg-mist text-left text-slate"><tr><th className="p-2 font-semibold">Ward</th><th className="p-2 font-semibold">Going</th><th className="p-2 font-semibold">In</th></tr></thead>
             <tbody>
@@ -148,7 +148,7 @@ export default function ManageEventPage() {
         {regs.loading && !regs.data ? <Spinner /> : regs.error ? <ErrorState error={regs.error} onRetry={regs.reload} /> : !regs.data?.length ? (
           <p className="text-sm text-slate">No one here yet.</p>
         ) : (
-          <ul className="divide-y divide-line rounded-[var(--radius-card)] bg-white">
+          <ul className="divide-y divide-line rounded-[var(--radius-card)] bg-surface">
             {regs.data.map((g) => (
               <li key={g.id} className="flex flex-wrap items-center gap-2 p-3">
                 <div className="min-w-0 flex-1">
@@ -157,7 +157,7 @@ export default function ManageEventPage() {
                     {g.membership_type === "friend" ? "Friend" : g.ward} · {g.status}{g.checked_in_at ? " · checked in" : ""}{g.pickup_point ? ` · pickup: ${g.pickup_point}` : ""}{g.phone ? ` · ${g.phone}` : ""}
                   </p>
                   {e.price && (
-                    <p className={`text-xs font-semibold ${g.payment_status === "confirmed" ? "text-navy" : "text-orange-deep"}`}>
+                    <p className={`text-xs font-semibold ${g.payment_status === "confirmed" ? "text-ink" : "text-orange-deep"}`}>
                       {g.payment_status === "confirmed" ? `Paid (${g.payment_method === "cash" ? "cash" : `MoMo ${g.payment_reference}`})`
                         : g.payment_status === "submitted" ? `MoMo ID to check: ${g.payment_reference}`
                         : g.payment_status === "rejected" ? "Payment not matched" : "Not paid"}

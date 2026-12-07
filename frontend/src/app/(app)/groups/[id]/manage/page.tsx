@@ -126,7 +126,7 @@ function Details({ group, onSaved }: { group: Group; onSaved: () => void }) {
         </Field>
         {saved && <Notice>Saved.</Notice>}
         <label className="flex items-center gap-3 text-sm font-semibold">
-          <input type="checkbox" className="size-5 accent-navy" checked={form.is_private} onChange={(e) => setForm({ ...form, is_private: e.target.checked })} />
+          <input type="checkbox" className="size-5 accent-orange" checked={form.is_private} onChange={(e) => setForm({ ...form, is_private: e.target.checked })} />
           Private group: approve requests before people join
         </label>
         {errors.form && !errors.name && !errors.description && !errors.cover_image && <Notice tone="warn">{errors.form}</Notice>}

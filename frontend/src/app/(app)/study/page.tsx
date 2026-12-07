@@ -14,6 +14,7 @@ import { useLoad } from "@/lib/useLoad";
 
 type Topic = keyof typeof TOPIC_LABEL;
 const TABS: Topic[] = ["study", "devotional", "spotlight"];
+const NEW_LABEL: Record<Topic, string> = { study: "Start this week's study thread", devotional: "Share a devotional thought", spotlight: "Write a member spotlight" };
 const BLURB: Record<Topic, string> = {
   study: "This week's Come Follow Me reading. Share what stood out to you in the comments.",
   devotional: "Short spiritual thoughts from your leaders, and devotionals coming up.",
@@ -44,7 +45,7 @@ function Composer({ topic, onPosted }: { topic: Topic; onPosted: () => void }) {
     }
   }
 
-  if (!open) return <Button variant="ghost" onClick={() => setOpen(true)}>New {TOPIC_LABEL[topic].toLowerCase()}</Button>;
+  if (!open) return <Button variant="ghost" onClick={() => setOpen(true)}>{NEW_LABEL[topic]}</Button>;
   return (
     <Card as="section">
       <form onSubmit={post} className="space-y-3">
@@ -76,7 +77,7 @@ export default function StudyPage() {
       <div role="tablist" className="grid grid-cols-3 rounded-full bg-mist p-1">
         {TABS.map((k) => (
           <button key={k} role="tab" type="button" aria-selected={topic === k} onClick={() => setTopic(k)}
-            className={`min-h-11 rounded-full px-2 text-sm font-semibold ${topic === k ? "bg-white text-navy shadow" : "text-slate"}`}>
+            className={`min-h-11 rounded-full px-2 text-sm font-semibold ${topic === k ? "bg-navy text-white gloss-navy" : "text-slate"}`}>
             {k === "study" ? "Come Follow Me" : k === "devotional" ? "Devotionals" : "Spotlights"}
           </button>
         ))}

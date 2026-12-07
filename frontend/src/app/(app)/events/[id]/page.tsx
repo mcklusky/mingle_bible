@@ -112,7 +112,7 @@ export default function EventPage() {
       )}
 
       <header>
-        {e.status === "cancelled" && <p className="mb-1 font-semibold text-red-700">This event has been cancelled.</p>}
+        {e.status === "cancelled" && <p className="mb-1 font-semibold text-red-300">This event has been cancelled.</p>}
         <h1 className="font-display text-2xl font-extrabold">{e.title}</h1>
         <p className="text-slate">Organised by {e.organizer || "the YSA leaders"}</p>
       </header>
@@ -173,7 +173,7 @@ export default function EventPage() {
         )}
         {me?.status === "pending" && open && <p className="text-center text-sm text-slate">You can register once your membership is approved.</p>}
         {e.status !== "cancelled" && (
-          <a href={e.whatsapp_url} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-white font-semibold text-navy ring-1 ring-line">
+          <a href={e.whatsapp_url} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-surface font-semibold text-ink ring-1 ring-line">
             <Share2 className="size-5" aria-hidden /> Share on WhatsApp
           </a>
         )}

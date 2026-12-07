@@ -82,14 +82,14 @@ export default function PostPage() {
       )}
 
       {canComment && (
-        <form onSubmit={send} className="sticky bottom-20 flex gap-2 rounded-full bg-white p-1.5 shadow-lg ring-1 ring-line">
+        <form onSubmit={send} className="sticky bottom-20 flex gap-2 rounded-full bg-surface p-1.5 shadow-lg ring-1 ring-line">
           <label htmlFor="comment" className="sr-only">Write a comment</label>
           <input id="comment" value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder="Write a comment…"
             className="min-h-11 flex-1 rounded-full px-4 focus:outline-none" aria-invalid={!!error} />
           <Button type="submit" busy={busy} disabled={!text.trim()}>Send</Button>
         </form>
       )}
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
     </div>
   );
 }

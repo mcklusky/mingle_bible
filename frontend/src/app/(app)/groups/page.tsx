@@ -70,7 +70,7 @@ export default function GroupsPage() {
         <ul className="grid gap-3 md:grid-cols-2">
           {groups.data.map((g) => (
             <li key={g.id}>
-              <Link href={`/groups/${g.id}`} className="flex items-center gap-4 rounded-[var(--radius-card)] bg-white p-4 shadow-[0_1px_2px_rgba(10,36,99,0.06)]">
+              <Link href={`/groups/${g.id}`} className="flex items-center gap-4 rounded-[var(--radius-card)] bg-surface p-4 shadow-card">
                 {g.cover_image ? (
                   // eslint-disable-next-line @next/next/no-img-element -- resized WebP from the API
                   <img src={g.cover_image} alt="" className="size-14 rounded-2xl object-cover" loading="lazy" />

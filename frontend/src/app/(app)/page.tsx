@@ -75,7 +75,7 @@ export default function HomePage() {
         ) : upcoming.data?.results.length ? (
           <ul className="space-y-3">{upcoming.data.results.slice(0, 3).map((e) => <EventCard key={e.id} event={e} />)}</ul>
         ) : (
-          <Link href="/events" className="flex items-center gap-3 rounded-[var(--radius-card)] bg-white p-4 text-slate">
+          <Link href="/events" className="flex items-center gap-3 rounded-[var(--radius-card)] bg-surface p-4 text-slate">
             <CalendarDays className="size-6 text-orange-deep" aria-hidden />
             {upcoming.error ? upcoming.error.message : "You haven't registered for anything yet. Find an event →"}
           </Link>
@@ -104,7 +104,7 @@ function HomeFeed({ me }: { me: Me }) {
     <section aria-labelledby="feed">
       <h2 id="feed" className="mb-2 font-display text-lg font-bold">{t("feed")}</h2>
       {feeds.length > 1 && (
-        <div className="mb-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Choose feed">
+        <div className="mb-3 no-scrollbar flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Choose feed">
           {feeds.map((f) => <Chip key={f.type} active={f.type === feed.type} onClick={() => setType(f.type)}>{f.label}</Chip>)}
         </div>
       )}

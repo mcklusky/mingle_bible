@@ -23,7 +23,7 @@ export default function MyCertificatesPage() {
         <ul className="space-y-2">
           {list.data.map((c) => (
             <li key={c.code}>
-              <Link href={`/certificates/${c.code}`} className="flex min-h-14 items-center gap-3 rounded-2xl bg-white px-4 py-3 hover:ring-2 hover:ring-navy/10">
+              <Link href={`/certificates/${c.code}`} className="flex min-h-14 items-center gap-3 rounded-2xl bg-surface px-4 py-3 hover:ring-2 hover:ring-navy/10">
                 <Award className="size-6 text-orange-deep" aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{c.course}</span>

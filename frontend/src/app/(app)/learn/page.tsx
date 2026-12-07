@@ -48,7 +48,7 @@ export default function LearnPage() {
         </Card>
       )}
 
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Filter classes">
+      <div className="-mx-4 flex gap-2 no-scrollbar overflow-x-auto px-4 pb-1" role="group" aria-label="Filter classes">
         {FILTERS.map((f) => <Chip key={f.key} active={filter === f.key} onClick={() => setFilter(f.key)}>{f.label}</Chip>)}
       </div>
       <StaleNotice show={list.stale} />
@@ -63,8 +63,8 @@ export default function LearnPage() {
         <ul className="grid gap-3 md:grid-cols-2">
           {list.data.map((c) => (
             <li key={c.id}>
-              <Link href={`/learn/${c.id}`} className="block h-full space-y-1 rounded-[var(--radius-card)] bg-white p-4 shadow-[0_1px_2px_rgba(10,36,99,0.06)] hover:ring-2 hover:ring-navy/10">
-                <p className="text-xs font-bold uppercase tracking-wide text-orange-deep">{CATEGORY[c.category]}{!c.is_published && " · Draft"}</p>
+              <Link href={`/learn/${c.id}`} className="block h-full space-y-1 rounded-[var(--radius-card)] bg-surface p-4 shadow-card hover:ring-2 hover:ring-navy/10">
+                <p className="text-xs font-bold text-orange-deep">{CATEGORY[c.category]}{!c.is_published && " · Draft"}</p>
                 <p className="font-semibold">{c.title}</p>
                 <p className="text-sm text-slate">
                   {[c.schedule, c.mode === "online" ? "Online" : c.venue, dateRange(c.starts_on, c.ends_on)].filter(Boolean).join(" · ")}

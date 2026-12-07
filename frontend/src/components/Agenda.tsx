@@ -26,7 +26,7 @@ export function AgendaView({ eventId }: { eventId: string }) {
       <h2 className="font-display text-lg font-bold">Programme</h2>
       {days.map((d) => (
         <div key={d} className="space-y-1">
-          {days.length > 1 && <h3 className="text-sm font-bold uppercase tracking-wide text-orange-deep">{d}</h3>}
+          {days.length > 1 && <h3 className="text-sm font-bold text-orange-deep">{d}</h3>}
           <ol className="divide-y divide-line">
             {items.filter((i) => day(i.starts_at) === d).map((i) => (
               <li key={i.id} className="flex gap-3 py-2">

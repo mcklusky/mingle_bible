@@ -54,12 +54,12 @@ export default function CoursePage() {
       </Link>
       <StaleNotice show={course.stale} />
       <Card className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-wide text-orange-deep">{CATEGORY[c.category]}{!c.is_published && " · Draft"}</p>
+        <p className="text-xs font-bold text-orange-deep">{CATEGORY[c.category]}{!c.is_published && " · Draft"}</p>
         <h1 className="font-display text-2xl font-extrabold">{c.title}</h1>
         <p className="text-sm text-slate">
           {[c.gathering_place_name, c.schedule, c.mode === "online" ? "Online" : c.venue, dateRange(c.starts_on, c.ends_on)].filter(Boolean).join(" · ")}
         </p>
-        {c.teacher_name && <p className="text-sm text-slate">Teacher: <strong className="text-navy">{c.teacher_name}</strong></p>}
+        {c.teacher_name && <p className="text-sm text-slate">Teacher: <strong className="text-ink">{c.teacher_name}</strong></p>}
         {c.description && <p className="whitespace-pre-line text-slate">{c.description}</p>}
         {c.meeting_url && (
           <a href={c.meeting_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 font-semibold text-orange-deep underline">
@@ -96,13 +96,13 @@ export default function CoursePage() {
             {lessons.data.map((l) => (
               <li key={l.id}>
                 {open ? (
-                  <Link href={`/learn/lessons/${l.id}`} className="flex min-h-12 items-center gap-3 rounded-2xl bg-white px-4 py-3 hover:ring-2 hover:ring-navy/10">
-                    {l.done ? <CheckCircle2 className="size-5 text-green-700" aria-label="Read" /> : <Circle className="size-5 text-slate" aria-label="Not read yet" />}
+                  <Link href={`/learn/lessons/${l.id}`} className="flex min-h-12 items-center gap-3 rounded-2xl bg-surface px-4 py-3 hover:ring-2 hover:ring-navy/10">
+                    {l.done ? <CheckCircle2 className="size-5 text-emerald-300" aria-label="Read" /> : <Circle className="size-5 text-slate" aria-label="Not read yet" />}
                     <span className="font-semibold">{l.title}</span>
                     {l.scriptures && <span className="truncate text-sm text-slate">· {l.scriptures}</span>}
                   </Link>
                 ) : (
-                  <div className="flex min-h-12 items-center gap-3 rounded-2xl bg-white px-4 py-3 text-slate">{l.title}</div>
+                  <div className="flex min-h-12 items-center gap-3 rounded-2xl bg-surface px-4 py-3 text-slate">{l.title}</div>
                 )}
               </li>
             ))}
@@ -115,7 +115,7 @@ export default function CoursePage() {
           <h2 id="sessions" className="font-display text-lg font-bold">Coming up</h2>
           <ul className="space-y-2">
             {upcoming.slice(0, 5).map((s) => (
-              <li key={s.id} className="rounded-2xl bg-white px-4 py-3">
+              <li key={s.id} className="rounded-2xl bg-surface px-4 py-3">
                 <p className="font-semibold">{eventWhen(s.starts_at)}</p>
                 <p className="text-sm text-slate">{[s.lesson_title, s.teacher_name && `Teacher: ${s.teacher_name}`, s.note].filter(Boolean).join(" · ")}</p>
               </li>
@@ -130,7 +130,7 @@ export default function CoursePage() {
           <ul className="space-y-2">
             {quizzes.data.map((q) => (
               <li key={q.id}>
-                <Link href={`/learn/quizzes/${q.id}`} className="flex min-h-12 items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 hover:ring-2 hover:ring-navy/10">
+                <Link href={`/learn/quizzes/${q.id}`} className="flex min-h-12 items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3 hover:ring-2 hover:ring-navy/10">
                   <span className="font-semibold">{q.title}{!q.is_published && " (draft)"}</span>
                   <span className="text-sm text-slate">{q.passed ? `Passed · ${q.best_score}%` : q.best_score !== null ? `Best ${q.best_score}%` : `${q.questions.length} questions`}</span>
                 </Link>

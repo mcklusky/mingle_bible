@@ -90,7 +90,7 @@ export default function ThreadPage() {
         {!t.messages.length && <li className="m-auto text-slate">Say hello 👋</li>}
         {t.messages.map((m) => (
           <li key={m.id} className={`group flex max-w-[85%] flex-col ${m.mine ? "self-end items-end" : "self-start items-start"}`}>
-            <div className={`whitespace-pre-line rounded-2xl px-4 py-2 ${m.hidden ? "italic text-slate ring-1 ring-line" : m.mine ? "bg-navy text-white" : "bg-white text-navy"}`}>
+            <div className={`whitespace-pre-line rounded-2xl px-4 py-2 ${m.hidden ? "italic text-slate ring-1 ring-line" : m.mine ? "bg-navy text-white" : "bg-surface text-ink"}`}>
               {m.hidden ? "Removed by a moderator" : m.text}
             </div>
             <div className="flex items-center gap-2 px-1 text-xs text-slate">
@@ -108,7 +108,7 @@ export default function ThreadPage() {
       </ol>
 
       {reporting && (
-        <div className="space-y-2 rounded-2xl bg-white p-3 ring-1 ring-line" role="dialog" aria-label="Report message">
+        <div className="space-y-2 rounded-2xl bg-surface p-3 ring-1 ring-line" role="dialog" aria-label="Report message">
           <p className="font-semibold">What&apos;s wrong with this message?</p>
           {REPORT_REASONS.map(([value, label]) => (
             <button key={value} type="button" onClick={() => report(value)} className="block min-h-11 w-full rounded-xl px-3 text-left hover:bg-mist">{label}</button>
@@ -123,7 +123,7 @@ export default function ThreadPage() {
           <label className="flex-1">
             <span className="sr-only">Message</span>
             <textarea rows={1} maxLength={2000} required value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a message"
-              className="block max-h-40 min-h-12 w-full resize-y rounded-2xl border border-line bg-white px-4 py-3 text-base focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/20" />
+              className="block max-h-40 min-h-12 w-full resize-y rounded-2xl border border-line bg-surface px-4 py-3 text-base focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/20" />
           </label>
           <Button type="submit" busy={busy} aria-label="Send"><Send className="size-4" aria-hidden /></Button>
         </form>

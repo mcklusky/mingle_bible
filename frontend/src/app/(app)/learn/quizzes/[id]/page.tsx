@@ -60,8 +60,8 @@ export default function QuizPage() {
                 const right = result && result.correct[i] === j;
                 const wrongPick = result && answers[i] === j && !right;
                 return (
-                  <label key={j} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-3 ring-1 ${right ? "bg-green-50 ring-green-600" : wrongPick ? "bg-red-50 ring-red-600" : "ring-line"}`}>
-                    <input type="radio" name={`q${i}`} className="size-5 accent-navy" checked={answers[i] === j} disabled={!!result}
+                  <label key={j} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-3 ring-1 ${right ? "bg-emerald-500/10 ring-emerald-400" : wrongPick ? "bg-red-500/10 ring-red-600" : "ring-line"}`}>
+                    <input type="radio" name={`q${i}`} className="size-5 accent-orange" checked={answers[i] === j} disabled={!!result}
                       onChange={() => setAnswers({ ...answers, [i]: j })} />
                     <span>{choice}{right && " ✓"}</span>
                   </label>

@@ -92,7 +92,7 @@ export function CourseForm({ course, onSaved }: { course?: Course; onSaved?: (c:
           <div className="flex gap-4">
             {(["in_person", "online"] as const).map((m) => (
               <label key={m} className="flex min-h-11 items-center gap-2">
-                <input type="radio" name="mode" className="size-5 accent-navy" checked={f.mode === m} onChange={() => setF({ ...f, mode: m })} />
+                <input type="radio" name="mode" className="size-5 accent-orange" checked={f.mode === m} onChange={() => setF({ ...f, mode: m })} />
                 {m === "online" ? "Online" : "In person"}
               </label>
             ))}
@@ -111,11 +111,11 @@ export function CourseForm({ course, onSaved }: { course?: Course; onSaved?: (c:
           {(id, desc) => <input id={id} aria-describedby={desc} type="number" min={1} inputMode="numeric" className={inputClass} value={f.capacity} onChange={(e) => setF({ ...f, capacity: e.target.value })} />}
         </Field>
         <label className="flex items-start gap-3">
-          <input type="checkbox" className="mt-1 size-5 accent-navy" checked={f.requires_approval} onChange={(e) => setF({ ...f, requires_approval: e.target.checked })} />
+          <input type="checkbox" className="mt-1 size-5 accent-orange" checked={f.requires_approval} onChange={(e) => setF({ ...f, requires_approval: e.target.checked })} />
           <span>The teacher approves who joins</span>
         </label>
         <label className="flex items-start gap-3">
-          <input type="checkbox" className="mt-1 size-5 accent-navy" checked={f.is_published} onChange={(e) => setF({ ...f, is_published: e.target.checked })} />
+          <input type="checkbox" className="mt-1 size-5 accent-orange" checked={f.is_published} onChange={(e) => setF({ ...f, is_published: e.target.checked })} />
           <span>Published (people can see and join it)</span>
         </label>
         {errors.detail && <Notice tone="warn">{errors.detail}</Notice>}

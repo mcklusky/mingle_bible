@@ -17,8 +17,8 @@ type PassportData = {
 const STAMP: Record<StampKind, { label: string; Icon: typeof Award; tone: string }> = {
   event: { label: "Events", Icon: CalendarCheck, tone: "bg-navy text-white" },
   devotional: { label: "Devotionals", Icon: Sparkles, tone: "bg-navy-soft text-white" },
-  service: { label: "Service", Icon: HeartHandshake, tone: "bg-orange text-navy" },
-  temple: { label: "Temple trips", Icon: Church, tone: "bg-white text-navy ring-2 ring-navy" },
+  service: { label: "Service", Icon: HeartHandshake, tone: "bg-orange text-on-accent" },
+  temple: { label: "Temple trips", Icon: Church, tone: "bg-surface text-ink ring-2 ring-navy" },
   class: { label: "Classes", Icon: BookOpen, tone: "bg-orange-deep text-white" },
 };
 
@@ -33,7 +33,7 @@ export default function PassportPage() {
     <div className="space-y-4">
       <PageTitle>YSA Passport</PageTitle>
       <Card className="space-y-3 bg-navy text-white">
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-orange">Mingle Bible Passport</p>
+        <p className="text-xs font-bold text-orange">Mingle Bible Passport</p>
         <p className="font-display text-2xl font-extrabold">{d.name || me?.display_name}</p>
         <div className="grid grid-cols-3 gap-2 text-center">
           <Stat value={d.stamps.length} label="stamps" />
@@ -46,7 +46,7 @@ export default function PassportPage() {
         {(Object.keys(STAMP) as StampKind[]).map((k) => {
           const { label, Icon } = STAMP[k];
           return (
-            <div key={k} className="flex flex-col items-center gap-1 rounded-2xl bg-white p-2 text-center">
+            <div key={k} className="flex flex-col items-center gap-1 rounded-2xl bg-surface p-2 text-center">
               <Icon className="size-5 text-orange-deep" aria-hidden />
               <span className="font-display text-lg font-bold">{d.counts[k]}</span>
               <span className="text-[11px] leading-tight text-slate">{label}</span>
@@ -62,7 +62,7 @@ export default function PassportPage() {
           {d.stamps.map((s, i) => {
             const { Icon, tone, label } = STAMP[s.kind];
             return (
-              <li key={i} className="flex flex-col items-center gap-2 rounded-2xl bg-white p-3 text-center">
+              <li key={i} className="flex flex-col items-center gap-2 rounded-2xl bg-surface p-3 text-center">
                 <span className={`grid size-14 -rotate-6 place-items-center rounded-full border-2 border-dashed border-current/40 ${tone}`} aria-label={label}>
                   <Icon className="size-6" aria-hidden />
                 </span>

@@ -137,7 +137,7 @@ function Composer({ feedType, feedId, canAnnounce, onPosted }: {
           </button>
           {canAnnounce && (
             <label className="flex min-h-11 items-center gap-2 text-sm font-semibold text-slate">
-              <input type="checkbox" className="size-5 accent-navy" checked={announce} onChange={(e) => setAnnounce(e.target.checked)} />
+              <input type="checkbox" className="size-5 accent-orange" checked={announce} onChange={(e) => setAnnounce(e.target.checked)} />
               Announcement
             </label>
           )}
@@ -195,7 +195,7 @@ export function PostCard({ post, onRemoved, full }: { post: Post; onRemoved?: ()
         )}
       </div>
       {p.status === "pending_review" && <p className="mt-2 text-xs font-semibold text-orange-deep">Waiting for a leader to approve</p>}
-      {p.topic && <p className="mt-3 text-xs font-bold uppercase tracking-wide text-orange-deep">{TOPIC_LABEL[p.topic]}</p>}
+      {p.topic && <p className="mt-3 text-xs font-bold text-orange-deep">{TOPIC_LABEL[p.topic]}</p>}
       {p.title && <h3 className={`${p.topic ? "mt-0.5" : "mt-3"} font-display text-lg font-bold`}>{p.title}</h3>}
       {p.text && <p className={`mt-3 whitespace-pre-line break-words ${full ? "" : "line-clamp-6"}`}>{p.text}</p>}
       {p.images.length > 0 && (
@@ -257,11 +257,11 @@ export function ReportForm({ targetType, targetId, onClose }: { targetType: "pos
       <p className="text-sm font-semibold">Why are you reporting this?</p>
       {REPORT_REASONS.map(([value, label]) => (
         <label key={value} className="flex min-h-10 items-center gap-3 text-sm">
-          <input type="radio" name={`reason-${targetId}`} value={value} checked={reason === value} onChange={() => setReason(value)} className="size-5 accent-navy" />
+          <input type="radio" name={`reason-${targetId}`} value={value} checked={reason === value} onChange={() => setReason(value)} className="size-5 accent-orange" />
           {label}
         </label>
       ))}
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
       <div className="flex gap-2">
         <Button busy={busy} disabled={!reason} onClick={send}>Send report</Button>
         <Button variant="ghost" onClick={onClose}>Cancel</Button>

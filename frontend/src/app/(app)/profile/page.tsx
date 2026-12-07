@@ -98,7 +98,7 @@ export default function ProfilePage() {
         <div className="relative">
           <Avatar name={me.display_name} photo={me.photo} size={72} />
           <button type="button" onClick={() => photoInput.current?.click()} disabled={photoBusy} aria-label="Change photo"
-            className="absolute -bottom-1 -right-1 grid size-9 place-items-center rounded-full bg-orange text-navy ring-2 ring-white">
+            className="absolute -bottom-1 -right-1 grid size-9 place-items-center rounded-full bg-orange text-on-accent ring-2 ring-white">
             <Camera className="size-4" aria-hidden />
           </button>
           <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => e.target.files?.[0] && uploadPhoto(e.target.files[0])} />
@@ -121,11 +121,11 @@ export default function ProfilePage() {
           </Field>
           {text("email", "Email (optional)", { type: "email", autoComplete: "email" })}
           <label className="flex items-start gap-3">
-            <input type="checkbox" className="mt-1 size-5 accent-navy" checked={form.privacy_show_phone} onChange={(e) => setForm({ ...form, privacy_show_phone: e.target.checked })} />
+            <input type="checkbox" className="mt-1 size-5 accent-orange" checked={form.privacy_show_phone} onChange={(e) => setForm({ ...form, privacy_show_phone: e.target.checked })} />
             <span className="text-sm text-slate">Let event organisers see my phone number</span>
           </label>
           <label className="flex items-start gap-3">
-            <input type="checkbox" className="mt-1 size-5 accent-navy" checked={form.sms_event_updates} onChange={(e) => setForm({ ...form, sms_event_updates: e.target.checked })} />
+            <input type="checkbox" className="mt-1 size-5 accent-orange" checked={form.sms_event_updates} onChange={(e) => setForm({ ...form, sms_event_updates: e.target.checked })} />
             <span className="text-sm text-slate">Send me event reminders and cancellation texts if push notifications don&apos;t reach me</span>
           </label>
           {saved && <Notice>Saved.</Notice>}
