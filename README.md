@@ -2,6 +2,17 @@
 
 Mobile-first PWA for Young Single Adults in Ghana. Product docs live in `../Mingle Bible Docs`.
 
+## Frontend (Next.js PWA)
+
+```bash
+cd frontend
+npm install
+npm run dev          # http://localhost:3000, proxies /api and /media to API_ORIGIN (default http://127.0.0.1:8000)
+npm run lint && npm run build
+```
+
+For a quick local login: `DJANGO_DEBUG=1 manage.py seed_demo` creates a stake, gathering place, event, groups and a leader (+233200000001); the OTP code appears in the Django log. The service worker only registers in production builds (`npm run build && npm start`).
+
 ## Backend (Django + DRF)
 
 ```bash

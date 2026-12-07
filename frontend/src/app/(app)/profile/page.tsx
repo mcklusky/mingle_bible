@@ -1,0 +1,118 @@
+"use client";
+
+import { Camera, LogOut } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
+
+import { useAuth } from "@/components/Providers";
+import { Avatar, Button, Card, Field, inputClass, Notice, PageTitle } from "@/components/ui";
+import { api, ApiError } from "@/lib/api";
+import type { Me } from "@/lib/types";
+
+const STATUS: Record<Me["status"], string> = {
+  active: "Active member",
+  limited: "Friend of the Church",
+  pending: "Waiting for approval",
+  suspended: "Suspended",
+  deleted: "Deleted",
+};
+
+export default function ProfilePage() {
+  const { me, setMe, signOut } = useAuth();
+  const router = useRouter();
+  const [form, setForm] = useState(() => ({
+    display_name: me?.display_name ?? "", first_name: me?.first_name ?? "", last_name: me?.last_name ?? "",
+    bio: me?.bio ?? "", email: me?.email ?? "", privacy_show_phone: me?.privacy_show_phone ?? false,
+  }));
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const photoInput = useRef<HTMLInputElement>(null);
+
+  if (!me) return null;
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setErrors({});
+    setSaved(false);
+    try {
+      setMe(await api<Me>("/api/me/", { method: "PATCH", body: { ...form, email: form.email || null } }));
+      setSaved(true);
+    } catch (err) {
+      if (err instanceof ApiError && err.data && typeof err.data === "object") {
+        setErrors(Object.fromEntries(Object.entries(err.data).map(([k, v]) => [k, Array.isArray(v) ? String(v[0]) : String(v)])));
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function uploadPhoto(file: File) {
+    setPhotoBusy(true);
+    setErrors({});
+    try {
+      const form = new FormData();
+      form.append("photo", file);
+      setMe(await api<Me>("/api/me/photo/", { method: "PUT", form }));
+    } catch (err) {
+      setErrors({ photo: err instanceof ApiError ? (err.field("photo") ?? err.message) : "Upload failed." });
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
+  const text = (name: keyof typeof form, label: string, opts: { type?: string; autoComplete?: string } = {}) => (
+    <Field label={label} error={errors[name]}>
+      {(id, desc) => (
+        <input id={id} aria-describedby={desc} aria-invalid={!!errors[name]} className={inputClass} type={opts.type ?? "text"} autoComplete={opts.autoComplete}
+          value={String(form[name])} onChange={(e) => setForm({ ...form, [name]: e.target.value })} />
+      )}
+    </Field>
+  );
+
+  return (
+    <div className="space-y-4">
+      <PageTitle>My profile</PageTitle>
+      <Card className="flex items-center gap-4">
+        <div className="relative">
+          <Avatar name={me.display_name} photo={me.photo} size={72} />
+          <button type="button" onClick={() => photoInput.current?.click()} disabled={photoBusy} aria-label="Change photo"
+            className="absolute -bottom-1 -right-1 grid size-9 place-items-center rounded-full bg-orange text-navy ring-2 ring-white">
+            <Camera className="size-4" aria-hidden />
+          </button>
+          <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => e.target.files?.[0] && uploadPhoto(e.target.files[0])} />
+        </div>
+        <div className="min-w-0">
+          <p className="truncate font-display text-lg font-bold">{me.display_name}</p>
+          <p className="text-sm text-slate">{me.phone}</p>
+          <p className="text-sm font-semibold text-orange-deep">{STATUS[me.status]}</p>
+        </div>
+      </Card>
+      {errors.photo && <Notice tone="warn">{errors.photo}</Notice>}
+
+      <Card as="section">
+        <form onSubmit={save} className="space-y-4">
+          {text("display_name", "Name people see")}
+          {text("first_name", "First name", { autoComplete: "given-name" })}
+          {text("last_name", "Last name", { autoComplete: "family-name" })}
+          <Field label="About me" error={errors.bio} hint="Up to 300 characters.">
+            {(id, desc) => <textarea id={id} aria-describedby={desc} rows={3} maxLength={300} className={`${inputClass} py-3`} value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} />}
+          </Field>
+          {text("email", "Email (optional)", { type: "email", autoComplete: "email" })}
+          <label className="flex items-start gap-3">
+            <input type="checkbox" className="mt-1 size-5 accent-navy" checked={form.privacy_show_phone} onChange={(e) => setForm({ ...form, privacy_show_phone: e.target.checked })} />
+            <span className="text-sm text-slate">Let event organisers see my phone number</span>
+          </label>
+          {saved && <Notice>Saved.</Notice>}
+          <Button type="submit" full busy={busy}>Save changes</Button>
+        </form>
+      </Card>
+
+      <Button variant="danger" full onClick={() => { signOut(); router.replace("/login"); }}>
+        <LogOut className="size-4" aria-hidden /> Log out
+      </Button>
+    </div>
+  );
+}

@@ -1,0 +1,192 @@
+"use client";
+
+import { ChevronLeft, Church, HandHeart } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+
+import { useAuth } from "@/components/Providers";
+import { Button, Field, inputClass, Spinner } from "@/components/ui";
+import { api, ApiError } from "@/lib/api";
+import type { GatheringPlace, Me, Named } from "@/lib/types";
+import { useLoad } from "@/lib/useLoad";
+
+type Kind = "member" | "friend";
+
+export default function OnboardingPage() {
+  const { me, ready, setMe } = useAuth();
+  const router = useRouter();
+  const [step, setStep] = useState(0);
+  const [dob, setDob] = useState("");
+  const [terms, setTerms] = useState(false);
+  const [kind, setKind] = useState<Kind | null>(null);
+  const [region, setRegion] = useState("");
+  const [stake, setStake] = useState("");
+  const [ward, setWard] = useState("");
+  const [place, setPlace] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [interests, setInterests] = useState<string[]>([]);
+  const [learnMore, setLearnMore] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!ready) return;
+    if (!me) router.replace("/login");
+    else if (me.onboarded) router.replace("/");
+  }, [me, ready, router]);
+
+  const regions = useLoad<Named[]>(me ? "regions" : null, () => api("/api/org/regions/"));
+  const stakes = useLoad<Named[]>(region ? `stakes-${region}` : null, () => api(`/api/org/stakes/?region=${region}`));
+  const wards = useLoad<Named[]>(stake ? `wards-${stake}` : null, () => api(`/api/org/wards/?stake=${stake}`));
+  const places = useLoad<GatheringPlace[]>(
+    kind ? `places-${kind === "member" ? stake : "all"}` : null,
+    () => api(`/api/org/gathering-places/${kind === "member" && stake ? `?stake=${stake}` : ""}`),
+  );
+  const interestList = useLoad<Named[]>(me ? "interests" : null, () => api("/api/interests/"));
+
+  // Only one gathering place to choose from (the pilot): pick it for them.
+  useEffect(() => {
+    if (places.data?.length === 1) setPlace(places.data[0].id);
+  }, [places.data]);
+
+  if (!me || me.onboarded) return <Spinner />;
+
+  const invite = typeof window !== "undefined" ? new URLSearchParams(location.search).get("invite") : null;
+
+  async function submit() {
+    setBusy(true);
+    setErrors({});
+    try {
+      const updated = await api<Me>("/api/onboarding/", {
+        body: {
+          date_of_birth: dob, accept_terms: terms, membership_type: kind, ward: kind === "member" ? ward : undefined,
+          home_gathering_place: place, first_name: firstName, last_name: lastName, interests,
+          wants_to_learn_more: kind === "friend" && learnMore, invite_code: invite || undefined,
+        },
+      });
+      setMe(updated);
+      router.replace("/");
+    } catch (e) {
+      if (e instanceof ApiError && e.data && typeof e.data === "object") {
+        const errs = Object.fromEntries(Object.entries(e.data).map(([k, v]) => [k, Array.isArray(v) ? String(v[0]) : String(v)]));
+        setErrors(errs);
+        // send them back to the step with the problem
+        if (errs.date_of_birth || errs.accept_terms) setStep(0);
+        else if (errs.ward || errs.home_gathering_place) setStep(2);
+      } else {
+        setErrors({ detail: e instanceof ApiError ? e.message : "Something went wrong." });
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const select = (label: string, value: string, set: (v: string) => void, items: Named[] | null, loading: boolean, error?: string) => (
+    <Field label={label} error={error}>
+      {(id, desc) => (
+        <select id={id} aria-describedby={desc} className={inputClass} value={value} onChange={(e) => set(e.target.value)} disabled={loading || !items}>
+          <option value="">{loading ? "Loading…" : "Choose…"}</option>
+          {items?.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
+        </select>
+      )}
+    </Field>
+  );
+
+  const steps = [
+    <section key="age" className="space-y-5">
+      <h1 className="font-display text-2xl font-extrabold">Welcome! Let&apos;s get you set up</h1>
+      <Field label="Date of birth" error={errors.date_of_birth} hint="Only used to confirm you are 18 or over. Never shown to anyone.">
+        {(id, desc) => <input id={id} aria-describedby={desc} type="date" className={inputClass} value={dob} onChange={(e) => setDob(e.target.value)} max={new Date().toISOString().slice(0, 10)} />}
+      </Field>
+      <label className="flex items-start gap-3 rounded-2xl bg-white p-4 ring-1 ring-line">
+        <input type="checkbox" className="mt-1 size-5 accent-navy" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
+        <span className="text-sm text-slate">
+          I accept the <a className="font-semibold text-orange-deep underline" href="/terms" target="_blank">terms</a>,{" "}
+          <a className="font-semibold text-orange-deep underline" href="/privacy" target="_blank">privacy policy</a> and{" "}
+          <a className="font-semibold text-orange-deep underline" href="/guidelines" target="_blank">community guidelines</a>.
+        </span>
+      </label>
+      {errors.accept_terms && <p role="alert" className="text-sm font-medium text-red-700">{errors.accept_terms}</p>}
+      <Button full disabled={!dob || !terms} onClick={() => setStep(1)}>Continue</Button>
+    </section>,
+
+    <section key="kind" className="space-y-4">
+      <h1 className="font-display text-2xl font-extrabold">Are you a member of the Church?</h1>
+      {([
+        ["member", Church, "Yes, I'm a member", "Choose your stake and ward. A leader will approve your account."],
+        ["friend", HandHeart, "I'm a friend of the Church", "Join events and the community at your gathering place."],
+      ] as const).map(([value, Icon, title, body]) => (
+        <button key={value} type="button" onClick={() => { setKind(value); setStep(2); }}
+          className={`flex w-full items-start gap-4 rounded-[var(--radius-card)] bg-white p-5 text-left ring-2 ${kind === value ? "ring-orange" : "ring-transparent"}`}>
+          <Icon className="mt-0.5 size-7 shrink-0 text-orange-deep" aria-hidden />
+          <span><span className="block font-semibold">{title}</span><span className="text-sm text-slate">{body}</span></span>
+        </button>
+      ))}
+    </section>,
+
+    <section key="place" className="space-y-4">
+      <h1 className="font-display text-2xl font-extrabold">{kind === "member" ? "Your stake and ward" : "Your gathering place"}</h1>
+      {kind === "member" && (
+        <>
+          {select("Region", region, (v) => { setRegion(v); setStake(""); setWard(""); }, regions.data, regions.loading)}
+          {region && select("Stake", stake, (v) => { setStake(v); setWard(""); setPlace(""); }, stakes.data, stakes.loading)}
+          {stake && select("Ward", ward, setWard, wards.data, wards.loading, errors.ward)}
+        </>
+      )}
+      {(kind === "friend" || stake) && select("Gathering place", place, setPlace, places.data, places.loading, errors.home_gathering_place)}
+      {kind === "friend" && (
+        <label className="flex items-start gap-3 rounded-2xl bg-white p-4 ring-1 ring-line">
+          <input type="checkbox" className="mt-1 size-5 accent-navy" checked={learnMore} onChange={(e) => setLearnMore(e.target.checked)} />
+          <span className="text-sm text-slate">I&apos;d like to learn more about the Church (optional)</span>
+        </label>
+      )}
+      <Button full disabled={!place || (kind === "member" && !ward)} onClick={() => setStep(3)}>Continue</Button>
+    </section>,
+
+    <section key="profile" className="space-y-4">
+      <h1 className="font-display text-2xl font-extrabold">Tell us about you</h1>
+      <Field label="First name" error={errors.first_name}>
+        {(id, desc) => <input id={id} aria-describedby={desc} className={inputClass} autoComplete="given-name" value={firstName} onChange={(e) => setFirstName(e.target.value)} />}
+      </Field>
+      <Field label="Last name (optional)">
+        {(id) => <input id={id} className={inputClass} autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} />}
+      </Field>
+      {!!interestList.data?.length && (
+        <fieldset>
+          <legend className="mb-2 text-sm font-semibold">What are you into? (optional)</legend>
+          <div className="flex flex-wrap gap-2">
+            {interestList.data.map((i) => {
+              const on = interests.includes(i.id);
+              return (
+                <button key={i.id} type="button" aria-pressed={on}
+                  onClick={() => setInterests(on ? interests.filter((x) => x !== i.id) : [...interests, i.id])}
+                  className={`min-h-10 rounded-full px-4 text-sm font-semibold ${on ? "bg-navy text-white" : "bg-white ring-1 ring-line"}`}>
+                  {i.name}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
+      {errors.detail && <p role="alert" className="text-sm font-medium text-red-700">{errors.detail}</p>}
+      <Button full busy={busy} disabled={!firstName.trim()} onClick={submit}>Finish</Button>
+    </section>,
+  ];
+
+  return (
+    <main className="mx-auto min-h-dvh max-w-md px-5 pb-10 pt-[max(1.5rem,env(safe-area-inset-top))] text-navy">
+      <div className="mb-6 flex items-center gap-3">
+        {step > 0 && (
+          <button type="button" onClick={() => setStep(step - 1)} className="grid size-11 place-items-center rounded-full bg-white ring-1 ring-line" aria-label="Back">
+            <ChevronLeft className="size-5" aria-hidden />
+          </button>
+        )}
+        <div className="flex flex-1 gap-1.5" aria-label={`Step ${step + 1} of 4`}>
+          {[0, 1, 2, 3].map((i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-orange" : "bg-line"}`} />)}
+        </div>
+      </div>
+      {steps[step]}
+    </main>
+  );
+}

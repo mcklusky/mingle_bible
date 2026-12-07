@@ -73,3 +73,9 @@ Not built: per-user notification preferences, email, "followers notified when an
 ## 017 — Reports and CSV export (2026-12-07)
 Reports are computed on request from registrations and check-ins (no stored stats); fine at pilot size. Exports go through the event-management scope, hide phones unless the person allowed it, guard against spreadsheet formula injection and are audited because personal data leaves the system.
 Not built: platform-wide analytics (PRD success metrics), report charts (frontend).
+
+## 018 — Frontend PWA (2026-12-07)
+Next.js 16 App Router, client-rendered behind auth (the signed-in area is a Suspense shell, so nothing private is prerendered). Next rewrites `/api` and `/media` to Django, so the browser talks to one origin and no CORS is needed; the rewrite puts back the trailing slash Django expects.
+Tokens are kept in localStorage (`mb.access`, `mb.refresh`) with a 15-minute access token. This is open to XSS token theft; we accept it for the pilot because the app renders no user HTML, and plan to move the refresh token to an httpOnly cookie before public launch.
+Hand-written service worker (`public/sw.js`), no Workbox: never caches `/api`, cache-first for static assets and images, network-first for pages with an offline page. The QR payload is cached on the device and drawn locally, so My QR works offline. Push messages are shown by the same worker.
+Not built yet: leader screens (approvals, event editor, scanner, registrations, reports, moderation queue, group admin), account deletion and data download.

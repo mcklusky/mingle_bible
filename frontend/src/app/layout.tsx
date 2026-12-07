@@ -1,0 +1,33 @@
+import type { Metadata, Viewport } from "next";
+import { Inter, Montserrat } from "next/font/google";
+
+import { Providers } from "@/components/Providers";
+
+import "./globals.css";
+
+const inter = Inter({ variable: "--font-inter", subsets: ["latin"], display: "swap" });
+const montserrat = Montserrat({ variable: "--font-montserrat", subsets: ["latin"], weight: ["700", "800"], display: "swap" });
+
+export const metadata: Metadata = {
+  title: { default: "Mingle Bible", template: "%s · Mingle Bible" },
+  description: "Connect. Grow. Belong. Events, community and growth for Young Single Adults in Ghana.",
+  icons: { icon: "/favicon-32.png", apple: "/icon-192.png" },
+  appleWebApp: { capable: true, title: "Mingle Bible", statusBarStyle: "default" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0A2463",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="en-GH" className={`${inter.variable} ${montserrat.variable}`}>
+      <body className="min-h-dvh antialiased">
+        <Providers>{children}</Providers>
+      </body>
+    </html>
+  );
+}

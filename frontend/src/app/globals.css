@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+/* Brand colours: docs 08-Brand-Guidelines. Bright orange is never small text on white; use orange-deep. */
+@theme {
+  --color-navy: #0a2463;
+  --color-navy-soft: #1b3a8a;
+  --color-orange: #ff6a00;
+  --color-orange-deep: #b04a00;
+  --color-mist: #f6f7fb;
+  --color-slate: #3b4a6b;
+  --color-line: #e3e6ef;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-montserrat), var(--font-inter), system-ui, sans-serif;
+  --radius-card: 18px;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: var(--color-mist);
+  color: var(--color-navy);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-orange);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,75 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+
+import { api, ApiError, tokens, type Tokens } from "@/lib/api";
+import type { Me } from "@/lib/types";
+
+const ME_CACHE = "mb.me"; // last known profile, so the app shell and QR page render offline
+
+type Auth = {
+  me: Me | null;
+  ready: boolean;
+  signIn: (t: Tokens, me: Me) => void;
+  signOut: () => void;
+  setMe: (me: Me) => void;
+  reloadMe: () => Promise<void>;
+};
+
+const AuthContext = createContext<Auth | null>(null);
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth outside Providers");
+  return ctx;
+}
+
+export function Providers({ children }: { children: React.ReactNode }) {
+  const [me, setMeState] = useState<Me | null>(null);
+  const [ready, setReady] = useState(false);
+
+  const setMe = useCallback((m: Me) => {
+    setMeState(m);
+    localStorage.setItem(ME_CACHE, JSON.stringify(m));
+  }, []);
+
+  const signOut = useCallback(() => {
+    tokens.clear();
+    localStorage.removeItem(ME_CACHE);
+    localStorage.removeItem("mb.qr");
+    setMeState(null);
+  }, []);
+
+  const reloadMe = useCallback(async () => {
+    try {
+      setMe(await api<Me>("/api/me/"));
+    } catch (e) {
+      // Offline: keep the cached profile. Logged out on the server: clear it.
+      if (e instanceof ApiError && e.status === 401) signOut();
+    }
+  }, [setMe, signOut]);
+
+  useEffect(() => {
+    const cached = localStorage.getItem(ME_CACHE);
+    // localStorage only exists after hydration, so the cached profile is read here.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (tokens.access && cached) setMeState(JSON.parse(cached));
+    (tokens.access ? reloadMe() : Promise.resolve()).finally(() => setReady(true));
+
+    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
+      navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => {});
+    }
+  }, [reloadMe]);
+
+  const signIn = useCallback(
+    (t: Tokens, m: Me) => {
+      tokens.set(t);
+      setMe(m);
+    },
+    [setMe],
+  );
+
+  return (
+    <AuthContext.Provider value={{ me, ready, signIn, signOut, setMe, reloadMe }}>{children}</AuthContext.Provider>
+  );
+}

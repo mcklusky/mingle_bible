@@ -1,0 +1,119 @@
+"use client";
+
+import { CalendarDays, ChevronLeft, MapPin, Share2, Ticket, Users, Wallet } from "lucide-react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useState } from "react";
+
+import { useAuth } from "@/components/Providers";
+import { Button, Card, ErrorState, Notice, Spinner } from "@/components/ui";
+import { api, ApiError } from "@/lib/api";
+import { eventWhen } from "@/lib/format";
+import type { Event, RegistrationStatus } from "@/lib/types";
+import { useLoad } from "@/lib/useLoad";
+
+const RESULT: Record<RegistrationStatus, string> = {
+  confirmed: "You're registered. See you there!",
+  pending: "Request sent. A leader will confirm your place.",
+  waitlist: "The event is full, so you're on the waitlist. We'll tell you if a place opens.",
+  rejected: "Your registration was not approved.",
+  cancelled: "Your registration is cancelled.",
+};
+
+export default function EventPage() {
+  const { id } = useParams<{ id: string }>();
+  const { me } = useAuth();
+  const ev = useLoad<Event>(`event-${id}`, () => api(`/api/events/${id}/`));
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ tone: "info" | "warn"; text: string }>();
+
+  if (ev.loading && !ev.data) return <Spinner />;
+  if (ev.error) return <ErrorState error={ev.error} onRetry={ev.reload} />;
+  const e = ev.data!;
+
+  const closesAt = new Date(e.registration_deadline ?? e.starts_at);
+  const open = e.status === "published" && closesAt > new Date();
+  const registered = e.my_registration && ["confirmed", "pending", "waitlist"].includes(e.my_registration);
+
+  async function act(path: "register" | "unregister") {
+    setBusy(true);
+    setMsg(undefined);
+    try {
+      const r = await api<{ status: RegistrationStatus }>(`/api/events/${id}/${path}/`, { method: "POST" });
+      // After registering, the status notice below already says the result.
+      if (path === "unregister") setMsg({ tone: "info", text: RESULT[r.status] });
+      ev.reload();
+    } catch (err) {
+      setMsg({ tone: "warn", text: err instanceof ApiError ? err.message : "That didn't work." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <article className="space-y-4">
+      <Link href="/events" className="inline-flex min-h-11 items-center gap-1 font-semibold text-slate">
+        <ChevronLeft className="size-5" aria-hidden /> Events
+      </Link>
+
+      {e.cover_image && (
+        // eslint-disable-next-line @next/next/no-img-element -- resized WebP from the API
+        <img src={e.cover_image} alt="" className="aspect-video w-full rounded-[var(--radius-card)] object-cover" />
+      )}
+
+      <header>
+        {e.status === "cancelled" && <p className="mb-1 font-semibold text-red-700">This event has been cancelled.</p>}
+        <h1 className="font-display text-2xl font-extrabold">{e.title}</h1>
+        <p className="text-slate">Organised by {e.organizer || "the YSA leaders"}</p>
+      </header>
+
+      <Card className="space-y-3">
+        <p className="flex items-start gap-3"><CalendarDays className="mt-0.5 size-5 shrink-0 text-orange-deep" aria-hidden />{eventWhen(e.starts_at, e.ends_at)}</p>
+        <p className="flex items-start gap-3">
+          <MapPin className="mt-0.5 size-5 shrink-0 text-orange-deep" aria-hidden />
+          <span>
+            {e.venue_name || e.gathering_place_name}
+            {e.venue_address && <span className="block text-sm text-slate">{e.venue_address}</span>}
+            {e.map_url && <a href={e.map_url} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-orange-deep underline">Open map</a>}
+          </span>
+        </p>
+        {e.cost_text && <p className="flex items-start gap-3"><Wallet className="mt-0.5 size-5 shrink-0 text-orange-deep" aria-hidden />{e.cost_text}</p>}
+        {e.capacity !== null && (
+          <p className="flex items-start gap-3"><Users className="mt-0.5 size-5 shrink-0 text-orange-deep" aria-hidden />
+            {e.spots_left ? `${e.spots_left} of ${e.capacity} places left` : "Full. You can join the waitlist."}
+          </p>
+        )}
+        {e.requires_approval && <p className="flex items-start gap-3"><Ticket className="mt-0.5 size-5 shrink-0 text-orange-deep" aria-hidden />A leader approves each registration.</p>}
+      </Card>
+
+      {e.description && <Card><h2 className="mb-1 font-semibold">About</h2><p className="whitespace-pre-line text-slate">{e.description}</p></Card>}
+      {e.requirements && <Card><h2 className="mb-1 font-semibold">What to bring</h2><p className="whitespace-pre-line text-slate">{e.requirements}</p></Card>}
+
+      {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+
+      <div className="space-y-2">
+        {registered ? (
+          <>
+            <Notice>{RESULT[e.my_registration!]}</Notice>
+            {e.my_registration === "confirmed" && <Link href="/qr" className="flex min-h-12 items-center justify-center rounded-full bg-navy font-semibold text-white">Show my QR code</Link>}
+            <Button variant="ghost" full busy={busy} onClick={() => act("unregister")}>Cancel my registration</Button>
+          </>
+        ) : e.my_registration === "rejected" ? (
+          <Notice tone="warn">{RESULT.rejected}</Notice>
+        ) : open ? (
+          <Button full busy={busy} disabled={me?.status === "pending"} onClick={() => act("register")}>
+            {e.spots_left === 0 ? "Join the waitlist" : e.requires_approval ? "Request a place" : "Register"}
+          </Button>
+        ) : (
+          e.status === "published" && <Notice>Registration has closed.</Notice>
+        )}
+        {me?.status === "pending" && open && <p className="text-center text-sm text-slate">You can register once your membership is approved.</p>}
+        {e.status !== "cancelled" && (
+          <a href={e.whatsapp_url} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-white font-semibold text-navy ring-1 ring-line">
+            <Share2 className="size-5" aria-hidden /> Share on WhatsApp
+          </a>
+        )}
+      </div>
+    </article>
+  );
+}
