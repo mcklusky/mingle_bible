@@ -3,27 +3,28 @@
 @custom-variant light (&:where([data-theme="light"], [data-theme="light"] *, .theme-light, .theme-light *));
 
 /*
- * Dark-first theme (decision 038). Token names are kept from the light theme so every screen moves together:
- *   canvas   page background            surface  cards, sheets, nav bars
- *   mist     raised fills: chips, hovers, quiet buttons, input wells
- *   ink      primary text               slate    secondary text (>= 8:1 on surface, readable outdoors)
- *   navy     muted slate for secondary brand fills and data marks
- *   orange   brand accent for primary actions; text on it is `on-accent` (dark), never white
- *   orange-deep  orange for small text and icons on dark surfaces
+ * Brand palette, Facebook-style structure (decision 043). One rule: blue does, orange marks.
+ *   canvas / surface / mist   three navy steps, like Facebook's three greys: page, cards, raised fills
+ *   ink      primary text (15:1)      slate    secondary text (>= 8:1 on surface, readable outdoors)
+ *   navy     royal blue #0047AB: primary buttons, my chat bubbles, brand badges (white text, 8.4:1)
+ *   link     blue for links and secondary-button text on the current surface
+ *   orange   burnt orange: selected chips and tabs, the QR button, focus ring; text on it is `on-accent`
+ *   orange-deep  orange for small text and icons
  */
 @theme {
-  --color-canvas: #111315;
-  --color-surface: #191c1f;
-  --color-mist: #24282c;
-  --color-line: #343a40;
-  --color-ink: #eff1f2;
-  --color-slate: #a7adb3;
-  --color-navy: #3a4651;
-  --color-navy-soft: #46535f;
-  --color-orange: #ff7a1a;
-  --color-orange-deep: #ffa45e;
-  --color-on-accent: #17191b;
-  --color-data: #aab7c2; /* single-series charts: muted slate that reads on dark surfaces */
+  --color-canvas: #030f28;
+  --color-surface: #0a1a3c;
+  --color-mist: #14284f;
+  --color-line: #223a66;
+  --color-ink: #eaf0fa;
+  --color-slate: #a8b6d0;
+  --color-navy: #0047ab;
+  --color-navy-soft: #0058d6;
+  --color-link: #66a5ff;
+  --color-orange: #f96800;
+  --color-orange-deep: #ff9042;
+  --color-on-accent: #030f28;
+  --color-data: #89b8ff; /* single-series charts: light royal blue that reads on navy */
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --font-display: var(--font-montserrat), var(--font-inter), system-ui, sans-serif;
   --radius-card: 16px;
@@ -34,21 +35,22 @@
 .theme-light,
 :root[data-theme="light"] {
   color-scheme: light;
-  --glow: rgb(42 51 60 / 0.045);
-  --color-data: #536674;
-  --color-on-accent: #252a2e;
+  --glow: rgb(0 71 171 / 0.06);
+  --color-data: #0047ab;
+  --color-on-accent: #030f28;
   /* Status text tuned for dark surfaces is too pale on white: map it back to the deep shades. */
   --color-red-300: #b91c1c;
   --color-emerald-300: #047857;
-  --color-canvas: #f2f3f4;
+  --color-canvas: #eef1f7;
   --color-surface: #ffffff;
-  --color-mist: #e7e9eb;
-  --color-line: #d8dce0;
-  --color-ink: #252a2e;
-  --color-slate: #626b73;
-  --color-navy: #3a4651;
-  --color-navy-soft: #46535f;
-  --color-orange-deep: #b04a00;
+  --color-mist: #e3e8f2;
+  --color-line: #cfd7e6;
+  --color-ink: #030f28;
+  --color-slate: #4a5878;
+  --color-navy: #0047ab;
+  --color-navy-soft: #003b8e;
+  --color-link: #0047ab;
+  --color-orange-deep: #a34400;
   --shadow-card: none;
   --radius-card: 16px;
   color: var(--color-ink);
@@ -87,15 +89,15 @@
 :root[data-theme="light"] .glass-rail,
 .theme-light .glass-rail {
   background-color: rgb(255 255 255 / 0.92);
-  border-color: rgb(37 42 46 / 0.12);
-  box-shadow: 0 14px 36px -22px rgb(37 42 46 / 0.24), inset 0 1px 0 rgb(255 255 255 / 0.9);
+  border-color: rgb(3 15 40 / 0.12);
+  box-shadow: 0 14px 36px -22px rgb(3 15 40 / 0.24), inset 0 1px 0 rgb(255 255 255 / 0.9);
 }
 
 :root[data-theme="light"] .surface-gloss,
 .theme-light .surface-gloss {
   background-color: var(--color-surface);
   background-image: none;
-  border-color: rgb(37 42 46 / 0.1);
+  border-color: rgb(3 15 40 / 0.1);
 }
 
 /* Swipeable chip rows: keep the swipe, drop the scrollbar track. */
@@ -109,7 +111,7 @@
 html {
   -webkit-tap-highlight-color: transparent;
   color-scheme: dark;
-  --glow: rgb(230 234 237 / 0.05);
+  --glow: rgb(0 88 214 / 0.16); /* a faint royal-blue dawn at the top of every page */
 }
 
 /* Two logo files: white for dark backgrounds, navy for light ones. */
@@ -127,7 +129,7 @@ body {
 }
 
 ::selection {
-  background: rgb(255 122 26 / 0.35);
+  background: rgb(249 104 0 / 0.35);
 }
 
 :focus-visible:not(input):not(textarea):not(select) {

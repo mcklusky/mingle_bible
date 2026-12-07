@@ -14,9 +14,9 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 const VARIANTS = {
-  // Orange actions carry dark text: white on orange fails contrast.
-  primary: "border border-orange/80 bg-orange text-on-accent hover:bg-[#f06c12] active:bg-[#df5e0b]",
-  navy: "border border-white/10 bg-navy text-white hover:bg-navy-soft active:bg-navy",
+  // Blue does (Facebook-style primary, white text 8.4:1); "navy" is the blue-tinted secondary action.
+  primary: "bg-navy text-white hover:bg-navy-soft active:bg-navy",
+  navy: "bg-navy/15 text-link ring-1 ring-navy/40 hover:bg-navy/25 active:bg-navy/15",
   ghost: "bg-mist/50 text-ink ring-1 ring-line hover:bg-mist",
   danger: "bg-red-500/10 text-red-300 ring-1 ring-red-400/40 hover:bg-red-500/20",
 };

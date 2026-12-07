@@ -151,7 +151,7 @@ export default function LoginPage() {
             </form>
           )}
         </div>
-        <p className="mt-6 text-center text-xs text-white/70">For young single adults aged 18 and over.</p>
+        <p className="mt-6 text-center text-xs text-slate">For young single adults aged 18 and over.</p>
       </div>
     </main>
   );

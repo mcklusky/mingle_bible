@@ -217,3 +217,12 @@ On screens 768 px and wider (where the sidebar appears), chat works like Faceboo
 - Opening a chat marks it read on the server and refreshes the badge straight away (a `mb:badges` window event).
 
 Phones keep full-screen chats, like Facebook's mobile app. The full page and the docked window share one `ChatThread` component, with the same polling, reporting and blocked or not-connected handling. Blocking stays on the full page.
+
+## 043 — Brand palette with Facebook-style structure
+
+The palette comes from the owner's reference (burnt orange #CC5500, royal blue #0047AB, deep navies #030F28 / #001432, black), arranged the way Facebook arranges its own:
+- **Three navy surface steps** take the place of Facebook's three greys: canvas `#030F28`, cards `#0A1A3C`, raised fills `#14284F`, lines `#223A66`. Ink `#EAF0FA` (15:1 on cards) and secondary text `#A8B6D0` (8.4:1).
+- **Blue does:** primary buttons are royal blue with white text (8.4:1), like Facebook's blue actions. The `navy` button variant is now the blue-tinted secondary action, my own chat bubbles are blue, and links and secondary text use `link` (`#66A5FF` dark / `#0047AB` light).
+- **Orange marks:** selected chips and tabs, the active-nav bar, the QR button, the progress bar, the focus ring and small highlight text (`#FF9042` dark / `#A34400` light). Orange fills carry dark navy text (6.4:1); white on orange fails contrast.
+- **Light mode** follows Facebook's light layout: a cool canvas `#EEF1F7`, white cards and navy ink.
+- Every text/background pair was checked against WCAG AA. The `theme-color`, manifest and offline page match. The light-mode login footer was hard-coded white (invisible) and now uses the secondary text token.
