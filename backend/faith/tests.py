@@ -59,3 +59,38 @@ class PassportTests(EventFixture):
         p = self.client_for(self.m_a1).get("/api/passport/").json()
         self.assertEqual((p["counts"]["event"], p["counts"]["temple"], p["counts"]["class"]), (1, 1, 1))
         self.assertEqual((p["service_hours"], p["places_visited"]), ("4.0", 1))
+
+
+class FamilyHistoryTests(EventFixture):
+    def test_tree_is_private_and_validated(self):
+        me, other = self.client_for(self.m_a1), self.client_for(self.m_a2)
+        r = me.put("/api/family/ancestors/2/", {"name": " Kwame Mensah ", "birth_year": 1950, "place": "Cape Coast"}, format="json")
+        self.assertEqual((r.status_code, r.json()["name"]), (200, "Kwame Mensah"))
+        # Editing the same spot updates it rather than adding a second person.
+        me.put("/api/family/ancestors/2/", {"name": "Kwame Mensah", "temple_done": True}, format="json")
+        mine = me.get("/api/family/").json()
+        self.assertEqual([(a["position"], a["temple_done"]) for a in mine["ancestors"]], [(2, True)])
+        self.assertEqual(mine["temple_done"], 1)
+        self.assertEqual(other.get("/api/family/").json()["ancestors"], [])
+        bad = [(1, {"name": "Me"}), (32, {"name": "Too far"}), (3, {"name": "  "}),
+               (3, {"name": "A", "birth_year": 1990, "death_year": 1980}), (3, {"name": "A", "birth_year": 3000})]
+        for pos, body in bad:
+            self.assertIn(me.put(f"/api/family/ancestors/{pos}/", body, format="json").status_code, (400, 404), (pos, body))
+        self.assertEqual(me.delete("/api/family/ancestors/2/").status_code, 204)
+        self.assertEqual(me.get("/api/family/").json()["ancestors"], [])
+
+    def test_log_totals_and_community(self):
+        a, b = self.client_for(self.m_a1), self.client_for(self.m_a2)
+        today = str(self.now.date())
+        self.assertEqual(a.post("/api/family/", {"date": today, "kind": "indexed", "count": 40}, format="json").status_code, 201)
+        a.post("/api/family/", {"date": today, "kind": "found", "count": 2}, format="json")
+        entry = b.post("/api/family/", {"date": today, "kind": "indexed", "count": 10, "note": "Ghana births"}, format="json").json()
+        self.assertEqual(a.post("/api/family/", {"date": str((self.now + timedelta(days=2)).date()), "kind": "found", "count": 1}, format="json").status_code, 400)
+        self.assertEqual(a.post("/api/family/", {"date": today, "kind": "bogus", "count": 1}, format="json").status_code, 400)
+        self.assertEqual(a.post("/api/family/", {"date": today, "kind": "found", "count": 0}, format="json").status_code, 400)
+        data = a.get("/api/family/").json()
+        self.assertEqual(data["totals"], {"indexed": 40, "found": 2, "temple": 0, "story": 0})
+        self.assertEqual((data["community"]["month"]["indexed"], data["community"]["members"]), (50, 2))
+        self.assertNotIn("Ghana births", str(data))  # other people's entries only show up as totals
+        self.assertEqual(a.delete(f"/api/family/log/{entry['id']}/").status_code, 404)
+        self.assertEqual(b.delete(f"/api/family/log/{entry['id']}/").status_code, 204)

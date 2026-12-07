@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import ServiceHours
+from .models import FamilyHistoryLog, ServiceHours
 
 
 @admin.register(ServiceHours)
@@ -8,3 +8,11 @@ class ServiceHoursAdmin(admin.ModelAdmin):
     list_display = ["user", "date", "hours", "status", "gathering_place"]
     list_filter = ["status", "gathering_place"]
     raw_id_fields = ["user", "event", "reviewed_by"]
+
+
+# Ancestor trees are private to each member and left out of the admin on purpose.
+@admin.register(FamilyHistoryLog)
+class FamilyHistoryLogAdmin(admin.ModelAdmin):
+    list_display = ["user", "date", "kind", "count", "gathering_place"]
+    list_filter = ["kind", "gathering_place"]
+    raw_id_fields = ["user"]

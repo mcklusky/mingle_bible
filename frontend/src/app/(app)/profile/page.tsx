@@ -156,6 +156,7 @@ export default function ProfilePage() {
       <div className="grid grid-cols-2 gap-2">
         <LinkButton variant="ghost" href="/passport">My Passport</LinkButton>
         <LinkButton variant="ghost" href="/service">Service hours</LinkButton>
+        <LinkButton variant="ghost" href="/family" className="col-span-2">Family history</LinkButton>
         <LinkButton variant="ghost" href="/career">Career hub</LinkButton>
         <LinkButton variant="ghost" href="/mentors">Mentors</LinkButton>
       </div>

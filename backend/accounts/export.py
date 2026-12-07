@@ -3,7 +3,7 @@ from django.utils import timezone
 
 from community.models import Comment, GroupMembership, Post, Reaction
 from events.models import CheckIn, Payment, Registration
-from faith.models import ServiceHours
+from faith.models import Ancestor, FamilyHistoryLog, ServiceHours
 from growth.models import Buddy, Business, MentorProfile, Mentorship
 from messaging.models import Connection, Message
 from learning.models import Attempt, Certificate, Enrollment, SessionAttendance
@@ -76,6 +76,8 @@ def export_data(user):
                              "status", "created_at", requester_name="requester__display_name", addressee_name="addressee__display_name"),
         "messages_sent": _rows(Message.objects.filter(sender=user), "text", "created_at"),
         "service_hours": _rows(ServiceHours.objects.filter(user=user), "date", "hours", "description", "status"),
+        "ancestors": _rows(Ancestor.objects.filter(user=user), "position", "name", "birth_year", "death_year", "place", "temple_done"),
+        "family_history_log": _rows(FamilyHistoryLog.objects.filter(user=user), "date", "kind", "count", "note"),
         "businesses": _rows(Business.objects.filter(owner=user), "name", "category", "description", "location", "contact_phone", "website", "status"),
         "mentor_profile": _rows(MentorProfile.objects.filter(user=user), "topics", "bio", "available", "status"),
         "mentorships": _rows(Mentorship.objects.filter(mentor=user) | Mentorship.objects.filter(mentee=user), "topic", "message", "status", "created_at",

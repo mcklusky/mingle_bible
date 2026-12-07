@@ -275,6 +275,17 @@ The four reaction buttons became one Facebook-style **Like** button with a react
 
 Verified in headless Chrome: desktop hover opens the tray, picking Love sets it, and tapping the main button removes it. A phone press-and-hold opens the tray without liking, and the tray stays open after release.
 
-## 050. Reaction tray art: Like and Love as colour badges
+## 050 — Reaction tray art: Like and Love as colour badges (2026-12-07)
 
 Like and Love render as filled badges (white thumb on blue, white heart on red, light top-to-bottom gradient), matching the Facebook tray the owner shared; the faces stay system emoji. The tray is packed tight with no gaps between emoji. The same art is used in the tray, on the reacted button (a filled thumb in fb blue for Like) and in the overlapping summary. We draw the two badges ourselves with lucide icons, with no copied Facebook artwork.
+
+## 051 — Family history (2026-12-07)
+
+PRD D lists family history activities. This builds two parts.
+- **Fan chart.** A private 5-generation tree (`faith.Ancestor`) stores each person by Ahnentafel number, from 2 (father) to 31. One row per spot is unique per user, and `PUT /api/family/ancestors/<n>/` adds or changes the person at that spot. The chart is a hand-drawn SVG half-fan with the father's side on the left. The two inner rings are labelled along the arc and the two outer rings outwards from the centre. Wedges holding someone whose temple work is done are tinted spark orange. Each wedge is a focusable button whose label names the relationship ("Father's mother's father"). It opens a native `<dialog>` editor, and the fan opens out once on load (respecting reduced motion).
+- **Work log.** `faith.FamilyHistoryLog` records indexed records, ancestors found, names taken to the temple and stories saved. Entries are self-reported and not reviewed, because they only feed the member's own totals and an anonymous "this month at your gathering place" card (totals and a member count, never names or notes).
+
+Privacy:
+- Trees are visible only to their owner and are left out of the Django admin.
+- Both models are included in "Download my data" and are deleted with the account (cascade).
+- We link out to FamilySearch for the actual research. There is no FamilySearch integration.

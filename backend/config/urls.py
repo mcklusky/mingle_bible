@@ -10,7 +10,7 @@ from accounts import views as accounts
 from community.groups import GroupViewSet
 from community.views import CommentDetail, PostViewSet
 from events.views import EventReportList, EventViewSet
-from faith import views as faith
+from faith import family, views as faith
 from growth import belonging
 from org.analytics import Analytics
 from assist.views import StudyHelper
@@ -91,6 +91,9 @@ urlpatterns = [
     path("api/service-hours/review/", faith.HoursReview.as_view()),
     path("api/service-hours/<uuid:pk>/", faith.HoursReview.as_view()),
     path("api/passport/", faith.Passport.as_view()),
+    path("api/family/", family.FamilyHistory.as_view()),
+    path("api/family/log/<uuid:pk>/", family.FamilyLogEntry.as_view()),
+    path("api/family/ancestors/<int:position>/", family.AncestorSlot.as_view()),
     path("api/opportunities/", growth.Opportunities.as_view()),
     path("api/opportunities/<uuid:pk>/", growth.OpportunityDetail.as_view()),
     path("api/businesses/", growth.Businesses.as_view()),
