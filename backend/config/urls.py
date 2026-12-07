@@ -12,6 +12,7 @@ from community.groups import GroupViewSet
 from community.views import CommentDetail, PostViewSet
 from events.views import EventReportList, EventViewSet
 from faith import views as faith
+from growth import views as growth
 from learning import views as learning
 from messaging import views as messaging
 from moderation import views as moderation
@@ -75,6 +76,15 @@ urlpatterns = [
     path("api/service-hours/review/", faith.HoursReview.as_view()),
     path("api/service-hours/<uuid:pk>/", faith.HoursReview.as_view()),
     path("api/passport/", faith.Passport.as_view()),
+    path("api/opportunities/", growth.Opportunities.as_view()),
+    path("api/opportunities/<uuid:pk>/", growth.OpportunityDetail.as_view()),
+    path("api/businesses/", growth.Businesses.as_view()),
+    path("api/businesses/<uuid:pk>/", growth.BusinessDetail.as_view()),
+    path("api/mentors/", growth.Mentors.as_view()),
+    path("api/mentorships/", growth.Mentorships.as_view()),
+    path("api/mentorships/<uuid:pk>/", growth.MentorshipDetail.as_view()),
+    path("api/listings/review/", growth.ListingReview.as_view()),
+    path("api/listings/<str:kind>/<uuid:pk>/", growth.ListingReview.as_view()),
     path("api/rota/", learning.MyRota.as_view()),
     path("api/me/certificates/", learning.MyCertificates.as_view()),
     path("api/certificates/<str:code>/", learning.VerifyCertificate.as_view()),

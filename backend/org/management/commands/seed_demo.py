@@ -91,6 +91,14 @@ class Command(BaseCommand):
 
         from messaging.models import Connection
 
+        from growth.models import Business, MentorProfile, Opportunity
+        Opportunity.objects.get_or_create(title="Graduate trainee programme", gathering_place=gp, defaults=dict(
+            kind="job", organisation="Accra logistics firm", description="12-month rotation for recent graduates. Apply with CV.",
+            location="Tema", created_by=leader))
+        MentorProfile.objects.get_or_create(user=leader, defaults=dict(
+            topics="Careers, Mission prep, Study", bio="Stake YSA leader and accountant.", gathering_place=gp, status="approved"))
+        Business.objects.get_or_create(owner=member, name="Ama's Kitchen", defaults=dict(
+            category="Catering", description="Jollof and waakye for YSA events.", gathering_place=gp, status="approved"))
         Connection.objects.get_or_create(requester=leader, addressee=member, defaults={"status": Connection.Status.ACCEPTED})
 
         self.stdout.write(self.style.SUCCESS(f"Demo data ready. Leader login: {LEADER_PHONE}, member: +233200000003 (code is printed in the server log)."))

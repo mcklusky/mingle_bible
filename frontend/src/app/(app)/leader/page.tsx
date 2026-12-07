@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarPlus, ChevronRight, HeartHandshake, ShieldCheck, UserCheck } from "lucide-react";
+import { CalendarPlus, ChevronRight, HeartHandshake, ShieldCheck, Store, UserCheck } from "lucide-react";
 import Link from "next/link";
 
 import { useAuth } from "@/components/Providers";
@@ -27,6 +27,7 @@ export default function LeaderPage() {
   const approvals = useLoad<PendingMember[]>(can(me, "approve") ? "approvals" : null, () => api("/api/approvals/"));
   const queue = useLoad<ModQueue>(can(me, "moderate") ? "mod-queue" : null, () => api("/api/moderation/queue/"));
   const hours = useLoad<unknown[]>(can(me, "events") ? "hours-review" : null, () => api("/api/service-hours/review/"));
+  const listings = useLoad<{ businesses: unknown[]; mentors: unknown[] }>(can(me, "events") ? "listings-review" : null, () => api("/api/listings/review/"));
   const events = useLoad<ManagedEvent[]>(can(me, "events") ? "managed-events" : null, () => api("/api/reports/events/"));
 
   return (
@@ -39,6 +40,7 @@ export default function LeaderPage() {
             count={queue.data ? queue.data.reports.length + queue.data.pending_posts.length : undefined} />
         )}
         {can(me, "events") && <Tile href="/leader/service" icon={<HeartHandshake className="size-5" />} title="Service hours to approve" count={hours.data?.length} />}
+        {can(me, "events") && <Tile href="/leader/listings" icon={<Store className="size-5" />} title="Businesses and mentors to approve" count={listings.data ? listings.data.businesses.length + listings.data.mentors.length : undefined} />}
       </div>
 
       {can(me, "events") && (

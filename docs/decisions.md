@@ -137,3 +137,8 @@ The Twi and Ga strings are drafts written without a native speaker. They must be
 Service projects, temple trips and devotionals are `Event.kind` values, not new models, so registration, waitlist, QR check-in, reminders and CSV export all work unchanged. Temple trips add `pickup_points` (a list on the event); a registrant picks one, and it shows on the leader's list and the CSV ("transport").
 Service hours (`faith.ServiceHours`, 0.5–24 h per entry) are auto-approved when the person was checked in to the linked service project; otherwise a gathering-place event manager approves them under Leader tools → Service hours.
 The YSA Passport (`GET /api/passport/`) is computed on read from check-ins (by event kind), completed courses and approved service hours, so it can never drift from the records it summarises.
+
+## 030 — Career hub and mentorship (R3) (2026-12-07)
+
+New `growth` app. **Opportunities** (job, internship, scholarship, training, resource) are posted by event managers for a gathering place they manage and shown to every member until `closes_on`. The **member business directory** and **mentor profiles** are member-created but listed only after a leader of the owner's home gathering place approves them (Leader tools → Businesses and mentors); editing a listing's text sends it back for review. Members may list up to 3 businesses.
+**Mentorship:** a member asks an approved, available mentor (max 3 open requests). Accepting creates an accepted messaging `Connection`, so mentoring conversations use the existing messaging, blocking and reporting rules (decision 027) rather than a separate channel. Either side can end it. All of it is included in data export and removed on account deletion.

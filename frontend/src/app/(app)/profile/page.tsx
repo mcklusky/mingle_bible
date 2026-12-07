@@ -143,6 +143,8 @@ export default function ProfilePage() {
       <div className="grid grid-cols-2 gap-2">
         <LinkButton variant="ghost" href="/passport">My Passport</LinkButton>
         <LinkButton variant="ghost" href="/service">Service hours</LinkButton>
+        <LinkButton variant="ghost" href="/career">Career hub</LinkButton>
+        <LinkButton variant="ghost" href="/mentors">Mentors</LinkButton>
       </div>
       <LinkButton variant="ghost" href="/feedback" className="w-full">{t("sendFeedback")}</LinkButton>
       <Button variant="ghost" full busy={exporting} onClick={exportData}>
