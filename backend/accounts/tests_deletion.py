@@ -90,3 +90,26 @@ class AccountDeletionTests(EventFixture):
         r = self.client.delete("/api/me/", {"code": code}, content_type="application/json", HTTP_AUTHORIZATION=f"Bearer {access}")
         self.assertEqual(r.status_code, 204)
         self.assertEqual(self.client.get("/api/me/", HTTP_AUTHORIZATION=f"Bearer {access}").status_code, 401)
+
+
+class DataExportTests(EventFixture):
+    def test_export_has_my_data_only(self):
+        u = self.m_a1
+        u.first_name, u.qr_token = "Ama", "secret-token"
+        u.save()
+        ev = self.event()
+        Registration.objects.create(event=ev, user=u, status=R.CONFIRMED)
+        Post.objects.create(author=u, feed_type="gathering_place", feed_id=self.gp.id, text="mine")
+        Post.objects.create(author=self.m_a2, feed_type="gathering_place", feed_id=self.gp.id, text="theirs")
+        r = self.client_for(u).get("/api/me/export/")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("attachment;", r["Content-Disposition"])
+        data = r.json()
+        self.assertEqual(data["profile"]["first_name"], "Ama")
+        self.assertEqual([p["text"] for p in data["posts"]], ["mine"])
+        self.assertEqual(data["registrations"][0]["event_title"], "YSA Devotional")
+        self.assertNotIn("secret-token", r.content.decode())
+        self.assertTrue(AuditLog.objects.filter(action="data_exported").exists())
+
+    def test_needs_login(self):
+        self.assertEqual(self.client.get("/api/me/export/").status_code, 401)

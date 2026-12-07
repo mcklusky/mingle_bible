@@ -1,0 +1,53 @@
+from django.db.models import F
+from django.utils import timezone
+
+from community.models import Comment, GroupMembership, Post, Reaction
+from events.models import CheckIn, Registration
+from moderation.models import Feedback, Report
+
+
+def _rows(qs, *fields, **renamed):
+    """values() rows; renamed maps an output key to a lookup, e.g. event_title="event__title"."""
+    return list(qs.values(*fields, **{k: F(v) for k, v in renamed.items()}))
+
+
+def export_data(user):
+    """Everything we hold about the user (07-Safety §7). Leaves out the QR token and other people's personal data."""
+    profile = {
+        "phone": user.phone,
+        "email": user.email,
+        "first_name": user.first_name,
+        "last_name": user.last_name,
+        "display_name": user.display_name,
+        "bio": user.bio,
+        "photo": user.photo.url if user.photo else None,
+        "date_of_birth": user.date_of_birth,
+        "terms_accepted_at": user.terms_accepted_at,
+        "membership_type": user.membership_type,
+        "ward": user.ward.name if user.ward else None,
+        "home_gathering_place": user.home_gathering_place.name if user.home_gathering_place else None,
+        "status": user.status,
+        "interests": list(user.interests.values_list("name", flat=True)),
+        "privacy_show_phone": user.privacy_show_phone,
+        "wants_to_learn_more": user.wants_to_learn_more,
+        "joined_at": user.created_at,
+    }
+    posts = list(Post.objects.filter(author=user).prefetch_related("images").order_by("created_at"))
+    return {
+        "exported_at": timezone.now(),
+        "profile": profile,
+        "registrations": _rows(Registration.objects.filter(user=user).order_by("created_at"),
+                               "status", "created_at", event_title="event__title", event_starts_at="event__starts_at"),
+        "check_ins": _rows(CheckIn.objects.filter(user=user).order_by("checked_in_at"),
+                           "checked_in_at", "method", event_title="event__title"),
+        "groups": _rows(GroupMembership.objects.filter(user=user), "role", "created_at", group_name="group__name"),
+        "posts": [
+            {"id": p.id, "feed_type": p.feed_type, "text": p.text, "status": p.status, "created_at": p.created_at,
+             "images": [i.file.url for i in p.images.all()]}
+            for p in posts
+        ],
+        "comments": _rows(Comment.objects.filter(author=user).order_by("created_at"), "post_id", "text", "status", "created_at"),
+        "reactions": _rows(Reaction.objects.filter(user=user), "post_id", "type", "created_at"),
+        "reports_filed": _rows(Report.objects.filter(reporter=user), "target_type", "reason", "text", "status", "created_at"),
+        "feedback": _rows(Feedback.objects.filter(user=user), "message", "created_at"),
+    }

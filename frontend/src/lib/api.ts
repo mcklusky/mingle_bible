@@ -108,7 +108,8 @@ export async function api<T = unknown>(path: string, opts: Options = {}, retried
 
 /** Fetch a file with the user's token and hand it to the browser as a download. */
 export async function download(path: string, filename: string) {
-  const blob = await api<Blob>(path);
+  const data = await api<unknown>(path);
+  const blob = data instanceof Blob ? data : new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = Object.assign(document.createElement("a"), { href: url, download: filename });
   a.click();

@@ -1,12 +1,12 @@
 "use client";
 
-import { Camera, LogOut } from "lucide-react";
+import { Camera, Download, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
 import { useAuth } from "@/components/Providers";
 import { Avatar, Button, Card, Field, inputClass, LinkButton, Notice, PageTitle } from "@/components/ui";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, download } from "@/lib/api";
 import { hasLeaderTools } from "@/lib/roles";
 import type { Me } from "@/lib/types";
 
@@ -30,6 +30,7 @@ export default function ProfilePage() {
   const [busy, setBusy] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
+  const [exporting, setExporting] = useState(false);
 
   if (!me) return null;
 
@@ -47,6 +48,18 @@ export default function ProfilePage() {
       }
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function exportData() {
+    setExporting(true);
+    setErrors({});
+    try {
+      await download("/api/me/export/", "mingle-bible-my-data.json");
+    } catch (err) {
+      setErrors({ export: err instanceof ApiError ? err.message : "Download failed." });
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -113,6 +126,10 @@ export default function ProfilePage() {
 
       {hasLeaderTools(me) && <LinkButton variant="navy" href="/leader" className="w-full">Leader tools</LinkButton>}
       <LinkButton variant="ghost" href="/feedback" className="w-full">Send feedback</LinkButton>
+      <Button variant="ghost" full busy={exporting} onClick={exportData}>
+        <Download className="size-4" aria-hidden /> Download my data
+      </Button>
+      {errors.export && <Notice tone="warn">{errors.export}</Notice>}
       <Button variant="danger" full onClick={() => { signOut(); router.replace("/login"); }}>
         <LogOut className="size-4" aria-hidden /> Log out
       </Button>

@@ -1,5 +1,6 @@
 from django.db import transaction
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.generics import ListAPIView
 from rest_framework.parsers import MultiPartParser
@@ -14,6 +15,7 @@ from notifications import triggers
 
 from . import otp, qr
 from .deletion import delete_account
+from .export import export_data
 from .models import Interest, MemberApproval, User
 from .permissions import IsOnboarded, approvable_wards
 from .serializers import (
@@ -91,6 +93,16 @@ class MeView(APIView):
         audit(request, "account_deleted", request.user)
         delete_account(request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class MeExportView(APIView):
+    """GET: all my data as a JSON file."""
+
+    def get(self, request):
+        audit(request, "data_exported", request.user)
+        response = Response(export_data(request.user))
+        response["Content-Disposition"] = f'attachment; filename="mingle-bible-my-data-{timezone.localdate()}.json"'
+        return response
 
 
 class MePhotoView(APIView):
