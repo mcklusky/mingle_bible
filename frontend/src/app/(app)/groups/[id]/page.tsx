@@ -7,7 +7,7 @@ import { useState } from "react";
 
 import { Feed } from "@/components/Feed";
 import { useAuth } from "@/components/Providers";
-import { Button, Card, ErrorState, Notice, Spinner } from "@/components/ui";
+import { Button, Card, ErrorState, LinkButton, Notice, Spinner } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import type { Group } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
@@ -48,9 +48,12 @@ export default function GroupPage() {
         <h1 className="font-display text-2xl font-extrabold">{g.name}</h1>
         <p className="text-sm text-slate">{g.gathering_place_name} · {g.member_count} {g.member_count === 1 ? "member" : "members"}</p>
         {g.description && <p className="whitespace-pre-line text-slate">{g.description}</p>}
-        {(g.my_role || canJoin) && (
-          <Button variant={g.my_role ? "ghost" : "primary"} busy={busy} onClick={toggle}>{g.my_role ? "Leave group" : "Join group"}</Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {(g.my_role || canJoin) && (
+            <Button variant={g.my_role ? "ghost" : "primary"} busy={busy} onClick={toggle}>{g.my_role ? "Leave group" : "Join group"}</Button>
+          )}
+          {g.can_manage && <LinkButton variant="navy" href={`/groups/${g.id}/manage`}>Manage group</LinkButton>}
+        </div>
         {error && <Notice tone="warn">{error}</Notice>}
       </Card>
       {g.my_role || g.can_manage ? (
