@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from accounts.models import Interest, RoleAssignment, User
 from community.models import Group
-from events.models import Event
+from events.models import Event, Registration
 from org.models import Country, GatheringPlace, Region, Stake, Ward
 
 LEADER_PHONE = "+233200000001"
@@ -36,6 +36,18 @@ class Command(BaseCommand):
             terms_accepted_at=timezone.now(),
         ))
         RoleAssignment.objects.get_or_create(user=leader, role="gp_admin", scope_type="gathering_place", scope_id=gp.id)
+        RoleAssignment.objects.get_or_create(user=leader, role="stake_leader", scope_type="stake", scope_id=stake.id)
+        # Someone waiting for approval, and a member to register and check in.
+        User.objects.get_or_create(phone="+233200000002", defaults=dict(
+            first_name="Kofi", last_name="Owusu", display_name="Kofi Owusu", status=User.Status.PENDING,
+            membership_type="member", ward=osu, home_gathering_place=gp, date_of_birth=date(2000, 1, 9),
+            terms_accepted_at=timezone.now(),
+        ))
+        member, _ = User.objects.get_or_create(phone="+233200000003", defaults=dict(
+            first_name="Esi", last_name="Boateng", display_name="Esi Boateng", status=User.Status.ACTIVE,
+            membership_type="member", ward=osu, home_gathering_place=gp, date_of_birth=date(1999, 7, 21),
+            terms_accepted_at=timezone.now(),
+        ))
 
         start = (timezone.now() + timedelta(days=5)).replace(hour=16, minute=0, second=0, microsecond=0)
         Event.objects.get_or_create(title="YSA Games Night", gathering_place=gp, defaults=dict(
@@ -43,7 +55,13 @@ class Command(BaseCommand):
             starts_at=start, ends_at=start + timedelta(hours=3), venue_name="Gathering place hall", capacity=40,
             status=Event.Status.PUBLISHED, created_by=leader, cost_text="Free",
         ))
+        soon = timezone.now() + timedelta(minutes=30)  # check-in is open now, for trying the scanner
+        tonight, _ = Event.objects.get_or_create(title="Devotional tonight", gathering_place=gp, defaults=dict(
+            description="Short devotional and refreshments.", audience_scope="gathering_place", audience_scope_id=gp.id,
+            starts_at=soon, ends_at=soon + timedelta(hours=2), status=Event.Status.PUBLISHED, created_by=leader,
+        ))
+        Registration.objects.get_or_create(event=tonight, user=member, defaults={"status": Registration.Status.CONFIRMED})
         for name, about in [("Choir", "Sing with us on Sundays."), ("Football", "Saturday morning games.")]:
             Group.objects.get_or_create(gathering_place=gp, name=name, defaults={"description": about, "created_by": leader})
 
-        self.stdout.write(self.style.SUCCESS(f"Demo data ready. Leader login: {LEADER_PHONE} (code is printed in the server log)."))
+        self.stdout.write(self.style.SUCCESS(f"Demo data ready. Leader login: {LEADER_PHONE}, member: +233200000003 (code is printed in the server log)."))

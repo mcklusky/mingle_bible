@@ -1,8 +1,23 @@
 import type { Me } from "./types";
 
-const LEADER_ROLES = ["ward_rep", "gp_admin", "stake_leader", "national_admin"];
+// Mirrors the backend role maps (accounts/permissions.py). UI hints only: the API decides what is allowed.
+const POWERS = {
+  approve: ["ward_rep", "stake_leader", "national_admin"],
+  events: ["ward_rep", "gp_admin", "stake_leader", "national_admin"],
+  moderate: ["gp_admin", "stake_leader", "moderator", "national_admin"],
+  suspend: ["stake_leader", "moderator", "national_admin"],
+} as const;
 
-/** UI hint only: shows leader controls. The API decides what is actually allowed. */
+export type Power = keyof typeof POWERS;
+
+export function can(me: Me | null, power: Power) {
+  return !!me && me.status === "active" && me.roles.some((r) => (POWERS[power] as readonly string[]).includes(r.role));
+}
+
 export function isLeader(me: Me | null) {
-  return !!me?.roles.some((r) => LEADER_ROLES.includes(r.role)) && me.status === "active";
+  return can(me, "events");
+}
+
+export function hasLeaderTools(me: Me | null) {
+  return (Object.keys(POWERS) as Power[]).some((p) => can(me, p));
 }

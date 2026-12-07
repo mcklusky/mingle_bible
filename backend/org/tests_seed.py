@@ -15,4 +15,4 @@ class SeedDemoTests(TestCase):
     def test_runs_twice_without_duplicates(self):
         call_command("seed_demo", stdout=StringIO())
         call_command("seed_demo", stdout=StringIO())
-        self.assertEqual(Event.objects.count(), 1)
+        self.assertEqual(Event.objects.count(), 2)

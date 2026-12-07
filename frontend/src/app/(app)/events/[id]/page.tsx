@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 
 import { useAuth } from "@/components/Providers";
-import { Button, Card, ErrorState, Notice, Spinner } from "@/components/ui";
+import { Button, Card, ErrorState, LinkButton, Notice, Spinner } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { eventWhen } from "@/lib/format";
 import type { Event, RegistrationStatus } from "@/lib/types";
@@ -92,6 +92,7 @@ export default function EventPage() {
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
 
       <div className="space-y-2">
+        {e.can_manage && <LinkButton variant="navy" href={`/leader/events/${e.id}`} className="w-full">Manage event</LinkButton>}
         {registered ? (
           <>
             <Notice>{RESULT[e.my_registration!]}</Notice>

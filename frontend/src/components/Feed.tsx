@@ -19,7 +19,7 @@ const REACTIONS: { type: ReactionType; emoji: string; label: string }[] = [
   { type: "celebrate", emoji: "🎉", label: "Celebrate" },
 ];
 
-const REPORT_REASONS = [
+export const REPORT_REASONS = [
   ["inappropriate", "Inappropriate language or images"],
   ["harassment", "Harassment or bullying"],
   ["dating", "Dating or romantic requests"],

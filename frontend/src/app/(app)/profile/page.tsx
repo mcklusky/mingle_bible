@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
 import { useAuth } from "@/components/Providers";
-import { Avatar, Button, Card, Field, inputClass, Notice, PageTitle } from "@/components/ui";
+import { Avatar, Button, Card, Field, inputClass, LinkButton, Notice, PageTitle } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
+import { hasLeaderTools } from "@/lib/roles";
 import type { Me } from "@/lib/types";
 
 const STATUS: Record<Me["status"], string> = {
@@ -110,6 +111,7 @@ export default function ProfilePage() {
         </form>
       </Card>
 
+      {hasLeaderTools(me) && <LinkButton variant="navy" href="/leader" className="w-full">Leader tools</LinkButton>}
       <Button variant="danger" full onClick={() => { signOut(); router.replace("/login"); }}>
         <LogOut className="size-4" aria-hidden /> Log out
       </Button>

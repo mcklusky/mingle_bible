@@ -74,3 +74,14 @@ def content_hidden(obj, reason, reporter_ids):
 def report_dismissed(report):
     notify([report.reporter], T.REPORT_OUTCOME, "Thanks for your report",
            "We reviewed it and it doesn't break the community guidelines.", "")
+
+
+ACCOUNT_TEXT = {
+    "warn": "You've received a warning",
+    "suspend": "Your account is suspended",
+    "reinstate": "Your account is back to normal",
+}
+
+
+def account_action(user, action, reason):
+    notify([user], T.ACCOUNT, ACCOUNT_TEXT[action], reason, "/guidelines")

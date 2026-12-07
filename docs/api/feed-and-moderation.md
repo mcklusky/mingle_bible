@@ -40,6 +40,18 @@ Reasons: `inappropriate, harassment, dating, personal_info, spam, impersonation,
 
 `hide`: from visible or pending_review → hidden, and closes all open reports on it as `actioned`. `restore`: hidden → visible. `approve`: pending_review → visible. Any other change is refused with `409`. Every action is written to the audit log.
 
+## Warn, suspend, reinstate users
+`POST /api/moderation/users/<user_id>/` `{action: warn|suspend|reinstate, reason}` → `{id, status}`
+
+| Action | From | To | Who |
+|---|---|---|---|
+| `warn` | active, limited | limited (posts need review again) | gathering place admin, stake YSA leader, moderator, national admin |
+| `suspend` | active, limited | suspended (can log in, can't post or register) | stake YSA leader, moderator, national admin |
+| `reinstate` | limited (warned member), suspended | active for members, limited for friends | as warn; lifting a suspension needs suspend rights |
+
+Only ordinary users whose ward or home gathering place is in the caller's moderation scope; leaders (anyone with an active role) and the caller themselves give `404`. `reason` is required for warn and suspend and is sent to the person as a notification. Wrong state: `409`. Suspend without suspend rights: `403`. Every action is audited (`user_warn`, `user_suspend`, `user_reinstate`).
+Suspensions have no end date yet: lift them with `reinstate`.
+
 ## Announcements and pinning
 - `POST /api/posts/` with `"is_announcement": true` — only for leaders who manage the feed (same scope as creating events there) and group admins in their group. Never goes to review. `403` otherwise.
 - `POST /api/posts/<id>/pin/` `{pinned: true|false}` — same people. `404` otherwise.

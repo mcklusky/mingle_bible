@@ -6,9 +6,9 @@ import Link from "next/link";
 import { EventCard } from "@/components/EventCard";
 import { Feed } from "@/components/Feed";
 import { useAuth } from "@/components/Providers";
-import { Notice, Spinner } from "@/components/ui";
+import { LinkButton, Notice, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
-import { isLeader } from "@/lib/roles";
+import { hasLeaderTools, isLeader } from "@/lib/roles";
 import type { CountPage, Event } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 
@@ -33,6 +33,7 @@ export default function HomePage() {
         </Notice>
       )}
       {me.status === "suspended" && <Notice tone="warn">Your account can&apos;t post or register right now. Speak to a leader.</Notice>}
+      {hasLeaderTools(me) && <LinkButton variant="navy" href="/leader" className="w-full">Leader tools</LinkButton>}
 
       <section aria-labelledby="my-events">
         <div className="mb-2 flex items-center justify-between">

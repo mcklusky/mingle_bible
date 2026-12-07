@@ -201,3 +201,27 @@ class RegistrationTests(EventFixture):
         self.reg(self.m_a2, e)
         rows = self.client_for(self.gp_admin).get(f"/api/events/{e.id}/registrations/").json()
         self.assertEqual([r["phone"] for r in rows], [None, self.m_a2.phone])  # ordered by registration time
+
+
+class AudienceOptionsTests(EventFixture):
+    def options(self, user):
+        r = self.client_for(user).get("/api/events/audiences/")
+        self.assertEqual(r.status_code, 200, r.content)
+        d = r.json()
+        return {(a["audience"], a["id"]) for a in d["audiences"]}, {g["id"] for g in d["gathering_places"]}
+
+    def test_ward_rep_gets_their_ward_and_places_serving_it(self):
+        audiences, places = self.options(self.rep_a1)
+        self.assertEqual(audiences, {("ward", str(self.a1.id))})
+        self.assertEqual(places, {str(self.gp.id)})
+
+    def test_member_gets_nothing(self):
+        self.assertEqual(self.options(self.m_a1), (set(), set()))
+
+    def test_stake_leader_and_national(self):
+        audiences, _ = self.options(self.stake_leader)
+        self.assertIn(("stake", str(self.stake_a.id)), audiences)
+        self.assertIn(("ward", str(self.a2.id)), audiences)
+        self.assertNotIn(("ward", str(self.b1.id)), audiences)
+        audiences, _ = self.options(self.national)
+        self.assertIn(("national", str(self.gh.id)), audiences)

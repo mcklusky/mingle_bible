@@ -22,6 +22,12 @@ MODERATOR_ROLES = {
     Role.MODERATOR: (Scope.GATHERING_PLACE, Scope.STAKE),
     Role.NATIONAL_ADMIN: Scope.COUNTRY,
 }
+# Suspend users (03-Roles): not gathering place admins.
+SUSPENDER_ROLES = {
+    Role.STAKE_LEADER: Scope.STAKE,
+    Role.MODERATOR: (Scope.GATHERING_PLACE, Scope.STAKE),
+    Role.NATIONAL_ADMIN: Scope.COUNTRY,
+}
 EVENT_MANAGER_ROLES = {
     Role.WARD_REP: Scope.WARD,
     Role.GP_ADMIN: Scope.GATHERING_PLACE,
@@ -65,6 +71,16 @@ def scoped_places(user, role_map):
         ).distinct(),
         "national": Country.objects.filter(id__in=countries),
     }
+
+
+def users_in_scope(user, role_map):
+    """Ordinary users (no active leader role) whose ward or home gathering place the user's roles cover."""
+    places = scoped_places(user, role_map)
+    leaders = RoleAssignment.objects.filter(active=True).values("user_id")
+    return (
+        User.objects.filter(Q(ward__in=places["ward"]) | Q(home_gathering_place__in=places["gathering_place"]))
+        .exclude(pk=user.pk).exclude(pk__in=leaders).distinct()
+    )
 
 
 def approvable_wards(user):

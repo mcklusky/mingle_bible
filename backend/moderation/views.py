@@ -7,7 +7,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.permissions import IsOnboarded
+from accounts.models import User
+from accounts.permissions import MODERATOR_ROLES, SUSPENDER_ROLES, IsOnboarded, users_in_scope
 from community import rules as community
 from community.models import Comment, ContentStatus, Post
 
@@ -158,3 +159,47 @@ class DismissReport(APIView):
             audit(request, "report_dismissed", report, outcome=outcome)
             triggers.report_dismissed(report)
         return Response(ReportSerializer(report).data)
+
+
+class UserActionSerializer(serializers.Serializer):
+    action = serializers.ChoiceField(choices=["warn", "suspend", "reinstate"])
+    reason = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
+
+
+S = User.Status
+
+
+class UserAction(APIView):
+    """POST /api/moderation/users/<id>/ {action: warn|suspend|reinstate, reason}
+
+    warn: active/limited -> limited (posts need review again). suspend: -> suspended.
+    reinstate: back to active (members) or limited (friends).
+    shortcut: suspensions have no end date (lift with reinstate); add 7/30-day expiry in notify_tick when asked for.
+    """
+
+    permission_classes = [IsAuthenticated, IsOnboarded]
+
+    def post(self, request, user_id):
+        s = UserActionSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        action, reason = s.validated_data["action"], s.validated_data["reason"].strip()
+        if action != "reinstate" and not reason:
+            return Response({"reason": ["Say why. The person will see this."]}, status=400)
+        with transaction.atomic():
+            get_object_or_404(users_in_scope(request.user, MODERATOR_ROLES), pk=user_id)
+            member = User.objects.select_for_update().get(pk=user_id)  # Postgres can't lock a DISTINCT query
+            needs_suspend_power = action == "suspend" or member.status == S.SUSPENDED
+            if needs_suspend_power and not users_in_scope(request.user, SUSPENDER_ROLES).filter(pk=member.pk).exists():
+                return Response({"detail": "Only stake leaders and moderators can suspend or lift a suspension."},
+                                status=status.HTTP_403_FORBIDDEN)
+            normal = S.ACTIVE if member.membership_type == User.Membership.MEMBER else S.LIMITED
+            new_status = {"warn": S.LIMITED, "suspend": S.SUSPENDED, "reinstate": normal}[action]
+            allowed_from = {"warn": (S.ACTIVE, S.LIMITED), "suspend": (S.ACTIVE, S.LIMITED), "reinstate": (S.LIMITED, S.SUSPENDED)}[action]
+            if member.status not in allowed_from or (action == "reinstate" and member.status == normal):
+                return Response({"detail": f"Can't {action} an account that is {member.status}."}, status=status.HTTP_409_CONFLICT)
+            old = member.status
+            member.status = new_status
+            member.save(update_fields=["status", "updated_at"])
+            audit(request, f"user_{action}", member, reason=reason, old_status=old)
+            triggers.account_action(member, action, reason)
+        return Response({"id": str(member.pk), "status": member.status})

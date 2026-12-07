@@ -11,7 +11,7 @@ npm run dev          # http://localhost:3000, proxies /api and /media to API_ORI
 npm run lint && npm run build
 ```
 
-For a quick local login: `DJANGO_DEBUG=1 manage.py seed_demo` creates a stake, gathering place, event, groups and a leader (+233200000001); the OTP code appears in the Django log. The service worker only registers in production builds (`npm run build && npm start`).
+For a quick local login: `DJANGO_DEBUG=1 manage.py seed_demo` creates a stake, gathering place, event, groups and a leader (+233200000001); the OTP code appears in the Django log. It also adds a pending member (+233200000002), a member (+233200000003) and an event starting in 30 minutes for trying the scanner. The service worker only registers in production builds (`npm run build && npm start`).
 
 ## Backend (Django + DRF)
 
@@ -45,6 +45,7 @@ In dev, OTP codes are written to the server log instead of sent by SMS.
 | `POST /api/approvals/<user_id>/` `{decision, reason}` | Approve or reject (reason required to reject) |
 | `GET /api/events/` | Upcoming events I can see, 20 per page (`?from=&to=` YYYY-MM-DD, `?mine=1`, `?audience=ward\|stake\|gathering_place\|national`) |
 | `POST /api/events/`, `PATCH /api/events/<id>/` | Create / edit (leaders, in scope; `status` draft or published) |
+| `GET /api/events/audiences/` | Leader: audiences and gathering places the caller can create events for |
 | `POST /api/events/<id>/cancel/`, `PUT .../cover/` | Cancel; upload cover image (1200 px WebP) |
 | `POST /api/events/<id>/register/`, `.../unregister/` | Register (confirmed, pending or waitlist) / cancel |
 | `GET /api/events/<id>/registrations/?status=` | Leader: who registered |

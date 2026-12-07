@@ -79,3 +79,9 @@ Next.js 16 App Router, client-rendered behind auth (the signed-in area is a Susp
 Tokens are kept in localStorage (`mb.access`, `mb.refresh`) with a 15-minute access token. This is open to XSS token theft; we accept it for the pilot because the app renders no user HTML, and plan to move the refresh token to an httpOnly cookie before public launch.
 Hand-written service worker (`public/sw.js`), no Workbox: never caches `/api`, cache-first for static assets and images, network-first for pages with an offline page. The QR payload is cached on the device and drawn locally, so My QR works offline. Push messages are shown by the same worker.
 Not built yet: leader screens (approvals, event editor, scanner, registrations, reports, moderation queue, group admin), account deletion and data download.
+
+## 019 — Leader screens (2026-12-07)
+Leader tools live in the same app under `/leader`, shown when the user's roles allow (`lib/roles.ts` mirrors the backend role maps; the API still decides). Screens: approvals, events I run (numbers, registrations, approve/decline, CSV), create/edit/cancel event, scanner with manual check-in, moderation queue with warn/suspend.
+Scanner: built-in `BarcodeDetector` where the browser has it (Chrome on Android), otherwise `jsqr`, loaded only on those browsers. Check-in stays online-only: the server must decide each scan (duplicates, eligibility), so an offline queue would show false greens at the door. Manual check-in by name covers phones without signal.
+Warn/suspend added to the API (03-Roles matrix): warned members become `limited` so their posts need review again. Leaders cannot be warned or suspended through the app; that stays with national admins in Django admin.
+Not built yet: suspension end dates, group member management screens, offline check-in queue.

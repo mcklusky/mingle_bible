@@ -1,0 +1,138 @@
+"use client";
+
+import { ChevronLeft, Download, Pencil, ScanLine } from "lucide-react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useState } from "react";
+
+import { Button, Card, Chip, ErrorState, LinkButton, Notice, Spinner } from "@/components/ui";
+import { api, ApiError, download } from "@/lib/api";
+import { eventWhen } from "@/lib/format";
+import type { Event, EventReport, Registration, RegistrationStatus } from "@/lib/types";
+import { useLoad } from "@/lib/useLoad";
+
+const FILTERS: { label: string; status?: RegistrationStatus }[] = [
+  { label: "All" }, { label: "Waiting", status: "pending" }, { label: "Going", status: "confirmed" }, { label: "Waitlist", status: "waitlist" },
+];
+
+function Stat({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="rounded-2xl bg-mist p-3 text-center">
+      <p className="font-display text-2xl font-extrabold text-navy">{value}</p>
+      <p className="text-xs text-slate">{label}</p>
+    </div>
+  );
+}
+
+export default function ManageEventPage() {
+  const { id } = useParams<{ id: string }>();
+  const [filter, setFilter] = useState<RegistrationStatus | undefined>();
+  const ev = useLoad<Event>(`ev-${id}`, () => api(`/api/events/${id}/`));
+  const report = useLoad<EventReport>(`report-${id}`, () => api(`/api/events/${id}/report/`));
+  const regs = useLoad<Registration[]>(`regs-${id}-${filter}`, () => api(`/api/events/${id}/registrations/${filter ? `?status=${filter}` : ""}`));
+  const [msg, setMsg] = useState<{ tone: "info" | "warn"; text: string }>();
+  const [busy, setBusy] = useState<string>();
+
+  if ((ev.loading && !ev.data) || (report.loading && !report.data)) return <Spinner />;
+  if (ev.error || report.error) return <ErrorState error={(ev.error ?? report.error)!} onRetry={() => { ev.reload(); report.reload(); }} />;
+  const e = ev.data!;
+  const r = report.data!;
+
+  async function run(key: string, work: () => Promise<unknown>, done?: string) {
+    setBusy(key);
+    setMsg(undefined);
+    try {
+      await work();
+      if (done) setMsg({ tone: "info", text: done });
+      ev.reload(); report.reload(); regs.reload();
+    } catch (err) {
+      setMsg({ tone: "warn", text: err instanceof ApiError ? err.message : "That didn't work." });
+    } finally {
+      setBusy(undefined);
+    }
+  }
+
+  const decide = (reg: Registration, approve: boolean) =>
+    run(reg.id, () => api(`/api/events/${id}/registrations/${reg.id}/decision/`, { body: { approve } }));
+  const cancel = () => {
+    if (confirm(`Cancel ${e.title}? Everyone registered will be told.`)) run("cancel", () => api(`/api/events/${id}/cancel/`, { method: "POST" }), "Event cancelled.");
+  };
+  const exportCsv = () => run("csv", () => download(`/api/events/${id}/export/`, `attendance-${e.starts_at.slice(0, 10)}.csv`));
+  const editable = e.status === "draft" || e.status === "published";
+
+  return (
+    <div className="space-y-4">
+      <Link href="/leader" className="inline-flex min-h-11 items-center gap-1 font-semibold text-slate">
+        <ChevronLeft className="size-5" aria-hidden /> Leader tools
+      </Link>
+      <Card className="space-y-1">
+        <h1 className="font-display text-2xl font-extrabold">{e.title}</h1>
+        <p className="text-sm text-slate">{eventWhen(e.starts_at, e.ends_at)} · {e.venue_name || e.gathering_place_name}</p>
+        {e.status !== "published" && <p className="text-sm font-semibold text-orange-deep">{e.status === "draft" ? "Draft: only leaders can see it." : `This event is ${e.status}.`}</p>}
+        <Link href={`/events/${e.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-navy underline">See what members see</Link>
+      </Card>
+
+      {e.status === "published" && <LinkButton href={`/leader/events/${id}/scan`} className="w-full"><ScanLine className="size-5" aria-hidden /> Check people in</LinkButton>}
+
+      <section aria-labelledby="numbers" className="space-y-2">
+        <h2 id="numbers" className="font-display text-lg font-bold">Numbers</h2>
+        <div className="grid grid-cols-3 gap-2">
+          <Stat label="Going" value={r.registrations.confirmed} />
+          <Stat label="Checked in" value={r.checked_in.total} />
+          <Stat label="Attendance" value={r.attendance_rate === null ? "–" : `${Math.round(r.attendance_rate * 100)}%`} />
+          <Stat label="Members" value={r.confirmed.members} />
+          <Stat label="Friends" value={r.confirmed.friends} />
+          <Stat label="Waiting" value={r.registrations.pending + r.registrations.waitlist} />
+        </div>
+        {r.by_ward.length > 0 && (
+          <table className="w-full overflow-hidden rounded-2xl bg-white text-sm">
+            <caption className="sr-only">Attendance by ward</caption>
+            <thead className="bg-mist text-left text-slate"><tr><th className="p-2 font-semibold">Ward</th><th className="p-2 font-semibold">Going</th><th className="p-2 font-semibold">In</th></tr></thead>
+            <tbody>
+              {r.by_ward.map((w) => (
+                <tr key={w.ward ?? "friends"} className="border-t border-line"><td className="p-2">{w.ward ?? "Friends"}</td><td className="p-2">{w.confirmed}</td><td className="p-2">{w.checked_in}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+
+      <section aria-labelledby="people" className="space-y-3">
+        <h2 id="people" className="font-display text-lg font-bold">People</h2>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter registrations">
+          {FILTERS.map((f) => <Chip key={f.label} active={filter === f.status} onClick={() => setFilter(f.status)}>{f.label}</Chip>)}
+        </div>
+        {regs.loading && !regs.data ? <Spinner /> : regs.error ? <ErrorState error={regs.error} onRetry={regs.reload} /> : !regs.data?.length ? (
+          <p className="text-sm text-slate">No one here yet.</p>
+        ) : (
+          <ul className="divide-y divide-line rounded-[var(--radius-card)] bg-white">
+            {regs.data.map((g) => (
+              <li key={g.id} className="flex flex-wrap items-center gap-2 p-3">
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">{g.name}</p>
+                  <p className="text-xs text-slate">
+                    {g.membership_type === "friend" ? "Friend" : g.ward} · {g.status}{g.checked_in_at ? " · checked in" : ""}{g.phone ? ` · ${g.phone}` : ""}
+                  </p>
+                </div>
+                {g.status === "pending" && (
+                  <div className="flex gap-2">
+                    <Button busy={busy === g.id} onClick={() => decide(g, true)}>Approve</Button>
+                    <Button variant="ghost" disabled={busy === g.id} onClick={() => decide(g, false)}>Decline</Button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <div className="grid gap-2">
+        <Button variant="ghost" busy={busy === "csv"} onClick={exportCsv}><Download className="size-4" aria-hidden /> Download attendance (CSV)</Button>
+        {editable && <LinkButton variant="ghost" href={`/leader/events/${id}/edit`}><Pencil className="size-4" aria-hidden /> Edit event</LinkButton>}
+        {editable && <Button variant="danger" busy={busy === "cancel"} onClick={cancel}>Cancel event</Button>}
+      </div>
+    </div>
+  );
+}

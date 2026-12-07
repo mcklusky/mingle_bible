@@ -24,6 +24,7 @@ from accounts.qr import token_from_payload
 
 from . import reports, rules
 from .models import CheckIn, Event, Registration
+from org.models import GatheringPlace
 from .serializers import (
     CheckInMemberSerializer,
     CheckInSearchSerializer,
@@ -156,6 +157,24 @@ class EventViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.Re
         except rules.RegistrationError as e:
             return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         return Response({"status": Registration.Status.CANCELLED})
+
+    @action(detail=False, methods=["get"])
+    def audiences(self, request):
+        """GET /api/events/audiences/ — what the caller may create events for, and where they can be held."""
+        places = rules.managed_audiences(request.user)
+        audiences = [
+            {"audience": audience, "id": str(o.id), "name": o.name}
+            for audience, qs in places.items() for o in qs.order_by("name")
+        ]
+        venues = GatheringPlace.objects.filter(is_active=True)
+        if not places["national"].exists():
+            venues = venues.filter(
+                Q(id__in=places["gathering_place"].values("id"))
+                | Q(stakes__in=places["stake"].values("id"))
+                | Q(stakes__wards__in=places["ward"].values("id"))
+            )
+        return Response({"audiences": audiences,
+                         "gathering_places": [{"id": str(g.id), "name": g.name} for g in venues.distinct().order_by("name")]})
 
     @action(detail=True, methods=["get"])
     def registrations(self, request, pk=None):

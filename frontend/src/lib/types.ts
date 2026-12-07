@@ -109,3 +109,42 @@ export type Notification = {
   read_at: string | null;
   created_at: string;
 };
+
+export type PendingMember = {
+  id: UUID; first_name: string; last_name: string; display_name: string; photo: string | null;
+  phone: string; ward: string; stake: string; created_at: string;
+};
+
+export type Registration = {
+  id: UUID; status: RegistrationStatus; name: string; membership_type: "member" | "friend";
+  ward: string | null; phone: string | null; checked_in_at: string | null; created_at: string;
+};
+
+export type EventReport = {
+  event: { id: UUID; title: string; starts_at: string; status: Event["status"]; capacity: number | null };
+  registrations: Record<RegistrationStatus, number>;
+  confirmed: { members: number; friends: number };
+  checked_in: { members: number; friends: number; total: number; qr: number; manual: number };
+  attendance_rate: number | null;
+  by_ward: { ward: string | null; stake: string | null; confirmed: number; checked_in: number }[];
+};
+
+export type ManagedEvent = {
+  id: UUID; title: string; starts_at: string; status: Event["status"]; audience_scope: Event["audience_scope"];
+  confirmed: number; checked_in: number; attendance_rate: number | null;
+};
+
+export type CheckInMember = { id: UUID; display_name: string; photo: string | null; membership_type: string; ward: string | null };
+
+export type CheckInResult = {
+  result: "checked_in" | "already_checked_in" | "invalid_qr" | "not_registered" | "registration_not_confirmed" | "member_not_eligible" | "event_not_open";
+  detail: string; member?: CheckInMember; checked_in_at?: string; registration_status?: RegistrationStatus;
+};
+
+export type ModTarget = { id: UUID; text: string; status: Post["status"]; author: { id: UUID; display_name: string } };
+export type ModQueue = {
+  reports: { id: UUID; target_type: "post" | "comment"; target_id: UUID; reason: string; text: string; created_at: string; target: ModTarget }[];
+  pending_posts: ModTarget[];
+};
+
+export type AudienceOption = { audience: Event["audience_scope"]; id: UUID; name: string };

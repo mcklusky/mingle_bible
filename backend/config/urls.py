@@ -38,6 +38,7 @@ urlpatterns = [
     path("api/reports/", moderation.ReportCreate.as_view()),
     path("api/moderation/queue/", moderation.Queue.as_view()),
     path("api/moderation/reports/<uuid:report_id>/dismiss/", moderation.DismissReport.as_view()),
+    path("api/moderation/users/<uuid:user_id>/", moderation.UserAction.as_view()),
     path("api/moderation/<str:target_type>/<uuid:target_id>/", moderation.ContentAction.as_view()),
     path("api/notifications/", notifications.NotificationList.as_view()),
     path("api/notifications/read/", notifications.MarkRead.as_view()),

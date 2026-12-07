@@ -100,7 +100,17 @@ export async function api<T = unknown>(path: string, opts: Options = {}, retried
     return api<T>(path, opts, true);
   }
   if (r.status === 204) return undefined as T;
-  const data = r.headers.get("content-type")?.includes("json") ? await r.json() : null;
+  const json = r.headers.get("content-type")?.includes("json");
+  const data = json ? await r.json() : r.ok ? await r.blob() : null; // blob: file downloads such as CSV exports
   if (!r.ok) throw new ApiError(r.status, data);
   return data as T;
+}
+
+/** Fetch a file with the user's token and hand it to the browser as a download. */
+export async function download(path: string, filename: string) {
+  const blob = await api<Blob>(path);
+  const url = URL.createObjectURL(blob);
+  const a = Object.assign(document.createElement("a"), { href: url, download: filename });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
