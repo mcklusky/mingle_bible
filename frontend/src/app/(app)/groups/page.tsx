@@ -67,7 +67,7 @@ export default function GroupsPage() {
         <EmptyState icon={<Users className="size-8" />} title={mine ? "You haven't joined a group yet" : "No groups yet"}
           body={mine ? "Find one you like under All groups." : "Leaders will start groups like Choir, Football and Mission Prep."} />
       ) : (
-        <ul className="space-y-3">
+        <ul className="grid gap-3 md:grid-cols-2">
           {groups.data.map((g) => (
             <li key={g.id}>
               <Link href={`/groups/${g.id}`} className="flex items-center gap-4 rounded-[var(--radius-card)] bg-white p-4 shadow-[0_1px_2px_rgba(10,36,99,0.06)]">

@@ -1,10 +1,12 @@
 "use client";
 
-import { Bell, CalendarDays, Home, QrCode, User, Users } from "lucide-react";
+import { Bell, CalendarDays, Home, QrCode, ShieldCheck, User, Users } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
+
+import { hasLeaderTools } from "@/lib/roles";
 
 import { useAuth } from "./Providers";
 import { Spinner } from "./ui";
@@ -16,6 +18,8 @@ const TABS = [
   { href: "/groups", label: "Groups", Icon: Users },
   { href: "/profile", label: "Me", Icon: User },
 ];
+
+const WIDE = ["/", "/events", "/groups", "/leader"];
 
 /** Signed-in area: redirects to login/onboarding, then shows the navy top bar and bottom tabs. */
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -33,20 +37,54 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
+  const side = [
+    ...TABS.slice(0, 4),
+    { href: "/notifications", label: "Notifications", Icon: Bell },
+    TABS[4],
+    ...(hasLeaderTools(me) ? [{ href: "/leader", label: "Leader tools", Icon: ShieldCheck }] : []),
+  ];
+
   return (
-    <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
-      <header className="sticky top-0 z-20 flex items-center justify-between bg-navy px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-        <Link href="/" aria-label="Mingle Bible home">
-          <Image src="/logo-white.webp" alt="Mingle Bible" width={120} height={53} priority />
+    <div className="min-h-dvh md:flex">
+      {/* Tablet and desktop: side navigation instead of the bottom tabs. */}
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-6 bg-navy px-4 py-6 md:flex">
+        <Link href="/" aria-label="Mingle Bible home" className="px-2">
+          <Image src="/logo-white.webp" alt="Mingle Bible" width={140} height={62} priority />
         </Link>
-        <Link href="/notifications" className="grid size-11 place-items-center rounded-full text-white hover:bg-white/10" aria-label="Notifications">
-          <Bell className="size-6" aria-hidden />
-        </Link>
-      </header>
+        <nav aria-label="Main">
+          <ul className="space-y-1">
+            {side.map(({ href, label, Icon }) => (
+              <li key={href}>
+                <Link
+                  href={href}
+                  aria-current={active(href) ? "page" : undefined}
+                  className={`flex min-h-11 items-center gap-3 rounded-full px-4 font-semibold transition ${active(href) ? "bg-orange text-navy" : "text-white/85 hover:bg-white/10"}`}
+                >
+                  <Icon className="size-5" aria-hidden /> {label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </aside>
 
-      <main className="flex-1 px-4 pb-28 pt-4">{children}</main>
+      <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col md:max-w-5xl">
+        <header className="sticky top-0 z-20 flex items-center justify-between bg-navy px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:hidden">
+          <Link href="/" aria-label="Mingle Bible home">
+            <Image src="/logo-white.webp" alt="Mingle Bible" width={120} height={53} priority />
+          </Link>
+          <Link href="/notifications" className="grid size-11 place-items-center rounded-full text-white hover:bg-white/10" aria-label="Notifications">
+            <Bell className="size-6" aria-hidden />
+          </Link>
+        </header>
 
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-xl border-t border-line bg-white pb-[env(safe-area-inset-bottom)]">
+        <main className="flex-1 px-4 pb-28 pt-4 md:px-8 md:pb-10 md:pt-8">
+          {/* Lists use the full width on desktop; single items and forms stay at a readable width. */}
+          <div className={WIDE.includes(path) ? "" : "mx-auto max-w-2xl"}>{children}</div>
+        </main>
+      </div>
+
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-xl border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
         <ul className="grid grid-cols-5">
           {TABS.map(({ href, label, Icon, center }) => (
             <li key={href}>

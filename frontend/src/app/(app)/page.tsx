@@ -34,9 +34,10 @@ export default function HomePage() {
         </Notice>
       )}
       {me.status === "suspended" && <Notice tone="warn">Your account can&apos;t post or register right now. Speak to a leader.</Notice>}
-      {hasLeaderTools(me) && <LinkButton variant="navy" href="/leader" className="w-full">Leader tools</LinkButton>}
+      {hasLeaderTools(me) && <LinkButton variant="navy" href="/leader" className="w-full md:hidden">Leader tools</LinkButton>}
 
-      <section aria-labelledby="my-events">
+      <div className="space-y-6 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-8 lg:space-y-0">
+      <section aria-labelledby="my-events" className="lg:sticky lg:top-8 lg:order-2">
         <div className="mb-2 flex items-center justify-between">
           <h2 id="my-events" className="font-display text-lg font-bold">Your upcoming events</h2>
           <Link href="/events" className="min-h-11 content-center text-sm font-semibold text-orange-deep">See all</Link>
@@ -54,6 +55,7 @@ export default function HomePage() {
       </section>
 
       <HomeFeed me={me} />
+      </div>
     </div>
   );
 }

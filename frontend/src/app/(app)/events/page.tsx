@@ -53,7 +53,7 @@ export default function EventsPage() {
       ) : all.length === 0 ? (
         <EmptyState icon={<CalendarDays className="size-8" />} title="No upcoming events" body="Check back soon. Leaders add new events every week." />
       ) : (
-        <ul className="space-y-3">{all.map((e) => <EventCard key={e.id} event={e} />)}</ul>
+        <ul className="grid gap-3 md:grid-cols-2">{all.map((e) => <EventCard key={e.id} event={e} />)}</ul>
       )}
       {hasMore && <Button variant="ghost" full busy={busy} className="mt-4" onClick={more}>Show more</Button>}
     </div>
