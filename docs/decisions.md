@@ -364,3 +364,7 @@ The raised orange QR button left the mobile bottom bar, which is now four tabs (
 ## 059 — Colourful sidebar icons
 
 The desktop sidebar now uses bright duotone icons in the spirit of Facebook's colourful left menu, with our own lucide glyphs rather than its artwork. Each destination keeps one colour (Home blue, Events red, My QR orange, Learn green, Groups sky, Messages violet, Notifications amber, Me teal, Leader tools indigo). Each icon has a 28% fill under a full stroke, with mid-tone colours chosen to read on both the dark and light canvas. The text labels stay ink and slate, so colour never carries meaning on its own.
+
+## 060 — Sidebar icons become solid gradient badges
+
+This replaces the duotone outlines from decision 059, which didn't read like Facebook's menu. Each sidebar item now has a 36px gradient badge (a circle or a squircle) holding a white lucide glyph. The colours are the same as in 059, and the labels are full ink colour, like Facebook's. The glyphs are our own, not Facebook's artwork.

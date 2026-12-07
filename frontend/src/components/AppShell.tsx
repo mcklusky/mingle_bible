@@ -25,17 +25,17 @@ const TABS: { href: string; label: Key; Icon: typeof Home }[] = [
 
 const WIDE = ["/", "/events", "/groups", "/leader", "/learn", "/leader/analytics", "/career", "/mentors"];
 
-/** One bright colour per destination, so each is findable at a glance (duotone: soft fill under a full stroke). */
+/** Solid gradient badges with a white glyph, one colour per destination (decision 060). Circle or squircle varies by item. */
 const NAV_ICON_TONES: Record<string, string> = {
-  "/": "text-[#1b74e4]",
-  "/events": "text-[#f02849]",
-  "/qr": "text-[#f86800]",
-  "/learn": "text-[#22a35a]",
-  "/groups": "text-[#0ea5e9]",
-  "/messages": "text-[#8b5cf6]",
-  "/notifications": "text-[#f59e0b]",
-  "/profile": "text-[#14b8a6]",
-  "/leader": "text-[#6366f1]",
+  "/": "rounded-full bg-[linear-gradient(135deg,#3b9bff,#0866ff)]",
+  "/events": "rounded-[10px] bg-[linear-gradient(135deg,#ff5f7e,#e41e3f)]",
+  "/qr": "rounded-[10px] bg-[linear-gradient(135deg,#ffb020,#f86800)]",
+  "/learn": "rounded-[10px] bg-[linear-gradient(135deg,#4ade80,#16a34a)]",
+  "/groups": "rounded-full bg-[linear-gradient(135deg,#38bdf8,#0570e6)]",
+  "/messages": "rounded-full bg-[linear-gradient(135deg,#a855f7,#ec4899)]",
+  "/notifications": "rounded-full bg-[linear-gradient(135deg,#fcd34d,#f59e0b)]",
+  "/profile": "rounded-full bg-[linear-gradient(135deg,#2dd4bf,#0d9488)]",
+  "/leader": "rounded-[10px] bg-[linear-gradient(135deg,#818cf8,#4338ca)]",
 };
 
 /** Signed-in area: redirects to login/onboarding, then shows the navy top bar and bottom tabs. */
@@ -107,8 +107,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {side.map(({ href, label, Icon }) => (
                 <li key={href}>
                   <Link href={href} aria-current={active(href) ? "page" : undefined}
-                    className={`flex min-h-11 items-center gap-3 rounded-lg px-3 font-semibold transition-colors ${active(href) ? "bg-mist text-ink" : "text-slate hover:bg-surface hover:text-fb"}`}>
-                    <Icon className={`size-7 shrink-0 ${NAV_ICON_TONES[href] ?? "text-slate"}`} fill="currentColor" fillOpacity={0.28} strokeWidth={2.2} aria-hidden />
+                    className={`flex min-h-11 items-center gap-3 rounded-lg px-3 font-semibold transition-colors ${active(href) ? "bg-mist text-ink" : "text-ink hover:bg-mist/60"}`}>
+                    <span className={`grid size-9 shrink-0 place-items-center text-white shadow-[inset_0_1px_0_rgb(255_255_255_/_0.35)] ${NAV_ICON_TONES[href] ?? "rounded-full bg-slate"}`}>
+                      <Icon className="size-[19px]" fill="currentColor" fillOpacity={0.25} strokeWidth={2.4} aria-hidden />
+                    </span>
                     <span className="flex-1">{t(label)}</span>
                     {!!unread[href] && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{unread[href] > 99 ? "99+" : unread[href]}<span className="sr-only"> new</span></span>}
                   </Link>
