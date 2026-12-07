@@ -30,6 +30,9 @@ export default function LearnPage() {
       <PageTitle action={isLeader(me) && <LinkButton variant="navy" href="/learn/new"><Plus className="size-4" aria-hidden /> New class</LinkButton>}>
         Learn
       </PageTitle>
+      <Link href="/study" className="flex min-h-11 items-center justify-between rounded-[var(--radius-card)] bg-navy px-4 py-3 font-semibold text-white">
+        Come Follow Me, devotionals and spotlights <span aria-hidden>→</span>
+      </Link>
 
       {!!rota.data?.length && (
         <Card className="space-y-2">

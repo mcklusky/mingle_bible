@@ -4,7 +4,7 @@ from django.utils import timezone
 from community.models import Comment, GroupMembership, Post, Reaction
 from events.models import CheckIn, Registration
 from faith.models import ServiceHours
-from growth.models import Business, MentorProfile, Mentorship
+from growth.models import Buddy, Business, MentorProfile, Mentorship
 from messaging.models import Connection, Message
 from learning.models import Attempt, Certificate, Enrollment, SessionAttendance
 from moderation.models import Feedback, Report
@@ -65,5 +65,7 @@ def export_data(user):
         "mentor_profile": _rows(MentorProfile.objects.filter(user=user), "topics", "bio", "available", "status"),
         "mentorships": _rows(Mentorship.objects.filter(mentor=user) | Mentorship.objects.filter(mentee=user), "topic", "message", "status", "created_at",
                              mentor_name="mentor__display_name", mentee_name="mentee__display_name"),
+        "buddies": _rows(Buddy.objects.filter(newcomer=user) | Buddy.objects.filter(buddy=user), "created_at",
+                         newcomer_name="newcomer__display_name", buddy_name="buddy__display_name"),
         "certificates": _rows(Certificate.objects.filter(enrollment__user=user), "code", "created_at", course_title="enrollment__course__title"),
     }

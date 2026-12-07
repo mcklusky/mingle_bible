@@ -97,13 +97,14 @@ class PostViewSet(mixins.CreateModelMixin, mixins.DestroyModelMixin, viewsets.Re
         if not rules.can_post_to(request.user, d["feed_type"], d["feed_id"]):
             raise PermissionDenied("You can't post in this feed.")
         announce = d.get("is_announcement", False)
-        if announce and not rules.can_announce(request.user, d["feed_type"], d["feed_id"]):
-            raise PermissionDenied("Only leaders of this feed can post announcements.")
+        topic = d.get("topic", "")
+        if (announce or topic) and not rules.can_announce(request.user, d["feed_type"], d["feed_id"]):
+            raise PermissionDenied("Only leaders of this feed can post announcements, study threads, devotionals or spotlights.")
         with transaction.atomic():
             post = Post.objects.create(
                 author=request.user, feed_type=d["feed_type"], feed_id=d["feed_id"],
-                text=d.get("text", "").strip(), is_announcement=announce,
-                status=ContentStatus.VISIBLE if announce else rules.initial_post_status(request.user),
+                text=d.get("text", "").strip(), is_announcement=announce, topic=topic, title=d.get("title", "").strip(),
+                status=ContentStatus.VISIBLE if announce or topic else rules.initial_post_status(request.user),
             )
             if announce:
                 audit(request, "announcement_posted", post, feed_type=post.feed_type, feed_id=str(post.feed_id))
@@ -111,6 +112,15 @@ class PostViewSet(mixins.CreateModelMixin, mixins.DestroyModelMixin, viewsets.Re
             for i, img in enumerate(d.get("upload_images", [])):
                 PostImage.objects.create(post=post, file=img, order=i)
         return Response(self.get_serializer(self.get_queryset().get(pk=post.pk)).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=False)
+    def topic(self, request):
+        """GET /api/posts/topic/?topic=study|devotional|spotlight  across every feed I can read, newest first."""
+        topic = request.query_params.get("topic")
+        if topic not in Post.Topic.values or not topic:
+            raise ValidationError({"topic": "Choose a topic."})
+        page = self.paginate_queryset(self.get_queryset().filter(topic=topic))
+        return self.get_paginated_response(self.get_serializer(page, many=True).data)
 
     def destroy(self, request, *args, **kwargs):
         post = self.get_object()

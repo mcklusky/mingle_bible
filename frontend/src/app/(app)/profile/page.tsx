@@ -4,6 +4,7 @@ import { Camera, Download, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
+import { BuddyToggle } from "@/components/Pathway";
 import { useAuth } from "@/components/Providers";
 import { Avatar, Button, Card, Field, inputClass, LinkButton, Notice, PageTitle } from "@/components/ui";
 import { api, ApiError, download } from "@/lib/api";
@@ -140,6 +141,7 @@ export default function ProfilePage() {
       <ChangePhone onChanged={setMe} />
 
       {hasLeaderTools(me) && <LinkButton variant="navy" href="/leader" className="w-full">{t("leaderTools")}</LinkButton>}
+      {me.status === "active" && <BuddyToggle />}
       <div className="grid grid-cols-2 gap-2">
         <LinkButton variant="ghost" href="/passport">My Passport</LinkButton>
         <LinkButton variant="ghost" href="/service">Service hours</LinkButton>

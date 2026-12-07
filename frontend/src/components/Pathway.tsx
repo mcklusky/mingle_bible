@@ -1,0 +1,86 @@
+"use client";
+
+import { Check, X } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+
+import { Card } from "@/components/ui";
+import { api } from "@/lib/api";
+import { useLoad } from "@/lib/useLoad";
+
+export type PathwayData = {
+  steps: { key: string; label: string; done: boolean }[];
+  buddy: { id: string; name: string } | null;
+  volunteer: boolean;
+  welcoming: { id: string; name: string }[];
+};
+
+const HREF: Record<string, string> = { profile: "/profile", event: "/events", group: "/groups", devotional: "/events?kind=devotional", class: "/learn", learn: "/profile" };
+const HIDE_KEY = "mb.pathway-hidden";
+
+/** Welcome checklist on Home until every step is done (or the person hides it). */
+export function PathwayCard() {
+  const data = useLoad<PathwayData>("pathway", () => api("/api/pathway/"), true);
+  const [hidden, setHidden] = useState(() => {
+    try { return typeof window !== "undefined" && localStorage.getItem(HIDE_KEY) === "1"; } catch { return false; }
+  });
+  const steps = data.data?.steps ?? [];
+  const done = steps.filter((s) => s.done).length;
+  if (hidden || !steps.length || done === steps.length) return null;
+
+  function hide() {
+    try { localStorage.setItem(HIDE_KEY, "1"); } catch { /* private mode */ }
+    setHidden(true);
+  }
+
+  return (
+    <Card as="section" className="space-y-3">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h2 className="font-display text-lg font-bold">Your welcome path</h2>
+          <p className="text-sm text-slate">{done} of {steps.length} done{data.data?.buddy && <> · your buddy is <Link className="font-semibold text-navy underline" href={`/messages/${data.data.buddy.id}`}>{data.data.buddy.name}</Link></>}</p>
+        </div>
+        <button type="button" onClick={hide} className="grid size-11 place-items-center rounded-full text-slate hover:bg-mist" aria-label="Hide welcome path"><X className="size-5" /></button>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-mist" aria-hidden><div className="h-full bg-orange" style={{ width: `${(done / steps.length) * 100}%` }} /></div>
+      <ul className="space-y-1">
+        {steps.map((s) => (
+          <li key={s.key} className="flex min-h-11 items-center gap-3">
+            <span className={`grid size-6 shrink-0 place-items-center rounded-full ${s.done ? "bg-navy text-white" : "border-2 border-line"}`} aria-hidden>{s.done && <Check className="size-4" />}</span>
+            {s.done || !HREF[s.key] ? <span className={s.done ? "text-slate line-through" : ""}>{s.label}</span> : <Link href={HREF[s.key]} className="font-semibold underline">{s.label}</Link>}
+            <span className="sr-only">{s.done ? "(done)" : "(to do)"}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+/** Profile switch: offer to welcome newcomers as a buddy. */
+export function BuddyToggle() {
+  const data = useLoad<PathwayData>("pathway", () => api("/api/pathway/"), true);
+  const [busy, setBusy] = useState(false);
+  if (!data.data) return null;
+  const { volunteer, welcoming } = data.data;
+
+  async function toggle() {
+    setBusy(true);
+    try {
+      await api("/api/pathway/", { method: "PUT", body: { volunteer: !volunteer } });
+      data.reload();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card className="space-y-2">
+      <label className="flex min-h-11 items-center gap-3 font-semibold">
+        <input type="checkbox" className="size-5 accent-orange" checked={volunteer} disabled={busy} onChange={toggle} />
+        Welcome newcomers as a buddy
+      </label>
+      <p className="text-sm text-slate">Leaders may pair you with someone new to say hello and sit with them at activities.</p>
+      {!!welcoming.length && <p className="text-sm">You&apos;re welcoming: {welcoming.map((w, i) => <span key={w.id}>{i > 0 && ", "}<Link className="font-semibold underline" href={`/messages/${w.id}`}>{w.name}</Link></span>)}</p>}
+    </Card>
+  );
+}

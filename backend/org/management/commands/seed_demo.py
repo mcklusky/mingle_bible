@@ -99,6 +99,15 @@ class Command(BaseCommand):
             topics="Careers, Mission prep, Study", bio="Stake YSA leader and accountant.", gathering_place=gp, status="approved"))
         Business.objects.get_or_create(owner=member, name="Ama's Kitchen", defaults=dict(
             category="Catering", description="Jollof and waakye for YSA events.", gathering_place=gp, status="approved"))
+        from community.models import Post
+        from growth.models import BuddyVolunteer
+        for topic, title, text in [
+            ("study", "This week: Ether 6–11", "What does the brother of Jared's faith teach us about asking the Lord for help?"),
+            ("spotlight", "Meet Ama from Osu ward", "Ama runs a catering business and loves choir. Say hi at the next activity!"),
+            ("devotional", "Small and simple things", "Alma 37:6. What small thing could you do this week?"),
+        ]:
+            Post.objects.get_or_create(title=title, feed_type="gathering_place", feed_id=gp.id, defaults=dict(author=leader, topic=topic, text=text))
+        BuddyVolunteer.objects.get_or_create(user=member)
         Connection.objects.get_or_create(requester=leader, addressee=member, defaults={"status": Connection.Status.ACCEPTED})
 
         self.stdout.write(self.style.SUCCESS(f"Demo data ready. Leader login: {LEADER_PHONE}, member: +233200000003 (code is printed in the server log)."))

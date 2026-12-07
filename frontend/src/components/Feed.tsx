@@ -149,6 +149,8 @@ function Composer({ feedType, feedId, canAnnounce, onPosted }: {
   );
 }
 
+export const TOPIC_LABEL = { study: "Come Follow Me", devotional: "Devotional thought", spotlight: "Member spotlight" } as const;
+
 export function PostCard({ post, onRemoved, full }: { post: Post; onRemoved?: () => void; full?: boolean }) {
   const { me } = useAuth();
   const [p, setP] = useState(post);
@@ -193,6 +195,8 @@ export function PostCard({ post, onRemoved, full }: { post: Post; onRemoved?: ()
         )}
       </div>
       {p.status === "pending_review" && <p className="mt-2 text-xs font-semibold text-orange-deep">Waiting for a leader to approve</p>}
+      {p.topic && <p className="mt-3 text-xs font-bold uppercase tracking-wide text-orange-deep">{TOPIC_LABEL[p.topic]}</p>}
+      {p.title && <h3 className={`${p.topic ? "mt-0.5" : "mt-3"} font-display text-lg font-bold`}>{p.title}</h3>}
       {p.text && <p className={`mt-3 whitespace-pre-line break-words ${full ? "" : "line-clamp-6"}`}>{p.text}</p>}
       {p.images.length > 0 && (
         <div className={`mt-3 grid gap-1 overflow-hidden rounded-xl ${p.images.length > 1 ? "grid-cols-2" : ""}`}>

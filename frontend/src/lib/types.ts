@@ -78,6 +78,8 @@ export type Post = {
   feed_type: "gathering_place" | "ward" | "stake" | "group" | "course";
   feed_id: UUID;
   author: Author;
+  topic: "" | "study" | "devotional" | "spotlight";
+  title: string;
   text: string;
   images: { url: string; width: number; height: number }[];
   status: "visible" | "pending_review" | "hidden" | "deleted";

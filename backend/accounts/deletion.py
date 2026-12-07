@@ -6,7 +6,7 @@ from django.utils import timezone
 from community.models import Comment, ContentStatus, GroupMembership, Post, PostImage
 from events import rules as event_rules
 from events.models import Registration
-from growth.models import Business, MentorProfile, Mentorship
+from growth.models import Buddy, BuddyVolunteer, Business, MentorProfile, Mentorship
 from messaging.models import Block, Connection, Message
 
 from .models import OTPCode, RoleAssignment, User
@@ -36,6 +36,8 @@ def delete_account(user):
         Block.objects.filter(blocker=user).delete()
         Business.objects.filter(owner=user).delete()
         MentorProfile.objects.filter(user=user).delete()
+        BuddyVolunteer.objects.filter(user=user).delete()
+        (Buddy.objects.filter(newcomer=user) | Buddy.objects.filter(buddy=user)).delete()
         (Mentorship.objects.filter(mentor=user) | Mentorship.objects.filter(mentee=user)).delete()
         Message.objects.filter(sender=user).update(text="", hidden=True)
         RoleAssignment.objects.filter(user=user).delete()

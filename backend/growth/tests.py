@@ -58,3 +58,34 @@ class MentorshipTests(EventFixture):
         self.client_for(self.m_a1).put("/api/mentors/", {"topics": "Careers", "bio": "Hi"}, format="json")
         r = self.client_for(self.m_a2).post("/api/mentorships/", {"mentor": str(self.m_a1.id), "topic": "Careers"}, format="json")
         self.assertEqual(r.status_code, 400)
+
+
+class TopicPostTests(EventFixture):
+    def test_only_leaders_post_topics_and_list_across_feeds(self):
+        post = {"feed_type": "gathering_place", "feed_id": str(self.gp.id), "topic": "study", "title": "Ether 6–11", "text": "What stood out?"}
+        self.assertEqual(self.client_for(self.m_a1).post("/api/posts/", post, format="json").status_code, 403)
+        self.assertEqual(self.client_for(self.gp_admin).post("/api/posts/", dict(post, title=""), format="json").status_code, 400)
+        r = self.client_for(self.gp_admin).post("/api/posts/", post, format="json")
+        self.assertEqual(r.json()["status"], "visible")
+        rows = self.client_for(self.m_a1).get("/api/posts/topic/?topic=study").json()["results"]
+        self.assertEqual([p["title"] for p in rows], ["Ether 6–11"])
+        self.assertEqual(self.client_for(self.m_a1).get("/api/posts/topic/?topic=nope").status_code, 400)
+
+
+class BuddyTests(EventFixture):
+    def test_leader_pairs_newcomer_with_volunteer(self):
+        self.assertEqual(self.client_for(self.friend).put("/api/pathway/", {"volunteer": True}, format="json").status_code, 400)
+        self.client_for(self.m_a1).put("/api/pathway/", {"volunteer": True}, format="json")
+        data = self.client_for(self.gp_admin).get("/api/newcomers/").json()
+        self.assertIn(str(self.friend.id), {str(n["id"]) for n in data["newcomers"]})
+        self.assertEqual([str(v["id"]) for v in data["volunteers"]], [str(self.m_a1.id)])
+        url = f"/api/newcomers/{self.friend.id}/"
+        self.assertEqual(self.client_for(self.gp_admin).post(url, {"buddy": str(self.m_a2.id)}, format="json").status_code, 404)
+        self.assertEqual(self.client_for(self.m_a2).post(url, {"buddy": str(self.m_a1.id)}, format="json").status_code, 404)
+        self.assertEqual(self.client_for(self.gp_admin).post(url, {"buddy": str(self.m_a1.id)}, format="json").status_code, 204)
+        me = self.client_for(self.friend).get("/api/pathway/").json()
+        self.assertEqual(me["buddy"]["name"], self.m_a1.display_name)
+        steps = {s["key"]: s["done"] for s in me["steps"]}
+        self.assertTrue(steps["buddy"])
+        self.assertIn("learn", steps)
+        self.assertEqual(Connection.objects.filter(status="accepted").count(), 1)

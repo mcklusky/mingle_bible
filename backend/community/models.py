@@ -22,6 +22,15 @@ class Post(TimeStamped):
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="posts")
     feed_type = models.CharField(max_length=20, choices=Feed.choices)
     feed_id = models.UUIDField()
+    class Topic(models.TextChoices):
+        NONE = "", "Post"
+        STUDY = "study", "Come Follow Me"
+        DEVOTIONAL = "devotional", "Devotional thought"
+        SPOTLIGHT = "spotlight", "Member spotlight"
+
+    topic = models.CharField(max_length=12, choices=Topic.choices, blank=True, default="",
+                             help_text="Leader-only: study threads, devotional thoughts and spotlights, listed across feeds")
+    title = models.CharField(max_length=120, blank=True)
     text = models.TextField(blank=True)
     is_announcement = models.BooleanField(default=False)
     is_pinned = models.BooleanField(default=False)

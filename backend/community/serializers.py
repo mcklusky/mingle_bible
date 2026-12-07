@@ -35,7 +35,7 @@ class PostSerializer(serializers.ModelSerializer):
     class Meta:
         model = Post
         fields = [
-            "id", "feed_type", "feed_id", "author", "text", "images", "upload_images", "status",
+            "id", "feed_type", "feed_id", "author", "topic", "title", "text", "images", "upload_images", "status",
             "is_announcement", "is_pinned", "comment_count", "reactions", "my_reaction", "created_at",
         ]
         read_only_fields = ["status", "is_pinned"]
@@ -46,6 +46,8 @@ class PostSerializer(serializers.ModelSerializer):
     def validate(self, data):
         if not data.get("text", "").strip() and not data.get("upload_images"):
             raise serializers.ValidationError("Write something or add a photo.")
+        if data.get("topic") and not data.get("title", "").strip():
+            raise serializers.ValidationError({"title": "Give it a title, e.g. this week's reading."})
         return data
 
 

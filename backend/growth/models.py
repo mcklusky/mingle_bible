@@ -81,3 +81,20 @@ class Mentorship(TimeStamped):
     class Meta:
         ordering = ["-created_at"]
         constraints = [models.CheckConstraint(condition=~Q(mentor=F("mentee")), name="no_self_mentorship")]
+
+
+class BuddyVolunteer(TimeStamped):
+    """An approved member willing to welcome newcomers."""
+
+    user = models.OneToOneField(USER, on_delete=models.CASCADE, related_name="buddy_volunteer")
+
+
+class Buddy(TimeStamped):
+    """A leader pairs a newcomer (new member or friend) with a volunteer for their first months."""
+
+    newcomer = models.OneToOneField(USER, on_delete=models.CASCADE, related_name="buddy")
+    buddy = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="buddy_of")
+    assigned_by = models.ForeignKey(USER, on_delete=models.SET_NULL, null=True, related_name="+")
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=~Q(newcomer=F("buddy")), name="no_self_buddy")]
