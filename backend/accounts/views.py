@@ -1,40 +1,28 @@
-from rest_framework import serializers, status
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+from rest_framework import status
+from rest_framework.generics import ListAPIView
+from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from moderation.models import audit
+
 from . import otp
-from .models import User
-
-
-class PhoneSerializer(serializers.Serializer):
-    phone = serializers.CharField(max_length=32)
-
-    def validate_phone(self, value):
-        try:
-            return otp.normalize_phone(value)
-        except otp.OTPError as e:
-            raise serializers.ValidationError(str(e))
-
-
-class VerifySerializer(PhoneSerializer):
-    code = serializers.RegexField(r"^\s*\d{6}\s*$")
-
-
-class MeSerializer(serializers.ModelSerializer):
-    roles = serializers.SerializerMethodField()
-
-    class Meta:
-        model = User
-        fields = [
-            "id", "phone", "email", "first_name", "last_name", "display_name", "bio",
-            "membership_type", "ward", "home_gathering_place", "status", "roles",
-        ]
-        read_only_fields = fields
-
-    def get_roles(self, user):
-        return list(user.roles.filter(active=True).values("role", "scope_type", "scope_id"))
+from .models import Interest, MemberApproval, User
+from .permissions import approvable_wards
+from .serializers import (
+    DecisionSerializer,
+    InterestSerializer,
+    MeSerializer,
+    OnboardingSerializer,
+    PendingMemberSerializer,
+    PhoneSerializer,
+    PhotoSerializer,
+    VerifySerializer,
+)
 
 
 class OTPRequestView(APIView):
@@ -77,4 +65,76 @@ class OTPVerifyView(APIView):
 
 class MeView(APIView):
     def get(self, request):
-        return Response(MeSerializer(request.user).data)
+        return Response(MeSerializer(request.user, context={"request": request}).data)
+
+    def patch(self, request):
+        s = MeSerializer(request.user, data=request.data, partial=True, context={"request": request})
+        s.is_valid(raise_exception=True)
+        s.save()
+        return Response(s.data)
+
+
+class MePhotoView(APIView):
+    parser_classes = [MultiPartParser]
+
+    def put(self, request):
+        s = PhotoSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        user = request.user
+        old = user.photo.name if user.photo else None
+        user.photo.save(s.validated_data["photo"].name, s.validated_data["photo"], save=True)
+        if old:
+            user.photo.storage.delete(old)
+        return Response(MeSerializer(user, context={"request": request}).data)
+
+
+class OnboardingView(APIView):
+    def post(self, request):
+        if request.user.membership_type:
+            return Response({"detail": "You have already finished sign-up."}, status=status.HTTP_409_CONFLICT)
+        s = OnboardingSerializer(data=request.data, context={"request": request})
+        s.is_valid(raise_exception=True)
+        user = s.save(request.user)
+        return Response(MeSerializer(user, context={"request": request}).data)
+
+
+class InterestList(ListAPIView):
+    serializer_class = InterestSerializer
+    queryset = Interest.objects.all()
+
+
+def pending_members_for(leader):
+    # shortcut: any past rejection removes someone from the queue; add re-application when the product decides how.
+    return (
+        User.objects.filter(
+            membership_type=User.Membership.MEMBER,
+            status=User.Status.PENDING,
+            ward__in=approvable_wards(leader),
+        )
+        .exclude(approvals__decision=MemberApproval.Decision.REJECTED)
+        .select_related("ward__stake")
+        .order_by("created_at")
+    )
+
+
+class ApprovalQueue(ListAPIView):
+    serializer_class = PendingMemberSerializer
+
+    def get_queryset(self):
+        return pending_members_for(self.request.user)
+
+
+class ApprovalDecision(APIView):
+    def post(self, request, user_id):
+        s = DecisionSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        decision, reason = s.validated_data["decision"], s.validated_data["reason"].strip()
+        with transaction.atomic():
+            # 404 (not 403) outside the leader's scope, so other wards' members are not revealed.
+            member = get_object_or_404(pending_members_for(request.user).select_for_update(of=("self",)), pk=user_id)
+            MemberApproval.objects.create(user=member, reviewer=request.user, decision=decision, reason=reason)
+            if decision == MemberApproval.Decision.APPROVED:
+                member.status = User.Status.ACTIVE
+                member.save(update_fields=["status", "updated_at"])
+            audit(request, f"member_{decision}", member, reason=reason, ward=str(member.ward_id))
+        return Response({"id": str(member.pk), "status": member.status, "decision": decision})

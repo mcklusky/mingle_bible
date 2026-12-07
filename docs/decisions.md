@@ -18,3 +18,16 @@ The data model lists it under community, but only profiles use it in R1, so it s
 
 ## 005 — Suspended users can still log in (2026-12-07)
 Per the roles doc, suspension blocks posting and registering, not login. `User.is_active` is false only for `deleted`; feature permissions must check `status` themselves.
+
+## 006 — Onboarding is one step, done once (2026-12-07)
+`POST /api/onboarding/` takes age, terms, member/friend, ward, gathering place, inviter, names and interests together and can only run once. After it, `PATCH /api/me/` edits profile fields only; ward, gathering place and status are read-only there. Changing ward and friend → member conversion are not built yet (they need a re-approval rule).
+Friends are not placed in a ward; any ward sent for a friend is ignored. Invite code = the inviter's user id.
+
+## 007 — Rejected members stay `pending` (2026-12-07)
+The account states have no "rejected", so a rejection is recorded as a `MemberApproval` and the user stays `pending`. `/api/me/` returns the latest decision and reason so the app can show it. Anyone with a past rejection is left out of the approval queue; re-applying is not built yet.
+
+## 008 — Approval scope and 404s (2026-12-07)
+Approvers: ward rep (ward), stake YSA leader (stake), national admin (country). A role only counts with its matching scope type and when the leader's own account is `active`. Members outside a leader's scope return 404, not 403, so their existence is not revealed. Every decision writes `moderation.AuditLog`.
+
+## 009 — Profile photos re-encoded on upload (2026-12-07)
+JPEG/PNG/WebP up to 5 MB, rotated upright, shrunk to 512 px and saved as WebP. Re-encoding strips EXIF, including GPS location.

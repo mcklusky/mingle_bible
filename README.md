@@ -21,5 +21,11 @@ In dev, OTP codes are written to the server log instead of sent by SMS.
 | `POST /api/auth/otp/request/` `{phone}` | Send a 6-digit code (5/hour per phone, 30/hour per IP) |
 | `POST /api/auth/otp/verify/` `{phone, code}` | Returns `access`, `refresh`, `is_new`, `user` |
 | `POST /api/auth/refresh/` `{refresh}` | New access token (refresh rotates) |
-| `GET /api/me/` | Current user and active roles |
-| `/admin/` | Countries, regions, stakes, wards, gathering places, users, roles |
+| `GET/PATCH /api/me/` | Current user, roles, approval result; edit profile fields |
+| `PUT /api/me/photo/` (multipart `photo`) | Profile photo, stored as 512 px WebP without EXIF |
+| `POST /api/onboarding/` | One-time sign-up details: 18+ date of birth, terms, member/friend, ward, gathering place |
+| `GET /api/org/regions/`, `stakes/?region=`, `wards/?stake=`, `gathering-places/?stake=` | Pickers |
+| `GET /api/interests/` | Interest list |
+| `GET /api/approvals/` | Pending members in the leader's scope (phones masked) |
+| `POST /api/approvals/<user_id>/` `{decision, reason}` | Approve or reject (reason required to reject) |
+| `/admin/` | Countries, regions, stakes, wards, gathering places, users, roles, audit log |
