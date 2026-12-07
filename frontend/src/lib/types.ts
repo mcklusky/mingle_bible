@@ -19,6 +19,7 @@ export type Me = {
   wants_to_learn_more: boolean;
   membership_type: "" | "member" | "friend";
   ward: UUID | null;
+  stake: UUID | null;
   home_gathering_place: UUID | null;
   status: Status;
   onboarded: boolean;

@@ -183,6 +183,7 @@ class ApprovalTests(OrgFixture):
         self.assertEqual(self.queue(rep), set())
         me = self.client_for(self.m_a1).get("/api/me/").json()
         self.assertEqual((me["status"], me["approval"]["decision"], me["approval"]["reason"]), ("pending", "rejected", "Wrong ward"))
+        self.assertEqual(me["stake"], str(self.stake_a.id))
 
 
 class PhotoTests(OrgFixture):

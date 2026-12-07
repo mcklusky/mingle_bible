@@ -2,14 +2,15 @@
 
 import { CalendarDays } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 
 import { EventCard } from "@/components/EventCard";
 import { Feed } from "@/components/Feed";
 import { useAuth } from "@/components/Providers";
-import { LinkButton, Notice, Spinner } from "@/components/ui";
+import { Chip, LinkButton, Notice, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
 import { hasLeaderTools, isLeader } from "@/lib/roles";
-import type { CountPage, Event } from "@/lib/types";
+import type { CountPage, Event, Me, Post } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 
 export default function HomePage() {
@@ -52,12 +53,31 @@ export default function HomePage() {
         )}
       </section>
 
-      {me.home_gathering_place && (
-        <section aria-labelledby="feed">
-          <h2 id="feed" className="mb-2 font-display text-lg font-bold">Gathering place</h2>
-          <Feed feedType="gathering_place" feedId={me.home_gathering_place} canAnnounce={isLeader(me)} />
-        </section>
-      )}
+      <HomeFeed me={me} />
     </div>
+  );
+}
+
+function HomeFeed({ me }: { me: Me }) {
+  // Ward and stake feeds are for approved members (community/rules.py); the API still decides.
+  const member = me.membership_type === "member" && me.status !== "pending";
+  type Choice = { type: Post["feed_type"]; id: string | null; label: string };
+  const all: Choice[] = [{ type: "gathering_place", id: me.home_gathering_place, label: "Gathering place" }];
+  if (member) all.push({ type: "ward", id: me.ward, label: "My ward" }, { type: "stake", id: me.stake, label: "My stake" });
+  const feeds = all.filter((f) => f.id);
+  const [type, setType] = useState(feeds[0]?.type);
+  const feed = feeds.find((f) => f.type === type) ?? feeds[0];
+  if (!feed) return null;
+
+  return (
+    <section aria-labelledby="feed">
+      <h2 id="feed" className="mb-2 font-display text-lg font-bold">Feed</h2>
+      {feeds.length > 1 && (
+        <div className="mb-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Choose feed">
+          {feeds.map((f) => <Chip key={f.type} active={f.type === feed.type} onClick={() => setType(f.type)}>{f.label}</Chip>)}
+        </div>
+      )}
+      <Feed key={feed.type} feedType={feed.type} feedId={feed.id!} canAnnounce={isLeader(me)} />
+    </section>
   );
 }

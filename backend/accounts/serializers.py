@@ -46,6 +46,7 @@ class MeSerializer(serializers.ModelSerializer):
     roles = serializers.SerializerMethodField()
     approval = serializers.SerializerMethodField()
     onboarded = serializers.SerializerMethodField()
+    stake = serializers.SerializerMethodField()
     interests = serializers.PrimaryKeyRelatedField(many=True, queryset=Interest.objects.all(), required=False)
     bio = serializers.CharField(max_length=300, allow_blank=True, required=False)
 
@@ -54,12 +55,15 @@ class MeSerializer(serializers.ModelSerializer):
         fields = [
             "id", "phone", "email", "first_name", "last_name", "display_name", "bio", "photo",
             "interests", "privacy_show_phone", "wants_to_learn_more",
-            "membership_type", "ward", "home_gathering_place", "status", "onboarded", "approval", "roles",
+            "membership_type", "ward", "stake", "home_gathering_place", "status", "onboarded", "approval", "roles",
         ]
         read_only_fields = ["id", "phone", "photo", "membership_type", "ward", "home_gathering_place", "status"]
 
     def get_roles(self, user):
         return list(user.roles.filter(active=True).values("role", "scope_type", "scope_id"))
+
+    def get_stake(self, user):
+        return user.ward.stake_id if user.ward_id else None
 
     def get_onboarded(self, user):
         return bool(user.membership_type)
