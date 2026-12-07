@@ -1,0 +1,179 @@
+"use client";
+
+import { ChevronLeft, Flag, Maximize2, Minus, Send, ShieldOff, X } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+
+import { REPORT_REASONS } from "@/components/Feed";
+import { Avatar, Button, ErrorState, Notice, Spinner } from "@/components/ui";
+import { api, ApiError } from "@/lib/api";
+import { timeAgo } from "@/lib/format";
+import type { ChatMessage, ThreadData } from "@/lib/types";
+import { REFRESH } from "@/lib/useBadges";
+import { useLoad } from "@/lib/useLoad";
+
+const POLL_MS = 15_000; // low-data: a light check every 15 s, only while the chat is on screen
+
+type Props =
+  | { userId: string; variant: "page" }
+  | { userId: string; variant: "dock"; onClose: () => void; onMinimize: () => void };
+
+/** One conversation. "page" is the full-screen chat; "dock" is the small Facebook-style window on desktop. */
+export function ChatThread(props: Props) {
+  const { userId, variant } = props;
+  const dock = variant === "dock";
+  const router = useRouter();
+  const thread = useLoad<ThreadData>(`thread-${userId}`, () => api(`/api/conversations/${userId}/`));
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [reporting, setReporting] = useState<ChatMessage>();
+  const [notice, setNotice] = useState<string>();
+  const end = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const { reload } = thread;
+
+  useEffect(() => {
+    const t = setInterval(() => document.visibilityState === "visible" && reload(), POLL_MS);
+    return () => clearInterval(t);
+  }, [reload]);
+  const count = thread.data?.messages.length ?? 0;
+  // Loading a thread marks it read on the server, so the unread badge should drop straight away.
+  useEffect(() => { if (count) window.dispatchEvent(new Event(REFRESH)); }, [count]);
+  useEffect(() => {
+    // The dock scrolls its own box; scrollIntoView would also move the page underneath.
+    if (dock) scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
+    else end.current?.scrollIntoView({ block: "end" });
+  }, [count, dock]);
+
+  const t = thread.data;
+  const name = t?.user.display_name ?? "Chat";
+
+  async function send(e: React.FormEvent) {
+    e.preventDefault();
+    if (!text.trim()) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      await api(`/api/conversations/${userId}/`, { body: { text } });
+      setText("");
+      thread.reload();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Not sent. Check your connection.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function block() {
+    if (!confirm(`Block ${name}? You won't see each other in messages and your connection ends.`)) return;
+    try {
+      await api("/api/blocks/", { body: { user_id: userId } });
+      router.replace("/messages");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "That didn't work.");
+    }
+  }
+
+  async function report(reason: string) {
+    if (!reporting) return;
+    try {
+      await api(`/api/messages/${reporting.id}/report/`, { body: { reason } });
+      setNotice("Thanks. A moderator will look at this message.");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "That didn't work.");
+    } finally {
+      setReporting(undefined);
+    }
+  }
+
+  const header = dock ? (
+    <div className="flex items-center gap-2 border-b border-line px-2 py-1.5">
+      <Link href={`/messages/${userId}`} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1 hover:bg-mist">
+        {t && <Avatar name={name} photo={t.user.photo} size={32} />}
+        <h2 className="truncate text-sm font-bold">{name}</h2>
+      </Link>
+      <button type="button" onClick={props.onMinimize} aria-label={`Minimise chat with ${name}`} className="grid size-9 place-items-center rounded-full text-slate hover:bg-mist hover:text-ink"><Minus className="size-4" /></button>
+      <Link href={`/messages/${userId}`} aria-label={`Open full chat with ${name}`} className="grid size-9 place-items-center rounded-full text-slate hover:bg-mist hover:text-ink"><Maximize2 className="size-4" /></Link>
+      <button type="button" onClick={props.onClose} aria-label={`Close chat with ${name}`} className="grid size-9 place-items-center rounded-full text-slate hover:bg-mist hover:text-ink"><X className="size-4" /></button>
+    </div>
+  ) : (
+    <div className="flex items-center gap-3">
+      <Link href="/messages" aria-label="Back to messages" className="grid size-11 place-items-center rounded-full text-slate hover:bg-mist">
+        <ChevronLeft className="size-5" aria-hidden />
+      </Link>
+      {t && <Avatar name={name} photo={t.user.photo} />}
+      <h1 className="flex-1 truncate font-display text-lg font-bold">{name}</h1>
+      {t && <Button variant="ghost" onClick={block} aria-label="Block this person"><ShieldOff className="size-4" aria-hidden /> Block</Button>}
+    </div>
+  );
+
+  const body = thread.loading && !t ? <Spinner /> : thread.error && !t ? <ErrorState error={thread.error} onRetry={thread.reload} /> : t && (
+    <>
+      {notice && <Notice>{notice}</Notice>}
+      <ol className="flex flex-1 flex-col gap-2" aria-label="Messages" aria-live="polite">
+        {!t.messages.length && <li className="m-auto text-slate">Say hello 👋</li>}
+        {t.messages.map((m) => (
+          <li key={m.id} className={`group flex max-w-[85%] flex-col ${m.mine ? "self-end items-end" : "self-start items-start"}`}>
+            <div className={`whitespace-pre-line rounded-2xl ${dock ? "px-3 py-1.5 text-sm" : "px-4 py-2"} ${m.hidden ? "italic text-slate ring-1 ring-line" : m.mine ? "bg-navy text-white" : "bg-mist text-ink"}`}>
+              {m.hidden ? "Removed by a moderator" : m.text}
+            </div>
+            <div className="flex items-center gap-2 px-1 text-xs text-slate">
+              {timeAgo(m.created_at)}
+              {m.mine && m.read && " · Seen"}
+              {!m.mine && !m.hidden && (
+                <button type="button" onClick={() => setReporting(m)} className="inline-flex min-h-8 items-center gap-1 underline" aria-label="Report this message">
+                  <Flag className="size-3" aria-hidden /> Report
+                </button>
+              )}
+            </div>
+          </li>
+        ))}
+        <div ref={end} />
+      </ol>
+      {reporting && (
+        <div className="space-y-1 rounded-2xl bg-surface p-3 ring-1 ring-line" role="dialog" aria-label="Report message">
+          <p className="font-semibold">What&apos;s wrong with this message?</p>
+          {REPORT_REASONS.map(([value, label]) => (
+            <button key={value} type="button" onClick={() => report(value)} className="block min-h-11 w-full rounded-xl px-3 text-left hover:bg-mist">{label}</button>
+          ))}
+          <Button variant="ghost" full onClick={() => setReporting(undefined)}>Cancel</Button>
+        </div>
+      )}
+    </>
+  );
+
+  const composer = t && (t.connected ? (
+    <form onSubmit={send} className={dock ? "flex items-end gap-2 border-t border-line p-2" : "sticky bottom-24 flex items-end gap-2 bg-canvas/80 py-2 backdrop-blur md:bottom-0"}>
+      <label className="flex-1">
+        <span className="sr-only">Message {name}</span>
+        <textarea rows={1} maxLength={2000} required value={text} onChange={(e) => setText(e.target.value)} placeholder="Aa"
+          onKeyDown={(e) => { if (dock && e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
+          className={`block w-full resize-none rounded-2xl border border-line bg-surface text-ink placeholder:text-slate focus:border-orange focus:outline-none focus:ring-0 focus-visible:outline-none ${dock ? "max-h-24 min-h-10 px-3 py-2 text-sm" : "max-h-40 min-h-12 resize-y px-4 py-3 text-base"}`} />
+      </label>
+      <Button type="submit" busy={busy} aria-label="Send" className={dock ? "min-h-10 px-3" : undefined}><Send className="size-4" aria-hidden /></Button>
+    </form>
+  ) : (
+    <div className={dock ? "p-2" : ""}><Notice>You&apos;re not connected any more, so you can&apos;t send messages.</Notice></div>
+  ));
+
+  if (dock) {
+    return (
+      <section aria-label={`Chat with ${name}`} className="flex h-[26rem] w-[20.5rem] flex-col overflow-hidden rounded-t-2xl bg-surface shadow-[0_12px_40px_-8px_rgb(0_0_0_/_0.55)] ring-1 ring-line">
+        {header}
+        <div ref={scroller} className="flex flex-1 flex-col gap-2 overflow-y-auto overscroll-contain p-3">{body}</div>
+        {error && <div className="px-2"><Notice tone="warn">{error}</Notice></div>}
+        {composer}
+      </section>
+    );
+  }
+  return (
+    <div className="flex min-h-[calc(100dvh-14rem)] flex-col gap-3">
+      {header}
+      {body}
+      {error && <Notice tone="warn">{error}</Notice>}
+      {composer}
+    </div>
+  );
+}

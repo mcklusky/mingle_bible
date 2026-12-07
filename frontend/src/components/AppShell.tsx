@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 
+import { ChatDockProvider, MessengerMenu } from "@/components/ChatDock";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemePicker";
 
@@ -52,6 +53,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   ];
 
   return (
+    <ChatDockProvider unread={badges.messages} loaded={badges.loaded}>
     <div className="min-h-dvh">
       <header className="sticky top-0 z-40 flex min-h-16 items-center justify-between border-b border-line bg-surface px-3 sm:px-5">
         <div className="flex w-auto items-center md:w-64 md:shrink-0">
@@ -67,7 +69,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex items-center gap-0.5 md:gap-1">
           <ThemeToggle className="max-[380px]:hidden" />
           <Link href="/search" className="grid size-11 place-items-center rounded-full text-ink hover:bg-mist max-[380px]:size-9 md:hidden" aria-label="Search"><Search className="size-5" aria-hidden /></Link>
-          <Link href="/messages" className="relative grid size-11 place-items-center rounded-full text-ink hover:bg-mist max-[380px]:size-9" aria-label={t("messages")}>
+          <MessengerMenu count={unread["/messages"]} label={t("messages")} className="hidden md:block" />
+          <Link href="/messages" className="relative grid size-11 md:hidden place-items-center rounded-full text-ink hover:bg-mist max-[380px]:size-9" aria-label={t("messages")}>
             <MessageCircle className="size-5" aria-hidden />
             {!!unread["/messages"] && <span className="absolute right-0 top-0 grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1 text-[11px] font-bold text-white">{unread["/messages"] > 9 ? "9+" : unread["/messages"]}</span>}
           </Link>
@@ -130,5 +133,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </ul>
       </nav>
     </div>
+    </ChatDockProvider>
   );
 }

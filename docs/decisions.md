@@ -206,3 +206,14 @@ A "Study helper" panel on the Come Follow Me tab and on every lesson page. A mem
 Every photo upload (post photos, profile photo, group cover, event cover) now goes through `lib/shrinkImage.ts` first. It downscales on the device to the size the server keeps anyway (1280 px for posts, 512 for profiles, 1200 for covers), respecting EXIF orientation, and encodes as JPEG at 0.85 because Safari can't encode WebP. A typical 4–8 MB camera photo becomes a few hundred KB of mobile data, and photos no longer hit the server's 5 MB rejection. The server still validates, strips EXIF and re-encodes to WebP. If the browser can't decode a file, or shrinking wouldn't save anything, the original is sent unchanged.
 
 The polish review found that event reminders (24 h and 2 h, with SMS for members who opted in), mark-all-read, inbox previews with unread counts, and photo posts were already built, so this was the only gap.
+
+## 042 — Facebook-style chat pop-ups on desktop
+
+On screens 768 px and wider (where the sidebar appears), chat works like Facebook's:
+- The top-bar Messages button opens a **Chats dropdown** (recent conversations, unread dot, last line) instead of leaving the page. "See all in Messages" still goes to the full inbox.
+- Picking a chat opens a **docked window** bottom-right (`ChatDock`). Up to 3 stay open; the oldest closes when a fourth opens. Each window can be minimised to a name bar, expanded to the full chat page, or closed. Enter sends; Shift+Enter adds a new line.
+- Windows live in the app shell, so they **stay open while you move between pages**.
+- When the unread count rises (checked every 60 s, on navigation and when the tab regains focus), the newest unread chat **pops open by itself**. It doesn't pop on first load, or while you're already on Messages.
+- Opening a chat marks it read on the server and refreshes the badge straight away (a `mb:badges` window event).
+
+Phones keep full-screen chats, like Facebook's mobile app. The full page and the docked window share one `ChatThread` component, with the same polling, reporting and blocked or not-connected handling. Blocking stays on the full page.
