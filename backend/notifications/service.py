@@ -1,0 +1,114 @@
+"""Create notifications (notify) and deliver them (deliver_pending, send_due_reminders), run from notify_tick."""
+import json
+import logging
+from datetime import timedelta
+
+from django.conf import settings
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+
+from common.sms import send_sms
+
+from .models import EventReminder, Notification, PushSubscription
+
+log = logging.getLogger(__name__)
+T = Notification.Type
+BATCH = 200
+
+
+def notify(users, type, title, body="", link="", sms_fallback=False):
+    """Queue one notification per user. `users`: iterable of User or a queryset."""
+    rows = [
+        Notification(user=u, type=type, title=title[:120], body=body[:300], link=link, sms_fallback=sms_fallback)
+        for u in users
+    ]
+    Notification.objects.bulk_create(rows, batch_size=500)
+    return len(rows)
+
+
+# ---------- delivery ----------
+
+def _push(sub, payload):
+    """Returns True if delivered. Deletes subscriptions the push service says are gone."""
+    from pywebpush import WebPushException, webpush
+
+    try:
+        webpush(
+            subscription_info={"endpoint": sub.endpoint, "keys": sub.keys},
+            data=payload,
+            vapid_private_key=settings.VAPID_PRIVATE_KEY,
+            vapid_claims={"sub": settings.VAPID_SUBJECT},
+            ttl=24 * 3600,
+        )
+        return True
+    except WebPushException as e:
+        code = getattr(e.response, "status_code", None)
+        if code in (404, 410):
+            sub.delete()
+        else:
+            log.warning("push failed (%s) for subscription %s", code, sub.pk)
+        return False
+
+
+def deliver_pending(now=None):
+    """Push (and SMS where allowed) every undelivered notification. Safe to run in overlapping processes."""
+    now = now or timezone.now()
+    push_on = bool(settings.VAPID_PRIVATE_KEY)
+    delivered = 0
+    while True:
+        with transaction.atomic():
+            batch = list(
+                Notification.objects.select_for_update(skip_locked=True)
+                .filter(delivered_at__isnull=True)
+                .select_related("user")
+                .order_by("created_at")[:BATCH]
+            )
+            if not batch:
+                return delivered
+            subs = {}
+            if push_on:
+                for s in PushSubscription.objects.filter(user__in={n.user_id for n in batch}):
+                    subs.setdefault(s.user_id, []).append(s)
+            for n in batch:
+                payload = json.dumps({"title": n.title, "body": n.body, "link": n.link})
+                n.sent_push = any([_push(s, payload) for s in subs.get(n.user_id, [])])
+                if n.sms_fallback and not n.sent_push and n.user.phone:
+                    send_sms(n.user.phone, f"Mingle Bible: {n.title}. {n.body}"[:160])
+                    n.sent_sms = True
+                n.delivered_at = now
+            Notification.objects.bulk_update(batch, ["sent_push", "sent_sms", "delivered_at"])
+            delivered += len(batch)
+
+
+# ---------- event reminders ----------
+
+REMINDERS = [(EventReminder.Kind.TWO_HOURS, timedelta(hours=2)), (EventReminder.Kind.DAY_BEFORE, timedelta(hours=24))]
+
+
+def send_due_reminders(now=None):
+    """Queue 24 h and 2 h reminders for confirmed registrants. Each (event, kind) is sent at most once;
+    if both are due (event created late), only the 2 h one goes out."""
+    from events.models import Event, Registration
+
+    now = now or timezone.now()
+    due = Event.objects.filter(
+        status=Event.Status.PUBLISHED, starts_at__gt=now, starts_at__lte=now + timedelta(hours=24)
+    ).select_related("gathering_place")
+    sent = 0
+    for event in due:
+        for kind, lead in REMINDERS:
+            if event.starts_at - lead > now:
+                continue
+            try:
+                with transaction.atomic():
+                    EventReminder.objects.create(event=event, kind=kind)
+                    if kind == EventReminder.Kind.TWO_HOURS:  # the day-before one is now pointless
+                        EventReminder.objects.get_or_create(event=event, kind=EventReminder.Kind.DAY_BEFORE)
+                    users = [r.user for r in event.registrations.filter(status=Registration.Status.CONFIRMED).select_related("user")]
+                    when = timezone.localtime(event.starts_at).strftime("%a %d %b, %H:%M")
+                    sent += notify(users, T.EVENT_REMINDER, f"Reminder: {event.title}", f"{when} at {event.venue_name or event.gathering_place.name}",
+                                   f"/events/{event.id}", sms_fallback=True)
+            except IntegrityError:
+                pass  # already sent
+            break  # at most one reminder per event per run
+    return sent

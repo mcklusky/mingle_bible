@@ -15,6 +15,7 @@ from rest_framework.response import Response
 from accounts.permissions import IsOnboarded
 from common.images import replace_image
 from moderation.models import audit
+from notifications import triggers
 
 from . import rules
 from accounts.qr import token_from_payload
@@ -123,6 +124,7 @@ class EventViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.Re
         event.status = Event.Status.CANCELLED
         event.save(update_fields=["status", "updated_at"])
         audit(request, "event_cancelled", event, title=event.title)
+        triggers.event_cancelled(event)
         return Response(self.get_serializer(self.base_queryset().get(pk=event.pk)).data)
 
     @action(detail=True, methods=["put"], parser_classes=[MultiPartParser])

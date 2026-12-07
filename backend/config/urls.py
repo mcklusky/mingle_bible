@@ -10,6 +10,7 @@ from community.groups import GroupViewSet
 from community.views import CommentDetail, PostViewSet
 from events.views import EventViewSet
 from moderation import views as moderation
+from notifications import views as notifications
 from org import views as org
 
 router = SimpleRouter()
@@ -38,5 +39,8 @@ urlpatterns = [
     path("api/moderation/queue/", moderation.Queue.as_view()),
     path("api/moderation/reports/<uuid:report_id>/dismiss/", moderation.DismissReport.as_view()),
     path("api/moderation/<str:target_type>/<uuid:target_id>/", moderation.ContentAction.as_view()),
+    path("api/notifications/", notifications.NotificationList.as_view()),
+    path("api/notifications/read/", notifications.MarkRead.as_view()),
+    path("api/notifications/push/", notifications.PushSubscriptionView.as_view()),
     path("api/", include(router.urls)),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)  # serves uploads only when DEBUG

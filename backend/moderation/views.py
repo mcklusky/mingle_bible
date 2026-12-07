@@ -11,6 +11,8 @@ from accounts.permissions import IsOnboarded
 from community import rules as community
 from community.models import Comment, ContentStatus, Post
 
+from notifications import triggers
+
 from .models import Report, audit
 
 TARGETS = {Report.Target.POST: Post, Report.Target.COMMENT: Comment}
@@ -130,7 +132,9 @@ class ContentAction(APIView):
             obj.save(update_fields=["status", "updated_at"])
             closed = 0
             if action == "hide":
-                closed = Report.objects.filter(target_type=target_type, target_id=obj.pk, status=Report.Status.OPEN).update(
+                open_reports = Report.objects.filter(target_type=target_type, target_id=obj.pk, status=Report.Status.OPEN)
+                triggers.content_hidden(obj, reason, list(open_reports.values_list("reporter_id", flat=True)))
+                closed = open_reports.update(
                     status=Report.Status.ACTIONED, handled_by=request.user, handled_at=timezone.now(), outcome=reason
                 )
             audit(request, f"{target_type}_{action}", obj, reason=reason, reports_closed=closed)
@@ -152,4 +156,5 @@ class DismissReport(APIView):
                 Report.Status.DISMISSED, request.user, timezone.now(), outcome)
             report.save()
             audit(request, "report_dismissed", report, outcome=outcome)
+            triggers.report_dismissed(report)
         return Response(ReportSerializer(report).data)

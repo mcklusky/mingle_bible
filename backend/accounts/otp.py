@@ -1,6 +1,5 @@
 import hashlib
 import hmac
-import logging
 import re
 import secrets
 from datetime import timedelta
@@ -8,9 +7,9 @@ from datetime import timedelta
 from django.conf import settings
 from django.utils import timezone
 
-from .models import OTPCode
+from common.sms import send_sms
 
-log = logging.getLogger(__name__)
+from .models import OTPCode
 
 
 class OTPError(Exception):
@@ -35,11 +34,6 @@ def normalize_phone(raw: str) -> str:
 
 def _hash(phone: str, code: str) -> str:
     return hmac.new(settings.SECRET_KEY.encode(), f"{phone}:{code}".encode(), hashlib.sha256).hexdigest()
-
-
-def send_sms(phone: str, text: str) -> None:
-    # shortcut: logs instead of sending; wire Hubtel/Arkesel/mNotify before staging.
-    log.warning("SMS to %s: %s", phone, text)
 
 
 def request_code(phone: str) -> None:

@@ -7,6 +7,8 @@ from django.db.models import Q
 from accounts.models import User
 from accounts.permissions import EVENT_MANAGER_ROLES, scoped_places
 
+from notifications import triggers
+
 from .models import CheckIn, Event, Registration
 
 A = Event.Audience
@@ -124,6 +126,7 @@ def decide(event_id, reg_id, leader, approve):
             reg.status = R.REJECTED
         reg.approved_by = leader
         reg.save(update_fields=["status", "approved_by", "updated_at"])
+        triggers.registration_changed(reg)
         return reg
 
 
@@ -133,6 +136,7 @@ def _promote_waitlist(event):
     if nxt and _has_space(event):
         nxt.status = R.CONFIRMED
         nxt.save(update_fields=["status", "updated_at"])
+        triggers.registration_changed(nxt)
 
 
 def check_in(event_id, leader, now, method, *, token=None, registration_id=None):

@@ -10,6 +10,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from common.images import replace_image
 from moderation.models import audit
+from notifications import triggers
 
 from . import otp, qr
 from .models import Interest, MemberApproval, User
@@ -155,4 +156,5 @@ class ApprovalDecision(APIView):
                 member.status = User.Status.ACTIVE
                 member.save(update_fields=["status", "updated_at"])
             audit(request, f"member_{decision}", member, reason=reason, ward=str(member.ward_id))
+            triggers.member_decided(member, decision == MemberApproval.Decision.APPROVED, reason)
         return Response({"id": str(member.pk), "status": member.status, "decision": decision})

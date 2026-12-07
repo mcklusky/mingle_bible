@@ -24,6 +24,7 @@ INSTALLED_APPS = [
     "moderation",
     "events",
     "community",
+    "notifications",
 ]
 
 MIDDLEWARE = [
@@ -99,6 +100,12 @@ SIMPLE_JWT = {
 
 # Used to build share links (WhatsApp etc.)
 FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:3000").rstrip("/")
+
+# Web push (VAPID). Generate once with `.venv/Scripts/vapid --gen --applicationServerKey`:
+# VAPID_PRIVATE_KEY = path to private_key.pem, VAPID_PUBLIC_KEY = the printed application server key. Empty = push off.
+VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY", "")
+VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "")
+VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT", "mailto:admin@example.com")
 
 # OTP (see accounts/otp.py)
 OTP_TTL_SECONDS = 300

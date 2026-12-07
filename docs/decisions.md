@@ -63,3 +63,9 @@ Not built yet: warn/suspend users from the queue, reporting users and events, te
 Group admins are `GroupMembership.role = admin`, not a `RoleAssignment`, so one table says who is in a group and who runs it. Group admins can edit the group, manage members and announce/pin in it; hiding content stays with the gathering place's moderators.
 Who may announce and pin in a gathering place/ward/stake feed = who may create events for that audience. Pinned posts are returned beside the first page rather than sorted into it, because cursor pagination can't order on a pinned flag.
 Not built: private groups, join requests, notifying members of announcements (step 7).
+
+## 016 — Notifications: database outbox + cron command (2026-12-07)
+The architecture names Celery + Redis, but there is no Redis or deployment yet. Notifications are written to the `Notification` table inside the same transaction as the change that caused them, and `manage.py notify_tick` (run every minute) queues due reminders and delivers them. Moving to Celery later only changes who calls `notify_tick`'s two functions.
+Web push uses `pywebpush` (adds `cryptography`, `aiohttp`, `requests`); encryption and VAPID signing were exercised with real keys and a stubbed network call, but delivery to a real browser is untested until the frontend exists.
+SMS is sent only for reminders and cancellations, and only when push did not reach the person (cost). `common/sms.py` still logs instead of sending.
+Not built: per-user notification preferences, email, "followers notified when an event is published".

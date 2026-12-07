@@ -14,6 +14,7 @@ from rest_framework.views import APIView
 
 from accounts.permissions import IsOnboarded
 from moderation.models import audit
+from notifications import triggers
 
 from . import rules
 from .models import Comment, ContentStatus, Post, PostImage, Reaction
@@ -106,6 +107,7 @@ class PostViewSet(mixins.CreateModelMixin, mixins.DestroyModelMixin, viewsets.Re
             )
             if announce:
                 audit(request, "announcement_posted", post, feed_type=post.feed_type, feed_id=str(post.feed_id))
+                triggers.announcement(post)
             for i, img in enumerate(d.get("upload_images", [])):
                 PostImage.objects.create(post=post, file=img, order=i)
         return Response(self.get_serializer(self.get_queryset().get(pk=post.pk)).data, status=status.HTTP_201_CREATED)
@@ -141,7 +143,7 @@ class PostViewSet(mixins.CreateModelMixin, mixins.DestroyModelMixin, viewsets.Re
             raise PermissionDenied("Comments open once this post is approved.")
         s = CommentSerializer(data=request.data, context={"request": request})
         s.is_valid(raise_exception=True)
-        s.save(post=post, author=request.user)
+        triggers.new_comment(s.save(post=post, author=request.user))
         return Response(s.data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["put", "delete"])
