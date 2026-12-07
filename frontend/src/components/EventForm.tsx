@@ -10,7 +10,7 @@ import type { AudienceOption, Event, Named } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 
 const AUDIENCE_LABEL: Record<Event["audience_scope"], string> = {
-  ward: "Ward", stake: "Stake", gathering_place: "Gathering place", national: "All Ghana",
+  ward: "Ward", stake: "Stake", region: "Region (several stakes)", gathering_place: "Gathering place", national: "All Ghana",
 };
 
 type Options = { audiences: AudienceOption[]; gathering_places: Named[] };

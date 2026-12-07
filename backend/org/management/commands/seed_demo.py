@@ -109,6 +109,19 @@ class Command(BaseCommand):
         ]:
             Post.objects.get_or_create(title=title, feed_type="gathering_place", feed_id=gp.id, defaults=dict(author=leader, topic=topic, text=text))
         BuddyVolunteer.objects.get_or_create(user=member)
+        from events.models import AgendaItem
+        RoleAssignment.objects.get_or_create(user=leader, role="regional_leader", scope_type="region", scope_id=region.id)
+        conf_at = start + timedelta(days=20)
+        conf, made = Event.objects.get_or_create(title="Greater Accra YSA Conference", gathering_place=gp, defaults=dict(
+            kind="conference", audience_scope="region", audience_scope_id=region.id, starts_at=conf_at,
+            ends_at=conf_at + timedelta(days=1, hours=8), venue_name="Stake centre", status=Event.Status.PUBLISHED,
+            created_by=leader, capacity=300, description="Two days of workshops, service and a dance."))
+        if made:
+            AgendaItem.objects.bulk_create([
+                AgendaItem(event=conf, starts_at=conf_at, title="Registration and breakfast", room="Foyer"),
+                AgendaItem(event=conf, starts_at=conf_at + timedelta(hours=1), ends_at=conf_at + timedelta(hours=2), title="Opening session", speaker="Stake presidency", room="Chapel"),
+                AgendaItem(event=conf, starts_at=conf_at + timedelta(days=1, hours=6), title="YSA dance", room="Cultural hall"),
+            ])
         Connection.objects.get_or_create(requester=leader, addressee=member, defaults={"status": Connection.Status.ACCEPTED})
 
         self.stdout.write(self.style.SUCCESS(f"Demo data ready. Leader login: {LEADER_PHONE}, member: +233200000003 (code is printed in the server log)."))

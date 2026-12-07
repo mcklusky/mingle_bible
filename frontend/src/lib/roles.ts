@@ -2,10 +2,10 @@ import type { Me } from "./types";
 
 // Mirrors the backend role maps (accounts/permissions.py). UI hints only: the API decides what is allowed.
 const POWERS = {
-  approve: ["ward_rep", "stake_leader", "national_admin"],
-  events: ["ward_rep", "gp_admin", "stake_leader", "national_admin"],
-  moderate: ["gp_admin", "stake_leader", "moderator", "national_admin"],
-  suspend: ["stake_leader", "moderator", "national_admin"],
+  approve: ["ward_rep", "stake_leader", "regional_leader", "national_admin"],
+  events: ["ward_rep", "gp_admin", "stake_leader", "regional_leader", "national_admin"],
+  moderate: ["gp_admin", "stake_leader", "moderator", "regional_leader", "national_admin"],
+  suspend: ["stake_leader", "moderator", "regional_leader", "national_admin"],
 } as const;
 
 export type Power = keyof typeof POWERS;

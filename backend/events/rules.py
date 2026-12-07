@@ -60,7 +60,7 @@ def visible_q(user):
     else:
         audience = public | Q(audience_scope=A.WARD, audience_scope_id=user.ward_id) | Q(
             audience_scope=A.STAKE, audience_scope_id=user.ward.stake_id
-        )
+        ) | Q(audience_scope=A.REGION, audience_scope_id=user.ward.stake.region_id)
     return (listed & audience) | manage_q(user)
 
 

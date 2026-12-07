@@ -1,5 +1,6 @@
 from datetime import datetime, time, timedelta
 
+from django.db import transaction
 from django.db.models import BooleanField, Case, Count, OuterRef, Q, Subquery, Value, When
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
@@ -25,7 +26,7 @@ from notifications.service import notify
 from accounts.qr import token_from_payload
 
 from . import reports, rules
-from .models import CheckIn, Event, Payment, Registration
+from .models import AgendaItem, CheckIn, Event, Payment, Registration
 from org.models import GatheringPlace
 from .serializers import (
     CheckInMemberSerializer,
@@ -33,6 +34,7 @@ from .serializers import (
     CoverSerializer,
     DecisionSerializer,
     EventSerializer,
+    AgendaItemSerializer,
     ManualCheckInSerializer,
     PaySerializer,
     RegistrationSerializer,
@@ -159,6 +161,21 @@ class EventViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.Re
             return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         return Response({"status": reg.status})
 
+    @action(detail=True, methods=["get", "put"])
+    def agenda(self, request, pk=None):
+        """GET /api/events/<id>/agenda/ · PUT (leader) replaces the whole programme: [{starts_at, ends_at?, title, speaker?, room?}]"""
+        if request.method == "GET":
+            return Response(AgendaItemSerializer(self.get_object().agenda.all(), many=True).data)
+        event = self.managed_event()
+        s = AgendaItemSerializer(data=request.data, many=True, context={"event": event})
+        s.is_valid(raise_exception=True)
+        if len(s.validated_data) > 60:
+            return Response({"detail": "Keep the programme to 60 items."}, status=400)
+        with transaction.atomic():
+            event.agenda.all().delete()
+            AgendaItem.objects.bulk_create([AgendaItem(event=event, **d) for d in s.validated_data])
+        return Response(AgendaItemSerializer(event.agenda.all(), many=True).data)
+
     @action(detail=True, methods=["post"])
     def pay(self, request, pk=None):
         """POST /api/events/<id>/pay/ {reference, payer_phone}: I sent MoMo, here is the transaction ID."""
@@ -227,6 +244,7 @@ class EventViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.Re
                 Q(id__in=places["gathering_place"].values("id"))
                 | Q(stakes__in=places["stake"].values("id"))
                 | Q(stakes__wards__in=places["ward"].values("id"))
+                | Q(stakes__region__in=places["region"].values("id"))
             )
         return Response({"audiences": audiences,
                          "gathering_places": [{"id": str(g.id), "name": g.name} for g in venues.distinct().order_by("name")]})

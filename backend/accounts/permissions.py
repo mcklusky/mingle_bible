@@ -2,7 +2,7 @@
 from django.db.models import Q
 from rest_framework.permissions import BasePermission
 
-from org.models import Country, GatheringPlace, Stake, Ward
+from org.models import Country, GatheringPlace, Region, Stake, Ward
 
 from .models import RoleAssignment, User
 
@@ -13,6 +13,7 @@ Scope = RoleAssignment.Scope
 APPROVER_ROLES = {
     Role.WARD_REP: Scope.WARD,
     Role.STAKE_LEADER: Scope.STAKE,
+    Role.REGIONAL_LEADER: Scope.REGION,
     Role.NATIONAL_ADMIN: Scope.COUNTRY,
 }
 # Hide content / handle reports. Moderators may be scoped to a gathering place or a stake.
@@ -20,18 +21,21 @@ MODERATOR_ROLES = {
     Role.GP_ADMIN: Scope.GATHERING_PLACE,
     Role.STAKE_LEADER: Scope.STAKE,
     Role.MODERATOR: (Scope.GATHERING_PLACE, Scope.STAKE),
+    Role.REGIONAL_LEADER: Scope.REGION,
     Role.NATIONAL_ADMIN: Scope.COUNTRY,
 }
 # Suspend users (03-Roles): not gathering place admins.
 SUSPENDER_ROLES = {
     Role.STAKE_LEADER: Scope.STAKE,
     Role.MODERATOR: (Scope.GATHERING_PLACE, Scope.STAKE),
+    Role.REGIONAL_LEADER: Scope.REGION,
     Role.NATIONAL_ADMIN: Scope.COUNTRY,
 }
 EVENT_MANAGER_ROLES = {
     Role.WARD_REP: Scope.WARD,
     Role.GP_ADMIN: Scope.GATHERING_PLACE,
     Role.STAKE_LEADER: Scope.STAKE,
+    Role.REGIONAL_LEADER: Scope.REGION,
     Role.NATIONAL_ADMIN: Scope.COUNTRY,
 }
 
@@ -52,21 +56,25 @@ def wards_within(ids):
     return Ward.objects.filter(
         Q(id__in=ids[Scope.WARD])
         | Q(stake_id__in=ids[Scope.STAKE])
+        | Q(stake__region_id__in=ids[Scope.REGION])
         | Q(stake__region__country_id__in=ids[Scope.COUNTRY])
     )
 
 
 def scoped_places(user, role_map):
     """{"ward"|"stake"|"gathering_place"|"national": queryset} of org objects the user's roles cover.
-    Stake roles cover the stake's wards and the gathering places serving it; country roles cover everything."""
+    Stake roles cover the stake's wards and the gathering places serving it; region roles cover the region's stakes;
+    country roles cover everything."""
     ids = scope_ids(user, role_map)
-    countries = ids[Scope.COUNTRY]
+    countries, regions = ids[Scope.COUNTRY], ids[Scope.REGION]
     return {
+        "region": Region.objects.filter(Q(id__in=regions) | Q(country_id__in=countries)),
         "ward": wards_within(ids),
-        "stake": Stake.objects.filter(Q(id__in=ids[Scope.STAKE]) | Q(region__country_id__in=countries)),
+        "stake": Stake.objects.filter(Q(id__in=ids[Scope.STAKE]) | Q(region_id__in=regions) | Q(region__country_id__in=countries)),
         "gathering_place": GatheringPlace.objects.filter(
             Q(id__in=ids[Scope.GATHERING_PLACE])
             | Q(stakes__in=ids[Scope.STAKE])  # places serving a stake are within that stake's scope
+            | Q(stakes__region_id__in=regions)
             | Q(stakes__region__country_id__in=countries)
         ).distinct(),
         "national": Country.objects.filter(id__in=countries),

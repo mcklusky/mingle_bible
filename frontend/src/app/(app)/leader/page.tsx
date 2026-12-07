@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarPlus, ChevronRight, HeartHandshake, ShieldCheck, Sprout, Store, UserCheck } from "lucide-react";
+import { BarChart3, CalendarPlus, ChevronRight, HeartHandshake, ShieldCheck, Sprout, Store, UserCheck } from "lucide-react";
 import Link from "next/link";
 
 import { useAuth } from "@/components/Providers";
@@ -40,6 +40,7 @@ export default function LeaderPage() {
             count={queue.data ? queue.data.reports.length + queue.data.pending_posts.length : undefined} />
         )}
         {can(me, "events") && <Tile href="/leader/service" icon={<HeartHandshake className="size-5" />} title="Service hours to approve" count={hours.data?.length} />}
+        {can(me, "events") && <Tile href="/leader/analytics" icon={<BarChart3 className="size-5" />} title="Analytics" />}
         {can(me, "events") && <Tile href="/leader/newcomers" icon={<Sprout className="size-5" />} title="Newcomers and buddies" />}
         {can(me, "events") && <Tile href="/leader/listings" icon={<Store className="size-5" />} title="Businesses and mentors to approve" count={listings.data ? listings.data.businesses.length + listings.data.mentors.length : undefined} />}
       </div>

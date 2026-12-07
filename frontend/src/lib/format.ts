@@ -42,5 +42,5 @@ export const toLocalInput = (iso: string | null) => (iso ? new Date(iso).toISOSt
 export const fromLocalInput = (value: string) => (value ? `${value}:00Z` : null);
 
 export const KIND_LABEL = {
-  activity: "Activity", service: "Service project", temple_trip: "Temple trip", devotional: "Devotional",
+  activity: "Activity", service: "Service project", temple_trip: "Temple trip", devotional: "Devotional", conference: "Conference",
 } as const;

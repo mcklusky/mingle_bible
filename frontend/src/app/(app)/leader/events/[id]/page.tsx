@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 
+import { AgendaEditor } from "@/components/Agenda";
 import { Button, Card, Chip, ErrorState, LinkButton, Notice, Spinner } from "@/components/ui";
 import { api, ApiError, download } from "@/lib/api";
 import { eventWhen } from "@/lib/format";
@@ -100,6 +101,8 @@ export default function ManageEventPage() {
       </section>
 
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+
+      <AgendaEditor event={e} />
 
       <section aria-labelledby="people" className="space-y-3">
         <h2 id="people" className="font-display text-lg font-bold">People</h2>

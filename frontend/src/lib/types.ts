@@ -34,7 +34,7 @@ export type GatheringPlace = Named & { address: string };
 
 export type RegistrationStatus = "pending" | "confirmed" | "rejected" | "cancelled" | "waitlist";
 
-export type EventKind = "activity" | "service" | "temple_trip" | "devotional";
+export type EventKind = "activity" | "service" | "temple_trip" | "devotional" | "conference";
 export type Event = {
   id: UUID;
   kind: EventKind;
@@ -43,7 +43,7 @@ export type Event = {
   description: string;
   gathering_place: UUID;
   gathering_place_name: string;
-  audience_scope: "ward" | "stake" | "gathering_place" | "national";
+  audience_scope: "ward" | "stake" | "region" | "gathering_place" | "national";
   audience_scope_id: UUID;
   friends_welcome: boolean;
   starts_at: string;

@@ -13,6 +13,7 @@ from community.views import CommentDetail, PostViewSet
 from events.views import EventReportList, EventViewSet
 from faith import views as faith
 from growth import belonging
+from org.analytics import Analytics
 from growth import views as growth
 from learning import views as learning
 from messaging import views as messaging
@@ -84,6 +85,7 @@ urlpatterns = [
     path("api/mentors/", growth.Mentors.as_view()),
     path("api/mentorships/", growth.Mentorships.as_view()),
     path("api/mentorships/<uuid:pk>/", growth.MentorshipDetail.as_view()),
+    path("api/analytics/", Analytics.as_view()),
     path("api/pathway/", belonging.MyPathway.as_view()),
     path("api/newcomers/", belonging.Newcomers.as_view()),
     path("api/newcomers/<uuid:pk>/", belonging.Newcomers.as_view()),

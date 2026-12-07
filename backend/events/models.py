@@ -9,6 +9,7 @@ class Event(TimeStamped):
     class Audience(models.TextChoices):
         WARD = "ward"
         STAKE = "stake"
+        REGION = "region", "Region (several stakes)"
         GATHERING_PLACE = "gathering_place"
         NATIONAL = "national"  # audience_scope_id is the country
 
@@ -23,6 +24,7 @@ class Event(TimeStamped):
         SERVICE = "service", "Service project"
         TEMPLE_TRIP = "temple_trip", "Temple trip"
         DEVOTIONAL = "devotional"
+        CONFERENCE = "conference"
 
     kind = models.CharField(max_length=12, choices=Kind.choices, default=Kind.ACTIVITY)
     title = models.CharField(max_length=120)
@@ -127,3 +129,17 @@ class Payment(TimeStamped):
     payer_phone = models.CharField(max_length=20, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.SUBMITTED)
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+
+
+class AgendaItem(TimeStamped):
+    """One slot in an event's programme (conferences: sessions, workshops, meals)."""
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="agenda")
+    starts_at = models.DateTimeField()
+    ends_at = models.DateTimeField(null=True, blank=True)
+    title = models.CharField(max_length=120)
+    speaker = models.CharField(max_length=120, blank=True)
+    room = models.CharField(max_length=80, blank=True)
+
+    class Meta:
+        ordering = ["starts_at", "title"]

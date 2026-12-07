@@ -18,6 +18,7 @@ const FILTERS = [
   { key: "audience=national", label: "All Ghana" },
   { key: "kind=service", label: "Service" },
   { key: "kind=temple_trip", label: "Temple trips" },
+  { key: "kind=conference", label: "Conferences" },
   { key: "kind=devotional", label: "Devotionals" },
 ];
 

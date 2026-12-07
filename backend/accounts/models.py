@@ -104,6 +104,7 @@ class RoleAssignment(TimeStamped):
         WARD_REP = "ward_rep"
         GP_ADMIN = "gp_admin", "Gathering place admin"
         STAKE_LEADER = "stake_leader", "Stake YSA leader"
+        REGIONAL_LEADER = "regional_leader", "Regional YSA leader"
         MODERATOR = "moderator"
         NATIONAL_ADMIN = "national_admin"
 
@@ -112,6 +113,7 @@ class RoleAssignment(TimeStamped):
         STAKE = "stake"
         GATHERING_PLACE = "gathering_place"
         GROUP = "group"
+        REGION = "region"
         COUNTRY = "country"
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="roles")

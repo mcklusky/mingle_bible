@@ -1,3 +1,4 @@
+from datetime import timedelta
 from urllib.parse import quote
 
 from django.conf import settings
@@ -7,7 +8,7 @@ from rest_framework import serializers
 from common.images import ImageUploadField
 from org.models import GatheringPlace
 
-from .models import Event, Registration
+from .models import AgendaItem, Event, Registration
 from .rules import can_manage_audience
 
 
@@ -72,6 +73,21 @@ class EventSerializer(serializers.ModelSerializer):
             if not can_manage_audience(user, get("audience_scope"), get("audience_scope_id")):
                 raise serializers.ValidationError({"audience_scope": "You can't create events for this audience."})
         return data
+
+
+class AgendaItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AgendaItem
+        fields = ["id", "starts_at", "ends_at", "title", "speaker", "room"]
+
+    def validate(self, d):
+        event = self.context["event"]
+        if d.get("ends_at") and d["ends_at"] <= d["starts_at"]:
+            raise serializers.ValidationError({"ends_at": "A session must end after it starts."})
+        day = timedelta(days=1)  # allow early arrival / late finish around the event itself
+        if not (event.starts_at - day <= d["starts_at"] <= event.ends_at + day):
+            raise serializers.ValidationError({"starts_at": "Sessions must fall within the event's dates."})
+        return d
 
 
 class PaySerializer(serializers.Serializer):
