@@ -34,8 +34,11 @@ export type GatheringPlace = Named & { address: string };
 
 export type RegistrationStatus = "pending" | "confirmed" | "rejected" | "cancelled" | "waitlist";
 
+export type EventKind = "activity" | "service" | "temple_trip" | "devotional";
 export type Event = {
   id: UUID;
+  kind: EventKind;
+  pickup_points: string[];
   title: string;
   description: string;
   gathering_place: UUID;
@@ -120,7 +123,7 @@ export type PendingMember = {
 
 export type Registration = {
   id: UUID; status: RegistrationStatus; name: string; membership_type: "member" | "friend";
-  ward: string | null; phone: string | null; checked_in_at: string | null; created_at: string;
+  ward: string | null; phone: string | null; pickup_point: string; checked_in_at: string | null; created_at: string;
 };
 
 export type EventReport = {

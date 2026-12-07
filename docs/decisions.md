@@ -131,3 +131,9 @@ Account deletion removes connections and blocks and blanks the person's sent mes
 
 `User.language` (en / tw / gaa), chosen under Profile → Language. `frontend/src/lib/i18n.ts` holds one dictionary per language and `useT()`; any key missing in Twi or Ga falls back to English, so partial translations are safe. Translated so far: main navigation, home greeting and headings, profile actions.
 The Twi and Ga strings are drafts written without a native speaker. They must be reviewed by fluent speakers (ideally a YSA in each language) before launch; edit them in `i18n.ts`. No i18n library: a typed dictionary covers labels, and a library (e.g. next-intl) is worth it only if full-text translation is requested.
+
+## 029 — Service projects, temple trips, service hours and the YSA Passport (R3) (2026-12-07)
+
+Service projects, temple trips and devotionals are `Event.kind` values, not new models, so registration, waitlist, QR check-in, reminders and CSV export all work unchanged. Temple trips add `pickup_points` (a list on the event); a registrant picks one, and it shows on the leader's list and the CSV ("transport").
+Service hours (`faith.ServiceHours`, 0.5–24 h per entry) are auto-approved when the person was checked in to the linked service project; otherwise a gathering-place event manager approves them under Leader tools → Service hours.
+The YSA Passport (`GET /api/passport/`) is computed on read from check-ins (by event kind), completed courses and approved service hours, so it can never drift from the records it summarises.

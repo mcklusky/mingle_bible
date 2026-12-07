@@ -11,6 +11,7 @@ from accounts import views as accounts
 from community.groups import GroupViewSet
 from community.views import CommentDetail, PostViewSet
 from events.views import EventReportList, EventViewSet
+from faith import views as faith
 from learning import views as learning
 from messaging import views as messaging
 from moderation import views as moderation
@@ -70,6 +71,10 @@ urlpatterns = [
     path("api/conversations/", messaging.ConversationList.as_view()),
     path("api/conversations/<uuid:user_id>/", messaging.Thread.as_view()),
     path("api/messages/<uuid:pk>/report/", messaging.ReportMessage.as_view()),
+    path("api/service-hours/", faith.MyHours.as_view()),
+    path("api/service-hours/review/", faith.HoursReview.as_view()),
+    path("api/service-hours/<uuid:pk>/", faith.HoursReview.as_view()),
+    path("api/passport/", faith.Passport.as_view()),
     path("api/rota/", learning.MyRota.as_view()),
     path("api/me/certificates/", learning.MyCertificates.as_view()),
     path("api/certificates/<str:code>/", learning.VerifyCertificate.as_view()),

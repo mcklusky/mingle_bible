@@ -140,6 +140,10 @@ export default function ProfilePage() {
       <ChangePhone onChanged={setMe} />
 
       {hasLeaderTools(me) && <LinkButton variant="navy" href="/leader" className="w-full">{t("leaderTools")}</LinkButton>}
+      <div className="grid grid-cols-2 gap-2">
+        <LinkButton variant="ghost" href="/passport">My Passport</LinkButton>
+        <LinkButton variant="ghost" href="/service">Service hours</LinkButton>
+      </div>
       <LinkButton variant="ghost" href="/feedback" className="w-full">{t("sendFeedback")}</LinkButton>
       <Button variant="ghost" full busy={exporting} onClick={exportData}>
         <Download className="size-4" aria-hidden /> Download my data

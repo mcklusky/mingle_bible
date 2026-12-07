@@ -18,8 +18,16 @@ class Event(TimeStamped):
         CANCELLED = "cancelled"
         COMPLETED = "completed"
 
+    class Kind(models.TextChoices):
+        ACTIVITY = "activity"
+        SERVICE = "service", "Service project"
+        TEMPLE_TRIP = "temple_trip", "Temple trip"
+        DEVOTIONAL = "devotional"
+
+    kind = models.CharField(max_length=12, choices=Kind.choices, default=Kind.ACTIVITY)
     title = models.CharField(max_length=120)
     description = models.TextField(blank=True)
+    pickup_points = models.JSONField(default=list, blank=True, help_text='Transport pickup points, e.g. ["Osu chapel", "Madina junction"]')
     gathering_place = models.ForeignKey(GatheringPlace, on_delete=models.PROTECT, related_name="events")
     audience_scope = models.CharField(max_length=20, choices=Audience.choices)
     audience_scope_id = models.UUIDField()
@@ -66,6 +74,7 @@ class Registration(TimeStamped):
     event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="registrations")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="registrations")
     status = models.CharField(max_length=10, choices=Status.choices)
+    pickup_point = models.CharField(max_length=80, blank=True)
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )

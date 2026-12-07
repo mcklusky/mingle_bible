@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "arial",
+        "createdAt": "2026-12-07T09:13:25.793Z",
+        "reason": "Claude: HTML email needs an email-safe system font; web fonts don't load reliably in Gmail/Outlook (backend/templates/email/otp.html)"
+      }
+    ]
+  }
+}

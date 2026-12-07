@@ -1,7 +1,7 @@
 import { MapPin } from "lucide-react";
 import Link from "next/link";
 
-import { dayBadge, eventWhen } from "@/lib/format";
+import { dayBadge, eventWhen, KIND_LABEL } from "@/lib/format";
 import type { Event, RegistrationStatus } from "@/lib/types";
 
 const STATUS_LABEL: Record<RegistrationStatus, string> = {
@@ -23,6 +23,7 @@ export function EventCard({ event }: { event: Event }) {
           <span className="text-xs font-semibold tracking-wide text-orange">{badge.month}</span>
         </div>
         <div className="min-w-0 flex-1">
+          {event.kind !== "activity" && <p className="text-xs font-bold uppercase tracking-wide text-orange-deep">{KIND_LABEL[event.kind]}</p>}
           <p className="truncate font-semibold">{event.title}</p>
           <p className="text-sm text-slate">{eventWhen(event.starts_at, event.ends_at)}</p>
           <p className="mt-0.5 flex items-center gap-1 truncate text-sm text-slate">

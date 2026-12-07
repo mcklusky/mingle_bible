@@ -100,6 +100,8 @@ class EventViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.Re
         if p.get("mine") == "1":
             mine = Registration.objects.filter(user=self.request.user, status__in=Registration.ACTIVE)
             qs = qs.filter(pk__in=mine.values("event"))
+        if p.get("kind") in Event.Kind.values:
+            qs = qs.filter(kind=p["kind"])
         if p.get("audience") in Event.Audience.values:
             qs = qs.filter(audience_scope=p["audience"])
         return qs
@@ -146,7 +148,7 @@ class EventViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.Re
     def register(self, request, pk=None):
         event = self.get_object()  # visibility check
         try:
-            reg = rules.register(event.pk, request.user, timezone.now())
+            reg = rules.register(event.pk, request.user, timezone.now(), request.data.get("pickup_point", ""))
         except rules.RegistrationError as e:
             return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         return Response({"status": reg.status})

@@ -67,9 +67,9 @@ class ExportTests(ReportFixture):
         by_reg = {row[4]: row for row in rows[1:] if row[4] != "confirmed"}
         self.assertEqual(set(by_reg), {"waitlist", "pending"})
         evil = next(row for row in rows if row[0].startswith("'="))
-        self.assertEqual(evil[7], "'" + self.m_a2.phone)  # leading + is escaped too; keeps it text in Excel
+        self.assertEqual(evil[-1], "'" + self.m_a2.phone)  # leading + is escaped too; keeps it text in Excel
         others = [row for row in rows[1:] if row is not evil]
-        self.assertTrue(all(row[7] == "" for row in others))  # phone hidden unless the person allowed it
+        self.assertTrue(all(row[-1] == "" for row in others))  # phone hidden unless the person allowed it
         checked = [row for row in rows[1:] if row[5]]
         self.assertEqual(sorted(row[6] for row in checked), ["manual", "qr"])
         log = AuditLog.objects.get(action="attendance_exported")

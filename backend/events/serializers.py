@@ -28,7 +28,7 @@ class EventSerializer(serializers.ModelSerializer):
     class Meta:
         model = Event
         fields = [
-            "id", "title", "description", "gathering_place", "gathering_place_name",
+            "id", "kind", "title", "description", "gathering_place", "gathering_place_name", "pickup_points",
             "audience_scope", "audience_scope_id", "friends_welcome",
             "starts_at", "ends_at", "venue_name", "venue_address", "map_url",
             "capacity", "registration_deadline", "requires_approval", "cost_text", "requirements",
@@ -37,6 +37,11 @@ class EventSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["cover_image"]
         extra_kwargs = {"capacity": {"min_value": 1}}
+
+    def validate_pickup_points(self, points):
+        if not isinstance(points, list) or len(points) > 10 or not all(isinstance(p, str) and 0 < len(p.strip()) <= 80 for p in points):
+            raise serializers.ValidationError("Give up to 10 pickup points, each up to 80 characters.")
+        return [p.strip() for p in points]
 
     def get_spots_left(self, event):
         if event.capacity is None:
@@ -84,7 +89,7 @@ class RegistrationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Registration
-        fields = ["id", "status", "name", "membership_type", "ward", "phone", "checked_in_at", "created_at", "updated_at"]
+        fields = ["id", "status", "name", "membership_type", "ward", "phone", "pickup_point", "checked_in_at", "created_at", "updated_at"]
 
     def get_phone(self, reg):
         return reg.user.phone if reg.user.privacy_show_phone else None

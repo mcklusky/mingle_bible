@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { Button, Card, Field, inputClass, Notice, Spinner } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
-import { fromLocalInput, toLocalInput } from "@/lib/format";
+import { fromLocalInput, KIND_LABEL, toLocalInput } from "@/lib/format";
 import type { AudienceOption, Event, Named } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 
@@ -14,6 +14,8 @@ const AUDIENCE_LABEL: Record<Event["audience_scope"], string> = {
 };
 
 type Options = { audiences: AudienceOption[]; gathering_places: Named[] };
+
+const NL = "\n"; // pickup points are edited one per line
 
 /** Create (no `event`) or edit an event. The server checks the audience and dates again. */
 export function EventForm({ event }: { event?: Event }) {
@@ -28,6 +30,7 @@ export function EventForm({ event }: { event?: Event }) {
     capacity: event?.capacity?.toString() ?? "", registration_deadline: toLocalInput(event?.registration_deadline ?? null),
     requires_approval: event?.requires_approval ?? false, friends_welcome: event?.friends_welcome ?? true,
     cost_text: event?.cost_text ?? "", requirements: event?.requirements ?? "",
+    kind: event?.kind ?? "activity", pickup_points: (event?.pickup_points ?? []).join(NL),
   }));
   const [cover, setCover] = useState<File>();
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -50,7 +53,8 @@ export function EventForm({ event }: { event?: Event }) {
       venue_name: f.venue_name, venue_address: f.venue_address, map_url: f.map_url,
       capacity: f.capacity ? Number(f.capacity) : null, registration_deadline: fromLocalInput(f.registration_deadline),
       requires_approval: f.requires_approval, friends_welcome: f.friends_welcome,
-      cost_text: f.cost_text, requirements: f.requirements, status,
+      cost_text: f.cost_text, requirements: f.requirements, status, kind: f.kind,
+      pickup_points: f.pickup_points.split(NL).map((p) => p.trim()).filter(Boolean),
     };
     try {
       const saved = await api<Event>(event ? `/api/events/${event.id}/` : "/api/events/", { method: event ? "PATCH" : "POST", body });
@@ -87,6 +91,13 @@ export function EventForm({ event }: { event?: Event }) {
   return (
     <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save("published"); }}>
       <Card className="space-y-4">
+        <Field label="Type" error={errors.kind}>
+          {(id) => (
+            <select id={id} className={inputClass} value={f.kind} onChange={set("kind")}>
+              {Object.entries(KIND_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          )}
+        </Field>
         {input("title", "Title", { required: true, maxLength: 120 })}
         <Field label="Who is it for?" error={errors.audience_scope}>
           {(id, desc) => (
@@ -113,6 +124,9 @@ export function EventForm({ event }: { event?: Event }) {
         {input("venue_address", "Address", { maxLength: 255 })}
         {input("map_url", "Map link", { type: "url", inputMode: "url" })}
         {input("cost_text", "Cost", { maxLength: 120 }, "For example: Free, or GH₵ 20 for food.")}
+        <Field label="Transport pickup points (optional)" error={errors.pickup_points} hint="One per line. People choose one when they register; useful for temple trips.">
+          {(id, desc) => <textarea id={id} aria-describedby={desc} rows={3} className={`${inputClass} py-3`} value={f.pickup_points} onChange={set("pickup_points")} />}
+        </Field>
         <Field label="What to bring" error={errors.requirements}>
           {(id, desc) => <textarea id={id} aria-describedby={desc} rows={2} className={`${inputClass} py-3`} value={f.requirements} onChange={set("requirements")} />}
         </Field>

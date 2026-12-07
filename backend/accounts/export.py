@@ -3,6 +3,7 @@ from django.utils import timezone
 
 from community.models import Comment, GroupMembership, Post, Reaction
 from events.models import CheckIn, Registration
+from faith.models import ServiceHours
 from messaging.models import Connection, Message
 from learning.models import Attempt, Certificate, Enrollment, SessionAttendance
 from moderation.models import Feedback, Report
@@ -58,5 +59,6 @@ def export_data(user):
         "connections": _rows(Connection.objects.filter(requester=user) | Connection.objects.filter(addressee=user),
                              "status", "created_at", requester_name="requester__display_name", addressee_name="addressee__display_name"),
         "messages_sent": _rows(Message.objects.filter(sender=user), "text", "created_at"),
+        "service_hours": _rows(ServiceHours.objects.filter(user=user), "date", "hours", "description", "status"),
         "certificates": _rows(Certificate.objects.filter(enrollment__user=user), "code", "created_at", course_title="enrollment__course__title"),
     }

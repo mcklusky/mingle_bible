@@ -40,3 +40,7 @@ export function initials(name: string) {
 // shortcut: Ghana (Africa/Accra) is UTC+0 all year, so <input type="datetime-local"> values are UTC; use a tz library if the app leaves Ghana.
 export const toLocalInput = (iso: string | null) => (iso ? new Date(iso).toISOString().slice(0, 16) : "");
 export const fromLocalInput = (value: string) => (value ? `${value}:00Z` : null);
+
+export const KIND_LABEL = {
+  activity: "Activity", service: "Service project", temple_trip: "Temple trip", devotional: "Devotional",
+} as const;

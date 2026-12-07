@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 
 import { useAuth } from "@/components/Providers";
-import { Button, Card, ErrorState, LinkButton, Notice, Spinner, StaleNotice } from "@/components/ui";
+import { Button, Card, ErrorState, inputClass, LinkButton, Notice, Spinner, StaleNotice } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { eventWhen } from "@/lib/format";
 import type { Event, RegistrationStatus } from "@/lib/types";
@@ -26,6 +26,7 @@ export default function EventPage() {
   const ev = useLoad<Event>(`event-${id}`, () => api(`/api/events/${id}/`), true);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "info" | "warn"; text: string }>();
+  const [pickup, setPickup] = useState("");
 
   if (ev.loading && !ev.data) return <Spinner />;
   if (ev.error) return <ErrorState error={ev.error} onRetry={ev.reload} />;
@@ -39,7 +40,7 @@ export default function EventPage() {
     setBusy(true);
     setMsg(undefined);
     try {
-      const r = await api<{ status: RegistrationStatus }>(`/api/events/${id}/${path}/`, { method: "POST" });
+      const r = await api<{ status: RegistrationStatus }>(`/api/events/${id}/${path}/`, { method: "POST", body: path === "register" ? { pickup_point: pickup } : undefined });
       // After registering, the status notice below already says the result.
       if (path === "unregister") setMsg({ tone: "info", text: RESULT[r.status] });
       ev.reload();
@@ -103,9 +104,20 @@ export default function EventPage() {
         ) : e.my_registration === "rejected" ? (
           <Notice tone="warn">{RESULT.rejected}</Notice>
         ) : open ? (
-          <Button full busy={busy} disabled={me?.status === "pending"} onClick={() => act("register")}>
-            {e.spots_left === 0 ? "Join the waitlist" : e.requires_approval ? "Request a place" : "Register"}
-          </Button>
+          <>
+            {e.pickup_points.length > 0 && (
+              <label className="block space-y-1">
+                <span className="font-semibold">Where should transport pick you up?</span>
+                <select className={inputClass} value={pickup} onChange={(x) => setPickup(x.target.value)}>
+                  <option value="">Choose a pickup point</option>
+                  {e.pickup_points.map((p) => <option key={p} value={p}>{p}</option>)}
+                </select>
+              </label>
+            )}
+            <Button full busy={busy} disabled={me?.status === "pending" || (e.pickup_points.length > 0 && !pickup)} onClick={() => act("register")}>
+              {e.spots_left === 0 ? "Join the waitlist" : e.requires_approval ? "Request a place" : e.kind === "temple_trip" ? "Book my seat" : "Register"}
+            </Button>
+          </>
         ) : (
           e.status === "published" && <Notice>Registration has closed.</Notice>
         )}

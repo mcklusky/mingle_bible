@@ -72,7 +72,7 @@ def _has_space(event):
     return event.capacity is None or confirmed_count(event) < event.capacity
 
 
-def register(event_id, user, now):
+def register(event_id, user, now, pickup_point=""):
     """Register the user. Idempotent for an existing active registration."""
     with transaction.atomic():
         event = Event.objects.select_for_update().get(pk=event_id)  # serializes capacity checks per event
@@ -89,7 +89,11 @@ def register(event_id, user, now):
             return reg
         if reg and reg.status == R.REJECTED:
             raise RegistrationError("Your registration for this event was declined.")
+        pickup_point = (pickup_point or "").strip()
+        if event.pickup_points and pickup_point not in event.pickup_points:
+            raise RegistrationError("Choose where you'll be picked up.")
         reg = reg or Registration(event=event, user=user)
+        reg.pickup_point = pickup_point if event.pickup_points else ""
         if event.requires_approval:
             reg.status = R.PENDING
         else:

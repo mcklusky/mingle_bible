@@ -113,7 +113,7 @@ export default function ManageEventPage() {
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{g.name}</p>
                   <p className="text-xs text-slate">
-                    {g.membership_type === "friend" ? "Friend" : g.ward} · {g.status}{g.checked_in_at ? " · checked in" : ""}{g.phone ? ` · ${g.phone}` : ""}
+                    {g.membership_type === "friend" ? "Friend" : g.ward} · {g.status}{g.checked_in_at ? " · checked in" : ""}{g.pickup_point ? ` · pickup: ${g.pickup_point}` : ""}{g.phone ? ` · ${g.phone}` : ""}
                   </p>
                 </div>
                 {g.status === "pending" && (

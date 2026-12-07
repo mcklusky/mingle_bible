@@ -47,7 +47,7 @@ def event_report(event):
     }
 
 
-CSV_COLUMNS = ["Name", "Member or friend", "Ward", "Stake", "Registration", "Checked in at", "Check-in method", "Phone"]
+CSV_COLUMNS = ["Name", "Member or friend", "Ward", "Stake", "Registration", "Checked in at", "Check-in method", "Pickup point", "Phone"]
 
 
 def safe_cell(value):
@@ -70,6 +70,7 @@ def write_attendance_csv(event, out):
             r.status,
             timezone.localtime(ci.checked_in_at).strftime("%Y-%m-%d %H:%M") if ci else "",
             ci.method if ci else "",
+            r.pickup_point,
             u.phone if u.privacy_show_phone else "",  # same rule as the registrations list (decision 011)
         )])
     return regs.count()

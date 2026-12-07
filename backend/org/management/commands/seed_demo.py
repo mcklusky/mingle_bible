@@ -60,6 +60,16 @@ class Command(BaseCommand):
             description="Short devotional and refreshments.", audience_scope="gathering_place", audience_scope_id=gp.id,
             starts_at=soon, ends_at=soon + timedelta(hours=2), status=Event.Status.PUBLISHED, created_by=leader,
         ))
+        for title, kind, days, extra in [
+            ("Beach clean-up at Labadi", Event.Kind.SERVICE, 5, {"description": "Gloves and bags provided. Log your hours after."}),
+            ("Accra Temple trip", Event.Kind.TEMPLE_TRIP, 12, {"description": "Bring your recommend. Bus seats are limited.", "capacity": 30,
+                                                             "pickup_points": ["Osu gathering place", "Labadi junction", "Circle"]}),
+        ]:
+            at = start + timedelta(days=days)
+            Event.objects.get_or_create(title=title, gathering_place=gp, defaults=dict(
+                kind=kind, audience_scope="stake", audience_scope_id=stake.id, starts_at=at, ends_at=at + timedelta(hours=4),
+                venue_name="See details", status=Event.Status.PUBLISHED, created_by=leader, **extra,
+            ))
         Registration.objects.get_or_create(event=tonight, user=member, defaults={"status": Registration.Status.CONFIRMED})
         for name, about in [("Choir", "Sing with us on Sundays."), ("Football", "Saturday morning games.")]:
             Group.objects.get_or_create(gathering_place=gp, name=name, defaults={"description": about, "created_by": leader})

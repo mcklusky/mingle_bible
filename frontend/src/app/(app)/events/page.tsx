@@ -16,6 +16,9 @@ const FILTERS = [
   { key: "audience=ward", label: "My ward" },
   { key: "audience=stake", label: "My stake" },
   { key: "audience=national", label: "All Ghana" },
+  { key: "kind=service", label: "Service" },
+  { key: "kind=temple_trip", label: "Temple trips" },
+  { key: "kind=devotional", label: "Devotionals" },
 ];
 
 export default function EventsPage() {
