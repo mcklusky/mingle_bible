@@ -17,6 +17,7 @@ class Post(TimeStamped):
         WARD = "ward"
         STAKE = "stake"
         GROUP = "group"
+        COURSE = "course"  # class discussion thread (learning)
 
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="posts")
     feed_type = models.CharField(max_length=20, choices=Feed.choices)

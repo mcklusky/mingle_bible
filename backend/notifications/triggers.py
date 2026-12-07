@@ -48,6 +48,8 @@ def feed_audience(post):
         users = users.filter(membership_type=User.Membership.MEMBER, ward_id=post.feed_id)
     elif post.feed_type == F.STAKE:
         users = users.filter(membership_type=User.Membership.MEMBER, ward__stake_id=post.feed_id)
+    elif post.feed_type == F.COURSE:
+        users = users.filter(enrollments__course_id=post.feed_id, enrollments__status__in=["enrolled", "completed"])
     else:
         users = users.filter(group_memberships__group_id=post.feed_id)
     return users.exclude(pk=post.author_id).distinct()

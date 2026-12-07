@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, CalendarDays, Home, QrCode, ShieldCheck, User, Users } from "lucide-react";
+import { Bell, BookOpen, CalendarDays, Home, QrCode, ShieldCheck, User, Users } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -15,11 +15,11 @@ const TABS = [
   { href: "/", label: "Home", Icon: Home },
   { href: "/events", label: "Events", Icon: CalendarDays },
   { href: "/qr", label: "My QR", Icon: QrCode, center: true },
+  { href: "/learn", label: "Learn", Icon: BookOpen },
   { href: "/groups", label: "Groups", Icon: Users },
-  { href: "/profile", label: "Me", Icon: User },
 ];
 
-const WIDE = ["/", "/events", "/groups", "/leader"];
+const WIDE = ["/", "/events", "/groups", "/leader", "/learn"];
 
 /** Signed-in area: redirects to login/onboarding, then shows the navy top bar and bottom tabs. */
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -38,9 +38,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
   const side = [
-    ...TABS.slice(0, 4),
+    ...TABS,
     { href: "/notifications", label: "Notifications", Icon: Bell },
-    TABS[4],
+    { href: "/profile", label: "Me", Icon: User },
     ...(hasLeaderTools(me) ? [{ href: "/leader", label: "Leader tools", Icon: ShieldCheck }] : []),
   ];
 
@@ -73,9 +73,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Link href="/" aria-label="Mingle Bible home">
             <Image src="/logo-white.webp" alt="Mingle Bible" width={120} height={53} priority />
           </Link>
-          <Link href="/notifications" className="grid size-11 place-items-center rounded-full text-white hover:bg-white/10" aria-label="Notifications">
-            <Bell className="size-6" aria-hidden />
-          </Link>
+          <div className="flex items-center">
+            <Link href="/notifications" className="grid size-11 place-items-center rounded-full text-white hover:bg-white/10" aria-label="Notifications">
+              <Bell className="size-6" aria-hidden />
+            </Link>
+            <Link href="/profile" className="grid size-11 place-items-center rounded-full text-white hover:bg-white/10" aria-label="My profile">
+              <User className="size-6" aria-hidden />
+            </Link>
+          </div>
         </header>
 
         <main className="flex-1 px-4 pb-28 pt-4 md:px-8 md:pb-10 md:pt-8">

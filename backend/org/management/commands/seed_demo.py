@@ -64,4 +64,19 @@ class Command(BaseCommand):
         for name, about in [("Choir", "Sing with us on Sundays."), ("Football", "Saturday morning games.")]:
             Group.objects.get_or_create(gathering_place=gp, name=name, defaults={"description": about, "created_by": leader})
 
+        from learning.models import ClassSession, Course, Enrollment, Lesson, Question, Quiz
+
+        course, made = Course.objects.get_or_create(gathering_place=gp, title="Institute: Book of Mormon", defaults=dict(
+            category=Course.Category.INSTITUTE, teacher=leader, schedule="Tuesdays, 6–7:30 pm", venue="Room 2",
+            description="Weekly institute class for YSA.", is_published=True, created_by=leader))
+        if made:
+            for i, (title, refs) in enumerate([("A choice seer", "1 Nephi 1–3"), ("The tree of life", "1 Nephi 8, 11")]):
+                lesson = Lesson.objects.create(course=course, title=title, scriptures=refs, order=i, created_by=leader,
+                                               content="Read the chapters before class and bring one question.")
+                ClassSession.objects.create(course=course, lesson=lesson, teacher=leader, starts_at=timezone.now() + timedelta(days=2 + 7 * i))
+            quiz = Quiz.objects.create(course=course, title="Week 1 check", pass_mark=50, is_published=True)
+            Question.objects.create(quiz=quiz, text="Who wrote 1 Nephi?", choices=["Nephi", "Alma", "Mormon"], answer=0)
+            Question.objects.create(quiz=quiz, text="Where did Lehi's family start?", choices=["Zarahemla", "Jerusalem"], answer=1, order=1)
+        Enrollment.objects.get_or_create(course=course, user=member, defaults={"status": Enrollment.Status.ENROLLED})
+
         self.stdout.write(self.style.SUCCESS(f"Demo data ready. Leader login: {LEADER_PHONE}, member: +233200000003 (code is printed in the server log)."))

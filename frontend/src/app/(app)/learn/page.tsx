@@ -1,0 +1,80 @@
+"use client";
+
+import { Award, BookOpen, CalendarClock, Plus } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+
+import { useAuth } from "@/components/Providers";
+import { Card, Chip, EmptyState, ErrorState, LinkButton, PageTitle, Spinner, StaleNotice } from "@/components/ui";
+import { api } from "@/lib/api";
+import { eventWhen } from "@/lib/format";
+import { CATEGORY, dateRange, ENROLLMENT } from "@/lib/learning";
+import { isLeader } from "@/lib/roles";
+import type { ClassSession, Course, CourseCategory } from "@/lib/types";
+import { useLoad } from "@/lib/useLoad";
+
+const FILTERS: { key: string; label: string }[] = [
+  { key: "", label: "All classes" },
+  { key: "mine=1", label: "My classes" },
+  ...(Object.entries(CATEGORY) as [CourseCategory, string][]).map(([k, label]) => ({ key: `category=${k}`, label })),
+];
+
+export default function LearnPage() {
+  const { me } = useAuth();
+  const [filter, setFilter] = useState("");
+  const list = useLoad<Course[]>(`courses-${filter}`, () => api(`/api/courses/?${filter}`), true);
+  const rota = useLoad<ClassSession[]>("rota", () => api("/api/rota/"));
+
+  return (
+    <div className="space-y-4">
+      <PageTitle action={isLeader(me) && <LinkButton variant="navy" href="/learn/new"><Plus className="size-4" aria-hidden /> New class</LinkButton>}>
+        Learn
+      </PageTitle>
+
+      {!!rota.data?.length && (
+        <Card className="space-y-2">
+          <h2 className="flex items-center gap-2 font-display font-bold"><CalendarClock className="size-5 text-orange-deep" aria-hidden /> You&apos;re teaching</h2>
+          <ul className="space-y-1 text-sm">
+            {rota.data.slice(0, 3).map((s) => (
+              <li key={s.id}>
+                <Link href={`/learn/${s.course}/manage#sessions`} className="font-semibold underline">{s.course_title}</Link>
+                <span className="text-slate"> · {eventWhen(s.starts_at)}{s.lesson_title ? ` · ${s.lesson_title}` : ""}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Filter classes">
+        {FILTERS.map((f) => <Chip key={f.key} active={filter === f.key} onClick={() => setFilter(f.key)}>{f.label}</Chip>)}
+      </div>
+      <StaleNotice show={list.stale} />
+
+      {list.loading && !list.data ? (
+        <Spinner />
+      ) : list.error ? (
+        <ErrorState error={list.error} onRetry={list.reload} />
+      ) : !list.data?.length ? (
+        <EmptyState icon={<BookOpen className="size-8" />} title="No classes yet" body="Institute, Come, Follow Me, Pathway and skills classes will show here." />
+      ) : (
+        <ul className="grid gap-3 md:grid-cols-2">
+          {list.data.map((c) => (
+            <li key={c.id}>
+              <Link href={`/learn/${c.id}`} className="block h-full space-y-1 rounded-[var(--radius-card)] bg-white p-4 shadow-[0_1px_2px_rgba(10,36,99,0.06)] hover:ring-2 hover:ring-navy/10">
+                <p className="text-xs font-bold uppercase tracking-wide text-orange-deep">{CATEGORY[c.category]}{!c.is_published && " · Draft"}</p>
+                <p className="font-semibold">{c.title}</p>
+                <p className="text-sm text-slate">
+                  {[c.schedule, c.mode === "online" ? "Online" : c.venue, dateRange(c.starts_on, c.ends_on)].filter(Boolean).join(" · ")}
+                </p>
+                {c.teacher_name && <p className="text-sm text-slate">Teacher: {c.teacher_name}</p>}
+                {c.my_enrollment && ENROLLMENT[c.my_enrollment] && <p className="text-sm font-semibold text-orange-deep">{ENROLLMENT[c.my_enrollment]}</p>}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <LinkButton variant="ghost" href="/learn/certificates" className="w-full"><Award className="size-4" aria-hidden /> My certificates</LinkButton>
+    </div>
+  );
+}

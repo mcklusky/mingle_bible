@@ -71,7 +71,7 @@ export type ReactionType = "like" | "love" | "pray" | "celebrate";
 
 export type Post = {
   id: UUID;
-  feed_type: "gathering_place" | "ward" | "stake" | "group";
+  feed_type: "gathering_place" | "ward" | "stake" | "group" | "course";
   feed_id: UUID;
   author: Author;
   text: string;
@@ -150,3 +150,51 @@ export type ModQueue = {
 };
 
 export type AudienceOption = { audience: Event["audience_scope"]; id: UUID; name: string };
+
+// ---------- Learning (R2) ----------
+export type CourseCategory = "institute" | "come_follow_me" | "pathway" | "skills";
+export type EnrollmentStatus = "pending" | "enrolled" | "completed" | "dropped" | "rejected";
+export type Person = { id: UUID; display_name: string; photo: string | null };
+
+export type Course = {
+  id: UUID;
+  gathering_place: UUID;
+  gathering_place_name: string;
+  title: string;
+  description: string;
+  category: CourseCategory;
+  teacher: UUID | null;
+  teacher_name: string | null;
+  schedule: string;
+  mode: "in_person" | "online";
+  venue: string;
+  meeting_url: string;
+  capacity: number | null;
+  requires_approval: boolean;
+  starts_on: string | null;
+  ends_on: string | null;
+  is_published: boolean;
+  enrolled_count: number;
+  my_enrollment: EnrollmentStatus | null;
+  can_manage: boolean;
+};
+
+export type Lesson = { id: UUID; course: UUID; title: string; content: string; scriptures: string; order: number; done: boolean };
+
+export type ClassSession = {
+  id: UUID; course: UUID; course_title: string; starts_at: string; lesson: UUID | null; lesson_title: string | null;
+  teacher: UUID | null; teacher_name: string | null; note: string; attended: number | null;
+};
+
+export type QuizQuestion = { id?: UUID; text: string; choices: string[]; answer?: number; order?: number };
+export type Quiz = {
+  id: UUID; course: UUID; lesson: UUID | null; title: string; pass_mark: number; is_published: boolean;
+  questions: QuizQuestion[]; best_score: number | null; passed: boolean;
+};
+
+export type EnrollmentRow = { id: UUID; user: Person; status: EnrollmentStatus; created_at: string; completed_at: string | null; certificate: string | null };
+export type CourseProgress = {
+  lessons_done: number; lessons_total: number; sessions_attended: number; sessions_held: number;
+  quizzes_passed: number; quizzes_total: number; status: EnrollmentStatus | null; certificate: string | null;
+};
+export type Certificate = { code: string; name: string; course: string; gathering_place: string; created_at: string };

@@ -11,6 +11,7 @@ from accounts import views as accounts
 from community.groups import GroupViewSet
 from community.views import CommentDetail, PostViewSet
 from events.views import EventReportList, EventViewSet
+from learning import views as learning
 from moderation import views as moderation
 from notifications import views as notifications
 from org import views as org
@@ -19,6 +20,10 @@ router = SimpleRouter()
 router.register("events", EventViewSet, basename="event")
 router.register("posts", PostViewSet, basename="post")
 router.register("groups", GroupViewSet, basename="group")
+router.register("courses", learning.CourseViewSet, basename="course")
+router.register("lessons", learning.LessonDetail, basename="lesson")
+router.register("class-sessions", learning.SessionDetail, basename="class-session")
+router.register("quizzes", learning.QuizDetail, basename="quiz")
 
 admin.site.site_header = "Mingle Bible admin"
 admin.site.site_title = "Mingle Bible admin"
@@ -54,5 +59,8 @@ urlpatterns = [
     path("api/notifications/read/", notifications.MarkRead.as_view()),
     path("api/notifications/push/", notifications.PushSubscriptionView.as_view()),
     path("api/reports/events/", EventReportList.as_view()),
+    path("api/rota/", learning.MyRota.as_view()),
+    path("api/me/certificates/", learning.MyCertificates.as_view()),
+    path("api/certificates/<str:code>/", learning.VerifyCertificate.as_view()),
     path("api/", include(router.urls)),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)  # serves uploads only when DEBUG

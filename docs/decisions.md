@@ -110,3 +110,12 @@ Phone changes: see 024.
 ## 025 — Offline copies of feed, events and groups (2026-12-07)
 
 MVP 2.8 asks for the last-viewed feed and events offline. The service worker still never caches `/api` (018); instead `useLoad(key, load, true)` keeps the last good answer in localStorage (`mb.cache:<key>`) and shows it with an "offline" notice when the network fails. Used for the home and group feeds (first page), events list and detail, groups list and detail. Sign-out clears every saved copy. Copies are refreshed on every successful load, not on a timer.
+
+## 026 — Learning module (R2) (2026-12-07)
+
+New `learning` app: `Course` (06-Data-Model "Class"; renamed because `class` is a Python keyword), `Lesson`, `ClassSession`, `Enrollment`, `SessionAttendance`, `LessonProgress`, `Quiz`/`Question`/`Attempt`, `Certificate`. API in `learning/views.py`.
+Teachers are `Course.teacher`, not a `RoleAssignment`, so the 03-Roles "Teacher (Class scope)" role lives on the class itself (same reasoning as group admins, 015). Classes are managed by the teacher and by event managers of the gathering place; a session's own `teacher` is the rota and may take attendance for that session only.
+Lessons show their outline to everyone but their notes only to learners; lesson notes are cached on the device for offline reading. Quiz answers are never sent before submitting; after an attempt the right answers are returned so learners can learn from mistakes. Questions lock once anyone has answered.
+Certificates are issued when the teacher marks a learner finished; `/certificates/<code>` is a public, printable verification page.
+Class discussion reuses the feed as a `course` feed type (community/rules.py), so posting, reports and moderation work unchanged.
+Navigation: bottom tabs are now Home, Events, My QR, Learn, Groups; the profile moved to the top bar on phones.
