@@ -5,7 +5,8 @@
 /*
  * Brand palette, Facebook-style structure (decision 043), all-blue accents (decision 044). Deep blue does, sky blue marks.
  * The `orange*` token names are kept so every screen moved together; they now hold blues. Only the logo is orange.
- *   canvas / surface / mist   three navy steps, like Facebook's three greys: page, cards, raised fills
+ *   canvas / surface / mist   three navy steps, like Facebook's three greys: page, cards, raised fills.
+ *            Cards and fills lean toward the logo's indigo blue #092363 (decision 045).
  *   ink      primary text (15:1)      slate    secondary text (>= 8:1 on surface, readable outdoors)
  *   navy     royal blue #0047AB: primary buttons, my chat bubbles, brand badges (white text, 8.4:1)
  *   link     blue for links and secondary-button text on the current surface
@@ -14,9 +15,9 @@
  */
 @theme {
   --color-canvas: #030f28;
-  --color-surface: #0a1a3c;
-  --color-mist: #14284f;
-  --color-line: #223a66;
+  --color-surface: #0b1f52;
+  --color-mist: #143070;
+  --color-line: #24448a;
   --color-ink: #eaf0fa;
   --color-slate: #a8b6d0;
   --color-navy: #0047ab;
@@ -49,8 +50,8 @@
   --color-line: #cfd7e6;
   --color-ink: #030f28;
   --color-slate: #4a5878;
-  --color-navy: #0047ab;
-  --color-navy-soft: #003b8e;
+  --color-navy: #092363; /* the logo blue: primary buttons and bubbles in light mode */
+  --color-navy-soft: #0b2c7d;
   --color-link: #0047ab;
   --color-orange-deep: #0047ab;
   --shadow-card: none;
