@@ -25,6 +25,19 @@ const TABS: { href: string; label: Key; Icon: typeof Home }[] = [
 
 const WIDE = ["/", "/events", "/groups", "/leader", "/learn", "/leader/analytics", "/career", "/mentors"];
 
+/** One bright colour per destination, so each is findable at a glance (duotone: soft fill under a full stroke). */
+const NAV_ICON_TONES: Record<string, string> = {
+  "/": "text-[#1b74e4]",
+  "/events": "text-[#f02849]",
+  "/qr": "text-[#f86800]",
+  "/learn": "text-[#22a35a]",
+  "/groups": "text-[#0ea5e9]",
+  "/messages": "text-[#8b5cf6]",
+  "/notifications": "text-[#f59e0b]",
+  "/profile": "text-[#14b8a6]",
+  "/leader": "text-[#6366f1]",
+};
+
 /** Signed-in area: redirects to login/onboarding, then shows the navy top bar and bottom tabs. */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { me, ready } = useAuth();
@@ -95,7 +108,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <li key={href}>
                   <Link href={href} aria-current={active(href) ? "page" : undefined}
                     className={`flex min-h-11 items-center gap-3 rounded-lg px-3 font-semibold transition-colors ${active(href) ? "bg-mist text-ink" : "text-slate hover:bg-surface hover:text-fb"}`}>
-                    <Icon className="size-5" aria-hidden /> <span className="flex-1">{t(label)}</span>
+                    <Icon className={`size-7 shrink-0 ${NAV_ICON_TONES[href] ?? "text-slate"}`} fill="currentColor" fillOpacity={0.28} strokeWidth={2.2} aria-hidden />
+                    <span className="flex-1">{t(label)}</span>
                     {!!unread[href] && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{unread[href] > 99 ? "99+" : unread[href]}<span className="sr-only"> new</span></span>}
                   </Link>
                 </li>

@@ -360,3 +360,7 @@ No API changes.
 ## 058 — QR code moves out of the bottom bar
 
 The raised orange QR button left the mobile bottom bar, which is now four tabs (Home, Events, Learn, Groups). On phones the QR code opens from a QR icon in the top bar and from the home "Quick check-in" card. The desktop sidebar keeps "My QR". Leaders still scan from each event's scan page.
+
+## 059 — Colourful sidebar icons
+
+The desktop sidebar now uses bright duotone icons in the spirit of Facebook's colourful left menu, with our own lucide glyphs rather than its artwork. Each destination keeps one colour (Home blue, Events red, My QR orange, Learn green, Groups sky, Messages violet, Notifications amber, Me teal, Leader tools indigo). Each icon has a 28% fill under a full stroke, with mid-tone colours chosen to read on both the dark and light canvas. The text labels stay ink and slate, so colour never carries meaning on its own.
