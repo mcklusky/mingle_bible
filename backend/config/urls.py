@@ -20,6 +20,10 @@ router.register("events", EventViewSet, basename="event")
 router.register("posts", PostViewSet, basename="post")
 router.register("groups", GroupViewSet, basename="group")
 
+admin.site.site_header = "Mingle Bible admin"
+admin.site.site_title = "Mingle Bible admin"
+admin.site.index_title = "Connect. Grow. Belong."
+
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/auth/otp/request/", accounts.OTPRequestView.as_view()),

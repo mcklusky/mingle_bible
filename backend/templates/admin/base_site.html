@@ -1,0 +1,55 @@
+{% extends "admin/base.html" %}
+{% load static %}
+{# Mingle Bible brand on Django admin: docs 08-Brand-Guidelines (navy primary, orange accent, white). #}
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | Mingle Bible admin{% endblock %}
+
+{% block extrahead %}
+<link rel="icon" href="{% static 'brand/favicon-32.png' %}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  :root, html[data-theme="light"], html[data-theme="dark"] {
+    --primary: #0a2463;
+    --secondary: #0a2463;
+    --accent: #ff6a00;
+    --header-bg: #0a2463;
+    --header-color: #fff;
+    --header-link-color: #fff;
+    --header-branding-color: #fff;
+    --breadcrumbs-bg: #1b3a8a;
+    --breadcrumbs-link-fg: #fff;
+    --link-fg: #0a2463;
+    --link-hover-color: #b04a00;
+    --link-selected-fg: #b04a00;
+    --button-bg: #0a2463;
+    --button-hover-bg: #1b3a8a;
+    --default-button-bg: #ff6a00;
+    --default-button-hover-bg: #b04a00;
+    --button-fg: #fff;
+    --selected-row: #fff4ec;
+    --object-tools-bg: #0a2463;
+    --object-tools-hover-bg: #b04a00;
+    --font-family-primary: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  html[data-theme="dark"] { --link-fg: #9db4ff; --body-bg: #0b1430; --darkened-bg: #111d42; }
+  #header { padding: 12px 24px; }
+  #branding h1 { display: flex; align-items: center; gap: 12px; font-weight: 800; }
+  h1, h2, .module caption { font-family: Montserrat, Inter, system-ui, sans-serif; }
+  #branding img { height: 36px; width: auto; display: block; }
+  #branding .tag { color: #ff6a00; font-size: 0.75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  .module h2, .module caption, .inline-group h2 { background: #0a2463; }
+  .default, input[type=submit].default { color: #0a2463 !important; font-weight: 700; }
+  .default:hover, input[type=submit].default:hover { color: #fff !important; }
+  .login #header { justify-content: center; }
+</style>
+{% endblock %}
+
+{% block branding %}
+<h1 id="site-name">
+  <a href="{% url 'admin:index' %}"><img src="{% static 'brand/logo-white.webp' %}" alt="Mingle Bible"></a>
+  <span class="tag">Admin</span>
+</h1>
+{% if user.is_anonymous %}{% include "admin/color_theme_toggle.html" %}{% endif %}
+{% endblock %}
+
+{% block nav-global %}{% endblock %}

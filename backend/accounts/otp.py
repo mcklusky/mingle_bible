@@ -7,6 +7,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core.mail import send_mail
+from django.template.loader import render_to_string
 from django.utils import timezone
 
 from common.sms import send_sms
@@ -104,7 +105,8 @@ def _send(phone: str, dest: str) -> str:
         send_sms(phone, text)
         return phone
     try:
-        send_mail("Your Mingle Bible code", text + "\n\nIf you didn't ask for it, ignore this email.", None, [dest])
+        send_mail("Your Mingle Bible code", text + "\n\nIf you didn't ask for it, ignore this email.", None, [dest],
+                  html_message=render_to_string("email/otp.html", {"code": code}))
     except Exception:
         log.exception("OTP email to %s failed", mask_email(dest))
         raise SendFailed("We couldn't send the email. Try again in a minute.")

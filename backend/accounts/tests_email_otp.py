@@ -24,6 +24,9 @@ class EmailOTPTests(TestCase):
         r = self.ask(email="ama@example.com")
         self.assertEqual((r.status_code, r.json()["sent_to"]), (202, "a***@example.com"))
         self.assertEqual(mail.outbox[-1].to, ["ama@example.com"])
+        html = mail.outbox[-1].alternatives[0][0]
+        self.assertIn(self.code(), html)
+        self.assertIn("Mingle Bible", html)
         r = self.client.post("/api/auth/otp/verify/", {"phone": PHONE, "code": self.code()})
         self.assertEqual(r.status_code, 200)
         self.assertEqual(User.objects.get(phone=PHONE).email, "ama@example.com")
