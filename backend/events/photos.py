@@ -61,6 +61,7 @@ class EventPhotos(APIView):
 
     permission_classes = PERMS
     parser_classes = [MultiPartParser]
+    throttle_scope = "upload"  # per IP, see settings.DEFAULT_THROTTLE_RATES
 
     def _event(self, request, pk):
         event = get_object_or_404(Event.objects.filter(rules.visible_q(request.user)), pk=pk)

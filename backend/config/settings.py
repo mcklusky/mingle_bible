@@ -96,7 +96,7 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework_simplejwt.authentication.JWTAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
-    "DEFAULT_THROTTLE_RATES": {"otp": "30/hour", "feedback": "20/day"},  # per IP; per-phone limit lives in accounts/otp.py
+    "DEFAULT_THROTTLE_RATES": {"otp": "30/hour", "feedback": "20/day", "upload": "120/hour"},  # per IP; per-phone limit lives in accounts/otp.py
     "NUM_PROXIES": 1,  # Caddy is the single trusted proxy in the pilot stack.
 }
 

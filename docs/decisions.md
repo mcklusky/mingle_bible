@@ -315,3 +315,9 @@ A photo has a post's shape (`author`, `text`, `status`), so it uses the existing
 On the event page the album is a mosaic: one large tile and five small, with "+N" on the last when there are more. Tapping opens a full-screen viewer with swipe, arrow keys and Esc. It opens with focus on Close, so Enter never deletes by accident.
 
 **Account deletion (correction to 051).** Deleting an account anonymises the user row rather than deleting it, so nothing cascades. `delete_account` now explicitly removes the member's family tree, family history log, birthday wishes (sent and received) and event photos (including the files). A test covers this. Event photos are also included in "Download my data".
+
+## 054 — Launch-readiness pass (2026-12-07)
+
+- `deploy/Caddyfile` now sends hardening headers on every response: HSTS, nosniff, `X-Frame-Options: DENY`, a strict referrer policy, and a Permissions-Policy that allows the camera for this site only, for QR scanning. `/media/*` gets a sandboxing CSP so an upload can never run as a page.
+- Event photo uploads are throttled per IP (`upload`: 120/hour).
+- `docs/launch.md` lists what's ready and what the owner must do before public launch: Data Protection Commission registration, legal review, off-site backups with a tested restore, real organisation data, push and login providers, the HSTS-subdomain decision, and a slow-3G check.

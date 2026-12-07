@@ -3,6 +3,17 @@
 {$DOMAIN} {
 	encode gzip
 
+	# Browser hardening for every response (Django adds its own on /api and /admin too).
+	# Camera stays allowed for this site only: leaders scan QR codes in the browser.
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=()"
+		-Server
+	}
+
 	@django path /api/* /admin/*
 	reverse_proxy @django api:8000
 
@@ -13,6 +24,8 @@
 	handle_path /media/* {
 		root * /srv/media
 		header Cache-Control "public, max-age=86400"
+		# Uploaded files are only ever shown as images, never run or framed.
+		header Content-Security-Policy "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
 		file_server
 	}
 
