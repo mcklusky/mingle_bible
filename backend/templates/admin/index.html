@@ -1,0 +1,46 @@
+{% extends "admin/base_site.html" %}
+{% load i18n dashboard %}
+
+{% block content %}
+<div id="content-main">
+  {% dashboard_counts as counts %}
+  <section aria-label="Mingle Bible overview" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:24px">
+    {% if counts.pending_users != None %}<a href="{% url 'admin:accounts_user_changelist' %}?status__exact=pending" style="display:block;padding:16px;background:var(--body-bg);border:1px solid var(--hairline-color);border-radius:8px;text-decoration:none">
+      <strong>{% trans "Pending members" %}</strong><div style="font-size:1.8em">{{ counts.pending_users }}</div>
+    </a>{% endif %}
+    {% if counts.ward_changes != None %}<a href="{% url 'admin:accounts_wardchange_changelist' %}?status__exact=pending" style="display:block;padding:16px;background:var(--body-bg);border:1px solid var(--hairline-color);border-radius:8px;text-decoration:none">
+      <strong>{% trans "Ward changes" %}</strong><div style="font-size:1.8em">{{ counts.ward_changes }}</div>
+    </a>{% endif %}
+    {% if counts.member_conversions != None %}<a href="{% url 'admin:accounts_memberconversion_changelist' %}?status__exact=pending" style="display:block;padding:16px;background:var(--body-bg);border:1px solid var(--hairline-color);border-radius:8px;text-decoration:none">
+      <strong>{% trans "Member conversions" %}</strong><div style="font-size:1.8em">{{ counts.member_conversions }}</div>
+    </a>{% endif %}
+    {% if counts.open_reports != None %}<a href="{% url 'admin:moderation_report_changelist' %}?status__exact=open" style="display:block;padding:16px;background:var(--body-bg);border:1px solid var(--hairline-color);border-radius:8px;text-decoration:none">
+      <strong>{% trans "Open reports" %}</strong><div style="font-size:1.8em">{{ counts.open_reports }}</div>
+    </a>{% endif %}
+    {% if counts.feedback != None %}<a href="{% url 'admin:moderation_feedback_changelist' %}" style="display:block;padding:16px;background:var(--body-bg);border:1px solid var(--hairline-color);border-radius:8px;text-decoration:none">
+      <strong>{% trans "Pilot feedback" %}</strong><div style="font-size:1.8em">{{ counts.feedback }}</div>
+    </a>{% endif %}
+    {% if counts.upcoming_events != None %}<a href="{% url 'admin:events_event_changelist' %}?status__exact=published" style="display:block;padding:16px;background:var(--body-bg);border:1px solid var(--hairline-color);border-radius:8px;text-decoration:none">
+      <strong>{% trans "Upcoming published events" %}</strong><div style="font-size:1.8em">{{ counts.upcoming_events }}</div>
+    </a>{% endif %}
+  </section>
+  {% if app_list %}
+    {% for app in app_list %}
+      <div class="app-{{ app.app_label }} module">
+        <table>
+          <caption><a href="{{ app.app_url }}" class="section">{{ app.name }}</a></caption>
+          {% for model in app.models %}
+            <tr class="model-{{ model.object_name|lower }}">
+              {% if model.admin_url %}<th scope="row"><a href="{{ model.admin_url }}">{{ model.name }}</a></th>{% else %}<th scope="row">{{ model.name }}</th>{% endif %}
+              {% if model.add_url %}<td><a href="{{ model.add_url }}" class="addlink">{% translate "Add" %}</a></td>{% else %}<td></td>{% endif %}
+              {% if model.admin_url %}<td><a href="{{ model.admin_url }}" class="changelink">{% translate "Change" %}</a></td>{% else %}<td></td>{% endif %}
+            </tr>
+          {% endfor %}
+        </table>
+      </div>
+    {% endfor %}
+  {% else %}
+    <p>{% translate "You don't have permission to view or edit anything." %}</p>
+  {% endif %}
+</div>
+{% endblock %}

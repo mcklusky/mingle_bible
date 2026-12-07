@@ -2,7 +2,7 @@
 
 import { Camera, Download, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { BuddyToggle } from "@/components/Pathway";
 import { useAuth } from "@/components/Providers";
@@ -10,7 +10,8 @@ import { Avatar, Button, Card, Field, inputClass, LinkButton, Notice, PageTitle 
 import { api, ApiError, download } from "@/lib/api";
 import { LANGUAGES, type Lang, useT } from "@/lib/i18n";
 import { hasLeaderTools } from "@/lib/roles";
-import type { Me } from "@/lib/types";
+import type { GatheringPlace, Me, Named } from "@/lib/types";
+import { useLoad } from "@/lib/useLoad";
 
 const STATUS: Record<Me["status"], string> = {
   active: "Active member",
@@ -27,6 +28,7 @@ export default function ProfilePage() {
   const [form, setForm] = useState(() => ({
     display_name: me?.display_name ?? "", first_name: me?.first_name ?? "", last_name: me?.last_name ?? "",
     bio: me?.bio ?? "", email: me?.email ?? "", privacy_show_phone: me?.privacy_show_phone ?? false,
+    sms_event_updates: me?.sms_event_updates ?? false,
   }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState(false);
@@ -122,6 +124,10 @@ export default function ProfilePage() {
             <input type="checkbox" className="mt-1 size-5 accent-navy" checked={form.privacy_show_phone} onChange={(e) => setForm({ ...form, privacy_show_phone: e.target.checked })} />
             <span className="text-sm text-slate">Let event organisers see my phone number</span>
           </label>
+          <label className="flex items-start gap-3">
+            <input type="checkbox" className="mt-1 size-5 accent-navy" checked={form.sms_event_updates} onChange={(e) => setForm({ ...form, sms_event_updates: e.target.checked })} />
+            <span className="text-sm text-slate">Send me event reminders and cancellation texts if push notifications don&apos;t reach me</span>
+          </label>
           {saved && <Notice>Saved.</Notice>}
           <Button type="submit" full busy={busy}>{t("saveChanges")}</Button>
         </form>
@@ -139,6 +145,8 @@ export default function ProfilePage() {
       </Card>
 
       <ChangePhone onChanged={setMe} />
+      <WardTransfer />
+      <MemberConversion />
 
       {hasLeaderTools(me) && <LinkButton variant="navy" href="/leader" className="w-full">{t("leaderTools")}</LinkButton>}
       {me.status === "active" && <BuddyToggle />}
@@ -158,6 +166,176 @@ export default function ProfilePage() {
       </Button>
       <DeleteAccount phone={me.phone} onDeleted={() => { signOut(); router.replace("/login"); }} />
     </div>
+  );
+}
+
+function WardTransfer() {
+  const { me, reloadMe } = useAuth();
+  const [region, setRegion] = useState("");
+  const [stake, setStake] = useState("");
+  const [ward, setWard] = useState("");
+  const [place, setPlace] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const request = useLoad<{ request: { ward: string; stake: string; gathering_place: string; status: string; reason: string } | null }>(
+    me?.membership_type === "member" ? "my-ward-change" : null,
+    () => api<{ request: { ward: string; stake: string; gathering_place: string; status: string; reason: string } | null }>("/api/me/ward-change/"),
+  );
+  const regions = useLoad<Named[]>(me?.membership_type === "member" ? "regions" : null, () => api("/api/org/regions/"));
+  const stakes = useLoad<Named[]>(region ? `ward-change-stakes-${region}` : null, () => api(`/api/org/stakes/?region=${region}`));
+  const wards = useLoad<Named[]>(stake ? `ward-change-wards-${stake}` : null, () => api(`/api/org/wards/?stake=${stake}`));
+  const places = useLoad<GatheringPlace[]>(stake ? `ward-change-places-${stake}` : null, () => api(`/api/org/gathering-places/?stake=${stake}`));
+
+  useEffect(() => {
+    if (request.data?.request?.status === "approved") void reloadMe();
+  }, [request.data?.request?.status, reloadMe]);
+
+  if (me?.membership_type !== "member") return null;
+
+  async function cancel() {
+    setBusy(true);
+    setError("");
+    try {
+      await api("/api/me/ward-change/", { method: "DELETE" });
+      request.reload();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Couldn't cancel that request.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await api("/api/me/ward-change/", { body: { ward, gathering_place: place } });
+      request.reload();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Couldn't send your transfer request.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card as="section" className="space-y-3">
+      <h2 className="font-display text-lg font-bold">Change ward</h2>
+      {request.data?.request?.status === "pending" ? (
+        <>
+          <Notice>Your request to move to {request.data.request.ward} ward ({request.data.request.stake}) at {request.data.request.gathering_place} is waiting for destination leaders. Your current ward access stays in place until they decide.</Notice>
+          <Button variant="ghost" busy={busy} onClick={cancel}>Cancel request</Button>
+        </>
+      ) : (
+        <>
+          {request.data?.request?.status === "rejected" && <Notice tone="warn">Your last transfer request was declined{request.data.request.reason ? `: ${request.data.request.reason}` : "."} You can submit a new request below.</Notice>}
+          {request.data?.request?.status === "approved" && <Notice>Your transfer was approved to {request.data.request.ward} ward ({request.data.request.stake}).</Notice>}
+          {request.data?.request?.status === "cancelled" && <Notice>Your previous ward transfer request was cancelled. You can submit a new request below.</Notice>}
+          {me.status !== "active" ? (
+            <Notice>Ward transfers are available to active members.</Notice>
+          ) : me.roles.length > 0 ? (
+            <Notice>Ask a platform administrator to coordinate a ward transfer while you hold a leader role.</Notice>
+          ) : (
+            <form onSubmit={submit} className="space-y-3">
+              <p className="text-sm text-slate">Choose your new ward. A leader there must approve the transfer before your placement changes.</p>
+              <Field label="Region">{(id) => <select id={id} required className={inputClass} value={region} onChange={(e) => { setRegion(e.target.value); setStake(""); setWard(""); setPlace(""); }}><option value="">Choose a region</option>{(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>}</Field>
+              <Field label="Stake">{(id) => <select id={id} required disabled={!region} className={inputClass} value={stake} onChange={(e) => { setStake(e.target.value); setWard(""); setPlace(""); }}><option value="">Choose a stake</option>{(stakes.loading ? [] : stakes.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}</Field>
+              <Field label="Ward">{(id) => <select id={id} required disabled={!stake} className={inputClass} value={ward} onChange={(e) => setWard(e.target.value)}><option value="">Choose a ward</option>{(wards.loading ? [] : wards.data ?? []).map((w) => <option key={w.id} value={w.id} disabled={w.id === me.ward}>{w.name}{w.id === me.ward ? " (current)" : ""}</option>)}</select>}</Field>
+              <Field label="Home gathering place">{(id) => <select id={id} required disabled={!stake} className={inputClass} value={place} onChange={(e) => setPlace(e.target.value)}><option value="">Choose a gathering place</option>{(places.loading ? [] : places.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}</Field>
+              {error && <Notice tone="warn">{error}</Notice>}
+              <Button type="submit" busy={busy} disabled={!ward || !place || request.loading}>Request transfer</Button>
+            </form>
+          )}
+        </>
+      )}
+      {request.error && <Notice tone="warn">Couldn&apos;t load your transfer request. Refresh to try again.</Notice>}
+    </Card>
+  );
+}
+
+function MemberConversion() {
+  const { me, reloadMe } = useAuth();
+  const [region, setRegion] = useState("");
+  const [stake, setStake] = useState("");
+  const [ward, setWard] = useState("");
+  const [place, setPlace] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const request = useLoad<{ request: { ward: string; stake: string; gathering_place: string; status: string; reason: string } | null }>(
+    me?.membership_type === "friend" ? "my-member-conversion" : null,
+    () => api<{ request: { ward: string; stake: string; gathering_place: string; status: string; reason: string } | null }>("/api/me/member-conversion/"),
+  );
+  const regions = useLoad<Named[]>(me?.membership_type === "friend" ? "regions" : null, () => api("/api/org/regions/"));
+  const stakes = useLoad<Named[]>(region ? `conversion-stakes-${region}` : null, () => api(`/api/org/stakes/?region=${region}`));
+  const wards = useLoad<Named[]>(stake ? `conversion-wards-${stake}` : null, () => api(`/api/org/wards/?stake=${stake}`));
+  const places = useLoad<GatheringPlace[]>(stake ? `conversion-places-${stake}` : null, () => api(`/api/org/gathering-places/?stake=${stake}`));
+
+  useEffect(() => {
+    if (request.data?.request?.status === "approved") void reloadMe();
+  }, [request.data?.request?.status, reloadMe]);
+
+  if (me?.membership_type !== "friend") return null;
+
+  async function cancel() {
+    setBusy(true);
+    setError("");
+    try {
+      await api("/api/me/member-conversion/", { method: "DELETE" });
+      request.reload();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Couldn't cancel that request.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await api("/api/me/member-conversion/", { body: { ward, gathering_place: place } });
+      request.reload();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Couldn't send your request.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card as="section" className="space-y-3">
+      <h2 className="font-display text-lg font-bold">Become a member</h2>
+      {request.data?.request?.status === "pending" ? (
+        <>
+          <Notice>Your request for {request.data.request.ward} ward ({request.data.request.stake}) is waiting for destination leaders. You keep your friend access until they decide.</Notice>
+          <Button variant="ghost" busy={busy} onClick={cancel}>Cancel request</Button>
+        </>
+      ) : (
+        <>
+          {request.data?.request?.status === "rejected" && <Notice tone="warn">Your last request was declined{request.data.request.reason ? `: ${request.data.request.reason}` : "."} You can submit another request below.</Notice>}
+          {request.data?.request?.status === "approved" && <Notice>Your member request was approved. Refresh the app to see your new access.</Notice>}
+          {request.data?.request?.status === "cancelled" && <Notice>Your previous request was cancelled. You can submit another below.</Notice>}
+          {me.status !== "limited" ? (
+            <Notice>Member conversion requests are available to friends with an active account.</Notice>
+          ) : me.roles.length > 0 ? (
+            <Notice>Ask a platform administrator to coordinate this change while you hold a leader role.</Notice>
+          ) : (
+            <form onSubmit={submit} className="space-y-3">
+              <p className="text-sm text-slate">Choose your ward. A destination leader must approve before member access begins.</p>
+              <Field label="Region">{(id) => <select id={id} required className={inputClass} value={region} onChange={(e) => { setRegion(e.target.value); setStake(""); setWard(""); setPlace(""); }}><option value="">Choose a region</option>{(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>}</Field>
+              <Field label="Stake">{(id) => <select id={id} required disabled={!region} className={inputClass} value={stake} onChange={(e) => { setStake(e.target.value); setWard(""); setPlace(""); }}><option value="">Choose a stake</option>{(stakes.loading ? [] : stakes.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}</Field>
+              <Field label="Ward">{(id) => <select id={id} required disabled={!stake} className={inputClass} value={ward} onChange={(e) => setWard(e.target.value)}><option value="">Choose a ward</option>{(wards.loading ? [] : wards.data ?? []).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>}</Field>
+              <Field label="Home gathering place">{(id) => <select id={id} required disabled={!stake} className={inputClass} value={place} onChange={(e) => setPlace(e.target.value)}><option value="">Choose a gathering place</option>{(places.loading ? [] : places.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}</Field>
+              {error && <Notice tone="warn">{error}</Notice>}
+              <Button type="submit" busy={busy} disabled={!ward || !place || request.loading}>Ask for member status</Button>
+            </form>
+          )}
+        </>
+      )}
+      {request.error && <Notice tone="warn">Couldn&apos;t load your conversion request. Refresh to try again.</Notice>}
+    </Card>
   );
 }
 

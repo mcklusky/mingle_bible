@@ -3,7 +3,6 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 from rest_framework.routers import SimpleRouter
-from rest_framework_simplejwt.views import TokenRefreshView
 
 from common.health import health
 
@@ -20,6 +19,8 @@ from messaging import views as messaging
 from moderation import views as moderation
 from notifications import views as notifications
 from org import views as org
+from sms_access.views import InboundSMS
+from ussd import SharedUSSD
 
 router = SimpleRouter()
 router.register("events", EventViewSet, basename="event")
@@ -38,8 +39,12 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/auth/otp/request/", accounts.OTPRequestView.as_view()),
     path("api/auth/otp/verify/", accounts.OTPVerifyView.as_view()),
-    path("api/auth/refresh/", TokenRefreshView.as_view()),
+    path("api/auth/refresh/", accounts.CookieTokenRefreshView.as_view()),
+    path("api/auth/logout/", accounts.LogoutView.as_view()),
     path("api/me/", accounts.MeView.as_view()),
+    path("api/me/reapply/", accounts.ReapplyView.as_view()),
+    path("api/me/ward-change/", accounts.MyWardChangeView.as_view()),
+    path("api/me/member-conversion/", accounts.MyMemberConversionView.as_view()),
     path("api/me/photo/", accounts.MePhotoView.as_view()),
     path("api/me/export/", accounts.MeExportView.as_view()),
     path("api/me/phone/", accounts.MePhoneView.as_view()),
@@ -48,12 +53,18 @@ urlpatterns = [
     path("api/interests/", accounts.InterestList.as_view()),
     path("api/approvals/", accounts.ApprovalQueue.as_view()),
     path("api/approvals/<uuid:user_id>/", accounts.ApprovalDecision.as_view()),
+    path("api/ward-changes/", accounts.WardChangeQueue.as_view()),
+    path("api/ward-changes/<uuid:change_id>/", accounts.WardChangeQueue.as_view()),
+    path("api/member-conversions/", accounts.MemberConversionQueue.as_view()),
+    path("api/member-conversions/<uuid:conversion_id>/", accounts.MemberConversionQueue.as_view()),
     path("api/org/regions/", org.RegionList.as_view()),
     path("api/org/stakes/", org.StakeList.as_view()),
     path("api/org/wards/", org.WardList.as_view()),
     path("api/org/gathering-places/", org.GatheringPlaceList.as_view()),
     path("api/comments/<uuid:comment_id>/", CommentDetail.as_view()),
     path("api/health/", health),
+    path("api/ussd/shared/<str:token>/", SharedUSSD.as_view()),
+    path("api/sms/inbound/esms/", InboundSMS.as_view()),
     path("api/feedback/", moderation.FeedbackCreate.as_view()),
     path("api/reports/", moderation.ReportCreate.as_view()),
     path("api/moderation/queue/", moderation.Queue.as_view()),

@@ -22,6 +22,7 @@ py-vapid==1.9.6
 pycparser==3.12
 PyJWT==2.15.1
 pywebpush==2.5.0
+redis==8.2.0
 requests==2.34.2
 sqlparse==0.6.1
 tzdata==2026.6

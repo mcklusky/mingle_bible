@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     "messaging",
     "faith",
     "growth",
+    "sms_access",
 ]
 
 MIDDLEWARE = [
@@ -95,6 +96,18 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
     "DEFAULT_THROTTLE_RATES": {"otp": "30/hour", "feedback": "20/day"},  # per IP; per-phone limit lives in accounts/otp.py
+    "NUM_PROXIES": 1,  # Caddy is the single trusted proxy in the pilot stack.
+}
+
+REDIS_URL = os.environ.get("REDIS_URL", "")
+CACHES = {
+    "default": {
+        "BACKEND": (
+            "django.core.cache.backends.redis.RedisCache" if REDIS_URL
+            else "django.core.cache.backends.locmem.LocMemCache"
+        ),
+        "LOCATION": REDIS_URL or "mingle-bible-local",
+    }
 }
 
 SIMPLE_JWT = {
@@ -113,7 +126,7 @@ VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY", "")
 VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "")
 VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT", "mailto:admin@example.com")
 
-# OTP (see accounts/otp.py). "email" sends login codes by email until an SMS provider is wired in.
+# OTP (see accounts/otp.py). Use "email" for pilot email codes or "sms" for configured mNotify delivery.
 OTP_CHANNEL = os.environ.get("OTP_CHANNEL", "sms")
 
 # Outgoing email (e.g. Brevo SMTP relay: smtp-relay.brevo.com, port 587, SMTP login and key from Brevo).
@@ -130,6 +143,20 @@ DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Mingle Bible <no-repl
 OTP_TTL_SECONDS = 300
 OTP_MAX_ATTEMPTS = 5
 OTP_MAX_SENDS_PER_HOUR = 5
+
+# Outgoing SMS via mNotify BMS. Blank credentials disable delivery (except debug logging).
+MNOTIFY_API_KEY = os.environ.get("MNOTIFY_API_KEY", "")
+MNOTIFY_SMS_SENDER = os.environ.get("MNOTIFY_SMS_SENDER", "")
+
+# eSMS Africa two-way SMS is separate from mNotify outbound delivery.
+ESMS_API_KEY = os.environ.get("ESMS_API_KEY", "")
+ESMS_WEBHOOK_SECRET = os.environ.get("ESMS_WEBHOOK_SECRET", "")
+ESMS_TWO_WAY_SERVICE_ID = os.environ.get("ESMS_TWO_WAY_SERVICE_ID", "")
+ESMS_KEYWORD = os.environ.get("ESMS_KEYWORD", "MINGLEBIBLE").upper()
+
+# mNotify shared USSD callback. Leave the token empty to keep the endpoint disabled.
+USSD_CALLBACK_TOKEN = os.environ.get("USSD_CALLBACK_TOKEN", "")
+USSD_SERVICE_CODE = os.environ.get("USSD_SERVICE_CODE", "")
 
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

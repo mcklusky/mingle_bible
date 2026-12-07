@@ -10,7 +10,7 @@ from django.core.mail import send_mail
 from django.template.loader import render_to_string
 from django.utils import timezone
 
-from common.sms import send_sms
+from common.sms import SMSDeliveryError, send_sms
 
 from .models import OTPCode, User
 
@@ -76,10 +76,10 @@ def _hash(phone: str, code: str) -> str:
     return hmac.new(settings.SECRET_KEY.encode(), f"{phone}:{code}".encode(), hashlib.sha256).hexdigest()
 
 
-def request_code(phone: str, email: str | None = None) -> str:
+def request_code(phone: str, email: str | None = None, *, include_debug_code: bool = False):
     """Send a login code; returns where it went (phone, or masked email)."""
     dest = _email_for(phone, email) if settings.OTP_CHANNEL == "email" else ""
-    return _send(phone, dest)
+    return _send(phone, dest, include_debug_code=include_debug_code)
 
 
 def request_phone_change(user, new_phone: str) -> str:
@@ -91,10 +91,14 @@ def request_phone_change(user, new_phone: str) -> str:
     return _send(new_phone, user.email if settings.OTP_CHANNEL == "email" else "")
 
 
-def _send(phone: str, dest: str) -> str:
+def _send(phone: str, dest: str, *, include_debug_code: bool = False):
     now = timezone.now()
     recent = OTPCode.objects.filter(phone=phone, created_at__gte=now - timedelta(hours=1)).count()
-    if recent >= settings.OTP_MAX_SENDS_PER_HOUR:
+    local_delivery = settings.DEBUG and (
+        (not dest and not settings.MNOTIFY_API_KEY and not settings.MNOTIFY_SMS_SENDER)
+        or (bool(dest) and not settings.EMAIL_HOST)
+    )
+    if recent >= settings.OTP_MAX_SENDS_PER_HOUR and not local_delivery:
         raise OTPError("Too many codes requested. Try again later.")
     code = f"{secrets.randbelow(10**6):06d}"
     OTPCode.objects.create(
@@ -102,15 +106,21 @@ def _send(phone: str, dest: str) -> str:
     )
     text = f"Your Mingle Bible code is {code}. It expires in 5 minutes."
     if not dest:
-        send_sms(phone, text)
-        return phone
+        try:
+            sent = send_sms(phone, text, otp=True)
+        except SMSDeliveryError:
+            raise SendFailed("We couldn't send the text message. Try again in a minute.") from None
+        if not sent and not settings.DEBUG:
+            raise SendFailed("Text message delivery is not configured. Try again later.")
+        return (phone, code) if include_debug_code and local_delivery else phone
     try:
         send_mail("Your Mingle Bible code", text + "\n\nIf you didn't ask for it, ignore this email.", None, [dest],
                   html_message=render_to_string("email/otp.html", {"code": code}))
     except Exception:
         log.exception("OTP email to %s failed", mask_email(dest))
         raise SendFailed("We couldn't send the email. Try again in a minute.")
-    return mask_email(dest)
+    sent_to = mask_email(dest)
+    return (sent_to, code) if include_debug_code and local_delivery else sent_to
 
 
 def verify_code(phone: str, code: str) -> OTPCode:

@@ -194,3 +194,44 @@ def check_in(event_id, leader, now, method, *, token=None, registration_id=None)
                 ), True
         except IntegrityError:
             return CheckIn.objects.get(registration=reg), False
+
+
+def walk_in_check_in(event_id, leader, now, token):
+    """Register and check in a QR holder at the door, under the event capacity lock."""
+    with transaction.atomic():
+        event = Event.objects.select_for_update().get(pk=event_id)
+        if event.status != Event.Status.PUBLISHED:
+            raise CheckInError("event_not_open", "Check-in is only open for published events.")
+        if not event.starts_at - CHECK_IN_OPENS_BEFORE <= now <= event.ends_at + CHECK_IN_CLOSES_AFTER:
+            raise CheckInError("event_not_open", "Check-in opens 2 hours before the event and closes 2 hours after.")
+
+        member = User.objects.filter(qr_token=token).first() if token else None
+        if member is None:
+            raise CheckInError("invalid_qr", "This QR code is not valid. Ask the person to refresh their code.")
+        if member.status not in CHECK_IN_ELIGIBLE_USERS:
+            raise CheckInError("member_not_eligible", "This account can't be checked in. Speak to a leader.", member)
+        if not visible_q(member).filter(pk=event.pk).exists():
+            raise CheckInError("event_not_available", "This person isn't eligible to attend this event.", member)
+
+        reg = Registration.objects.filter(event=event, user=member).first()
+        if reg and reg.status == R.CONFIRMED:
+            return (*check_in(event.pk, leader, now, CheckIn.Method.QR, token=token), False)
+        if reg and CheckIn.objects.filter(registration=reg).exists():
+            return CheckIn.objects.get(registration=reg), False, False
+        if reg and reg.status in (R.PENDING, R.WAITLIST, R.REJECTED):
+            raise CheckInError(
+                "registration_not_confirmed", f"Registration is {reg.status}, not confirmed.", member, reg.status
+            )
+        if event.requires_approval or event.pickup_points:
+            detail = "This event needs registration details or leader approval before check-in."
+            raise CheckInError("walk_in_unavailable", detail, member)
+        if not _has_space(event):
+            raise CheckInError("event_full", "This event is at capacity. The person can't be added as a walk-in.", member)
+
+        reg = reg or Registration(event=event, user=member)
+        reg.status = R.CONFIRMED
+        reg.pickup_point = ""
+        reg.approved_by = None
+        reg.save()
+        ci, created = check_in(event.pk, leader, now, CheckIn.Method.QR, token=token)
+        return ci, created, True

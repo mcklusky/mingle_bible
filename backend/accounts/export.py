@@ -9,6 +9,8 @@ from messaging.models import Connection, Message
 from learning.models import Attempt, Certificate, Enrollment, SessionAttendance
 from moderation.models import Feedback, Report
 
+from .models import MemberConversion, WardChange
+
 
 def _rows(qs, *fields, **renamed):
     """values() rows; renamed maps an output key to a lookup, e.g. event_title="event__title"."""
@@ -33,6 +35,7 @@ def export_data(user):
         "status": user.status,
         "interests": list(user.interests.values_list("name", flat=True)),
         "privacy_show_phone": user.privacy_show_phone,
+        "sms_event_updates": user.sms_event_updates,
         "wants_to_learn_more": user.wants_to_learn_more,
         "joined_at": user.created_at,
     }
@@ -40,6 +43,18 @@ def export_data(user):
     return {
         "exported_at": timezone.now(),
         "profile": profile,
+        "ward_change_requests": _rows(
+            WardChange.objects.filter(user=user).order_by("created_at"),
+            "status", "reason", "created_at", "decided_at",
+            target_ward_name="target_ward__name", target_stake="target_ward__stake__name",
+            target_gathering_place_name="target_gathering_place__name",
+        ),
+        "member_conversion_requests": _rows(
+            MemberConversion.objects.filter(user=user).order_by("created_at"),
+            "status", "reason", "created_at", "decided_at",
+            target_ward_name="target_ward__name", target_stake="target_ward__stake__name",
+            target_gathering_place_name="target_gathering_place__name",
+        ),
         "registrations": _rows(Registration.objects.filter(user=user).order_by("created_at"),
                                "status", "created_at", event_title="event__title", event_starts_at="event__starts_at"),
         "check_ins": _rows(CheckIn.objects.filter(user=user).order_by("checked_in_at"),

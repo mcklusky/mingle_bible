@@ -106,3 +106,19 @@ class AnnouncementTests(GroupFixture):
 
     def test_friend_announcement_flag_ignored_for_review(self):
         self.assertEqual(self.post(self.friend, GP, is_announcement=True).status_code, 403)
+
+
+class PrivateGroupTests(GroupFixture):
+    def test_join_request_needs_admin_approval(self):
+        g = self.make_group()
+        Group.objects.filter(pk=g.pk).update(is_private=True)
+        self.assertEqual(self.join(self.m_a1, g).status_code, 202)
+        self.assertFalse(GroupMembership.objects.filter(group=g, user=self.m_a1).exists())
+        self.assertEqual(self.client_for(self.m_a2).get(f"/api/groups/{g.id}/join-requests/").status_code, 404)
+        admin = self.client_for(self.gp_admin)
+        reqs = admin.get(f"/api/groups/{g.id}/join-requests/").json()
+        self.assertEqual(len(reqs), 1)
+        r = admin.post(f"/api/groups/{g.id}/join-requests/", {"id": reqs[0]["id"], "approve": True}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertTrue(GroupMembership.objects.filter(group=g, user=self.m_a1).exists())
+        self.assertEqual(admin.get(f"/api/groups/{g.id}/join-requests/").json(), [])

@@ -8,8 +8,8 @@ import { EventCard } from "@/components/EventCard";
 import { Feed } from "@/components/Feed";
 import { PathwayCard } from "@/components/Pathway";
 import { useAuth } from "@/components/Providers";
-import { Chip, LinkButton, Notice, Spinner } from "@/components/ui";
-import { api } from "@/lib/api";
+import { Button, Chip, LinkButton, Notice, Spinner } from "@/components/ui";
+import { api, ApiError } from "@/lib/api";
 import { eventWhen } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { hasLeaderTools, isLeader } from "@/lib/roles";
@@ -17,10 +17,25 @@ import type { CountPage, Event, Me, Post } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 
 export default function HomePage() {
-  const { me } = useAuth();
+  const { me, reloadMe } = useAuth();
   const t = useT();
   const upcoming = useLoad<CountPage<Event>>("home-mine", () => api("/api/events/?mine=1"), true);
+  const [reapplying, setReapplying] = useState(false);
+  const [reapplyError, setReapplyError] = useState("");
   if (!me) return null;
+
+  async function reapply() {
+    setReapplying(true);
+    setReapplyError("");
+    try {
+      await api("/api/me/reapply/", { method: "POST" });
+      await reloadMe();
+    } catch (error) {
+      setReapplyError(error instanceof ApiError ? error.message : "Couldn't send your application. Try again.");
+    } finally {
+      setReapplying(false);
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -29,13 +44,17 @@ export default function HomePage() {
         <p className="text-slate">{t("welcome")}</p>
       </section>
 
-      {me.status === "pending" && !me.approval && (
+      {me.status === "pending" && (!me.approval || me.approval.decision === "applied") && (
         <Notice>Your membership is waiting for a leader to approve it. Meanwhile you can browse public events and read the feed.</Notice>
       )}
       {me.approval?.decision === "rejected" && (
-        <Notice tone="warn">
-          Your membership wasn&apos;t approved{me.approval.reason ? `: ${me.approval.reason}` : "."} Please speak to a leader at your gathering place.
-        </Notice>
+        <section className="space-y-2">
+          <Notice tone="warn">
+            Your membership wasn&apos;t approved{me.approval.reason ? `: ${me.approval.reason}` : "."} You can speak to a leader or ask them to review your application again.
+          </Notice>
+          <Button busy={reapplying} onClick={reapply}>Ask leaders to review again</Button>
+          {reapplyError && <Notice tone="warn">{reapplyError}</Notice>}
+        </section>
       )}
       {me.status === "suspended" && (
         <Notice tone="warn">

@@ -25,16 +25,21 @@ function Tile({ href, icon, title, count }: { href: string; icon: React.ReactNod
 export default function LeaderPage() {
   const { me } = useAuth();
   const approvals = useLoad<PendingMember[]>(can(me, "approve") ? "approvals" : null, () => api("/api/approvals/"));
+  const wardChanges = useLoad<{ id: string }[]>(can(me, "approve") ? "ward-changes" : null, () => api("/api/ward-changes/"));
+  const conversions = useLoad<{ id: string }[]>(can(me, "approve") ? "member-conversions" : null, () => api("/api/member-conversions/"));
   const queue = useLoad<ModQueue>(can(me, "moderate") ? "mod-queue" : null, () => api("/api/moderation/queue/"));
   const hours = useLoad<unknown[]>(can(me, "events") ? "hours-review" : null, () => api("/api/service-hours/review/"));
   const listings = useLoad<{ businesses: unknown[]; mentors: unknown[] }>(can(me, "events") ? "listings-review" : null, () => api("/api/listings/review/"));
   const events = useLoad<ManagedEvent[]>(can(me, "events") ? "managed-events" : null, () => api("/api/reports/events/"));
+  const approvalCount = approvals.data && wardChanges.data && conversions.data
+    ? approvals.data.length + wardChanges.data.length + conversions.data.length
+    : undefined;
 
   return (
     <div className="space-y-5">
       <PageTitle>Leader tools</PageTitle>
       <div className="space-y-2">
-        {can(me, "approve") && <Tile href="/leader/approvals" icon={<UserCheck className="size-5" />} title="New members to approve" count={approvals.data?.length} />}
+        {can(me, "approve") && <Tile href="/leader/approvals" icon={<UserCheck className="size-5" />} title="Membership requests to review" count={approvalCount} />}
         {can(me, "moderate") && (
           <Tile href="/leader/moderation" icon={<ShieldCheck className="size-5" />} title="Reports and posts to review"
             count={queue.data ? queue.data.reports.length + queue.data.pending_posts.length : undefined} />

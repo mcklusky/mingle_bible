@@ -1,6 +1,8 @@
 from django.contrib import admin
 
-from .models import Interest, MemberApproval, RoleAssignment, User
+from moderation.models import audit
+
+from .models import Interest, MemberApproval, MemberConversion, RoleAssignment, User, WardChange
 
 
 class RoleInline(admin.TabularInline):
@@ -20,6 +22,38 @@ class UserAdmin(admin.ModelAdmin):
     filter_horizontal = ["interests"]
     inlines = [RoleInline]
 
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        audit(request, "user_admin_changed" if change else "user_admin_added", obj, fields=form.changed_data)
+
+    def save_formset(self, request, form, formset, change):
+        super().save_formset(request, form, formset, change)
+        if formset.model is not RoleAssignment:
+            return
+        for assignment in formset.new_objects:
+            assignment.assigned_by = request.user
+            assignment.save(update_fields=["assigned_by", "updated_at"])
+            audit(
+                request, "role_assignment_added", assignment,
+                user=str(assignment.user_id), role=assignment.role,
+                scope_type=assignment.scope_type, scope_id=str(assignment.scope_id),
+            )
+        for assignment, fields in formset.changed_objects:
+            audit(
+                request, "role_assignment_changed", assignment,
+                user=str(assignment.user_id), fields=fields,
+            )
+        for assignment in formset.deleted_objects:
+            audit(
+                request, "role_assignment_deleted", assignment,
+                user=str(assignment.user_id), role=assignment.role,
+                scope_type=assignment.scope_type, scope_id=str(assignment.scope_id),
+            )
+
+    def has_delete_permission(self, request, obj=None):
+        # Account deletion must use the anonymization workflow so attendance and reports survive.
+        return False
+
 
 @admin.register(RoleAssignment)
 class RoleAssignmentAdmin(admin.ModelAdmin):
@@ -27,10 +61,72 @@ class RoleAssignmentAdmin(admin.ModelAdmin):
     list_filter = ["role", "scope_type", "active"]
 
     def save_model(self, request, obj, form, change):
+        old_scope = None
+        if change:
+            old = RoleAssignment.objects.filter(pk=obj.pk).values("role", "scope_type", "scope_id").first()
+            if old:
+                old_scope = {key: str(value) for key, value in old.items()}
         if not change:
             obj.assigned_by = request.user
         super().save_model(request, obj, form, change)
+        audit(
+            request, "role_assignment_changed" if change else "role_assignment_added", obj,
+            user=str(obj.user_id), old=old_scope,
+            role=obj.role, scope_type=obj.scope_type, scope_id=str(obj.scope_id),
+        )
+
+    def delete_model(self, request, obj):
+        audit(
+            request, "role_assignment_deleted", obj,
+            user=str(obj.user_id), role=obj.role,
+            scope_type=obj.scope_type, scope_id=str(obj.scope_id),
+        )
+        super().delete_model(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        for obj in queryset:
+            audit(
+                request, "role_assignment_deleted", obj,
+                user=str(obj.user_id), role=obj.role,
+                scope_type=obj.scope_type, scope_id=str(obj.scope_id),
+            )
+        super().delete_queryset(request, queryset)
 
 
 admin.site.register(Interest)
-admin.site.register(MemberApproval)
+
+
+@admin.register(MemberApproval)
+class MemberApprovalAdmin(admin.ModelAdmin):
+    list_display = ["user", "decision", "reviewer", "decided_at"]
+    list_filter = ["decision", "decided_at"]
+    search_fields = ["user__phone", "user__display_name", "user__first_name", "user__last_name"]
+    raw_id_fields = ["user", "reviewer"]
+
+
+class RequestRecordAdmin(admin.ModelAdmin):
+    list_filter = ["status", "created_at"]
+    readonly_fields = ["user", "target_ward", "target_gathering_place", "status", "reviewer", "reason", "decided_at", "created_at", "updated_at"]
+    raw_id_fields = ["user", "reviewer"]
+    date_hierarchy = "created_at"
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(WardChange)
+class WardChangeAdmin(RequestRecordAdmin):
+    list_display = ["user", "target_ward", "target_gathering_place", "status", "created_at"]
+    search_fields = ["user__phone", "user__display_name", "target_ward__name"]
+
+
+@admin.register(MemberConversion)
+class MemberConversionAdmin(RequestRecordAdmin):
+    list_display = ["user", "target_ward", "target_gathering_place", "status", "created_at"]
+    search_fields = ["user__phone", "user__display_name", "target_ward__name"]

@@ -5,10 +5,12 @@ export const metadata = { title: "Privacy" };
 export default function PrivacyPage() {
   return (
     <TextPage title="Privacy" draft>
-      <p>We collect only what Mingle Bible needs to work, and we never sell or share your personal data with third parties.</p>
+      <p>We do not sell your personal data. We share only what is needed with service providers that operate Mingle Bible or deliver messages you request.</p>
       <h2>What we collect and why</h2>
       <ul>
-        <li><strong>Phone number</strong>: to sign you in and send event reminders. Only you and authorised leaders in your area can see it, unless you choose to show it to event organisers.</li>
+        <li><strong>Phone number</strong>: to sign you in and, if you opt in under Profile, send event reminders and cancellation texts when push notifications do not reach you. Authorised leaders in your area can see it; event organisers can see it only if you choose to share it. The configured login or SMS provider processes it to deliver those messages.</li>
+        <li><strong>Email address</strong>: when email login codes are enabled, it is used to deliver your sign-in code through the configured email provider.</li>
+        <li><strong>Push subscription</strong>: if you enable browser notifications, your browser creates a subscription that lets Mingle Bible send notifications through your browser or device provider.</li>
         <li><strong>Name, photo and bio</strong>: your profile, seen by your gathering place community.</li>
         <li><strong>Date of birth</strong>: to confirm you are 18 or over. It is never shown.</li>
         <li><strong>Stake and ward</strong>: to show you relevant events and route approvals to the right leaders.</li>
@@ -18,6 +20,8 @@ export default function PrivacyPage() {
       <h2>Your choices</h2>
       <ul>
         <li>Your phone number is hidden by default.</li>
+        <li>Event text messages are off by default and can be turned on or off under Profile. Login codes are separate.</li>
+        <li>Browser notifications can be turned off in Profile or in your browser settings.</li>
         <li>Location data is removed from photos you upload.</li>
         <li>Your data is not shared with Church membership systems unless that is officially approved and you consent.</li>
         <li>You can delete your account yourself under Profile → Delete my account, or ask a leader to correct your details. Your personal data is removed straight away; backups rotate within 35 days.</li>

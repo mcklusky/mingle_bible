@@ -35,6 +35,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(() => {
+    void fetch("/api/auth/logout/", { method: "POST", credentials: "same-origin" }).catch(() => {});
     tokens.clear();
     localStorage.removeItem(ME_CACHE);
     localStorage.removeItem("mb.qr");
@@ -55,8 +56,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
     const cached = localStorage.getItem(ME_CACHE);
     // localStorage only exists after hydration, so the cached profile is read here.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (tokens.access && cached) setMeState(JSON.parse(cached));
-    (tokens.access ? reloadMe() : Promise.resolve()).finally(() => setReady(true));
+    if (cached) setMeState(JSON.parse(cached));
+    // If access has expired, /me returns 401 and api() silently refreshes from the cookie.
+    // With no connection it fails offline and leaves the cached shell and QR available.
+    reloadMe().finally(() => setReady(true));
 
     if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
       navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => {});

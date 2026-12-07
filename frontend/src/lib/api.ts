@@ -1,13 +1,12 @@
 /**
- * Talks to the Django API through the same-origin /api proxy.
- * Tokens live in localStorage so the app (and the QR page) keep working after a restart and offline.
- * shortcut: refresh token in localStorage is readable by XSS; move to an httpOnly cookie before wider rollout.
+ * Talks to the Django API through the same-origin /api proxy. The short lived access
+ * token stays in localStorage for offline-friendly startup; refresh uses an HttpOnly cookie.
  */
 
 const ACCESS = "mb.access";
 const REFRESH = "mb.refresh";
 
-export type Tokens = { access: string; refresh: string };
+export type Tokens = { access: string; refresh?: string };
 
 export class ApiError extends Error {
   constructor(
@@ -45,7 +44,8 @@ export const tokens = {
   },
   set(t: Tokens) {
     localStorage.setItem(ACCESS, t.access);
-    localStorage.setItem(REFRESH, t.refresh);
+    // Remove tokens created by older versions; the API migrates them to an HttpOnly cookie.
+    localStorage.removeItem(REFRESH);
   },
   clear() {
     localStorage.removeItem(ACCESS);
@@ -55,22 +55,22 @@ export const tokens = {
 
 let refreshing: Promise<boolean> | null = null;
 
-/** One refresh at a time: parallel 401s wait for the same call (refresh tokens rotate, so a second call would fail). */
+/** One refresh at a time: parallel 401s wait for the same call because refresh tokens rotate. */
 function refreshTokens(): Promise<boolean> {
   refreshing ??= (async () => {
     const refresh = tokens.refresh;
-    if (!refresh) return false;
     const r = await fetch("/api/auth/refresh/", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refresh }),
+      credentials: "same-origin",
+      ...(refresh ? { body: JSON.stringify({ refresh }) } : {}),
     }).catch(() => null);
     if (!r?.ok) {
       if (r && r.status === 401) tokens.clear(); // refresh expired or revoked: log out
       return false;
     }
     const data = await r.json();
-    tokens.set({ access: data.access, refresh: data.refresh ?? refresh });
+    tokens.set({ access: data.access });
     return true;
   })().finally(() => {
     refreshing = null;
@@ -90,6 +90,7 @@ export async function api<T = unknown>(path: string, opts: Options = {}, retried
     r = await fetch(path, {
       method: opts.method ?? (opts.body !== undefined || opts.form ? "POST" : "GET"),
       headers,
+      credentials: "same-origin",
       body: opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
     });
   } catch {

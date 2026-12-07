@@ -62,11 +62,13 @@ Interest groups belong to one gathering place. Group feed: `/api/posts/?feed_typ
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
-| GET | `/api/groups/` | anyone signed up | active groups at `?gathering_place=` (default: mine), or `?mine=1`. Each: `{id, gathering_place, gathering_place_name, name, description, cover_image, is_active, member_count, my_role, can_manage}` |
-| POST | `/api/groups/` | leaders of that gathering place | `{gathering_place, name, description?}`; creator becomes group admin; name unique per place (case-insensitive) |
+| GET | `/api/groups/` | anyone signed up | active groups at `?gathering_place=` (default: mine), or `?mine=1`. Each includes `is_private` and the caller's `my_join_request_status` |
+| POST | `/api/groups/` | leaders of that gathering place | `{gathering_place, name, description?, is_private?}`; creator becomes group admin; name unique per place (case-insensitive) |
 | GET / PATCH | `/api/groups/<id>/` | PATCH: managers | managers = leaders of the place and the group's admins; `is_active: false` archives; can't move to another place |
-| POST | `/api/groups/<id>/join/` | `active`/`limited` users | idempotent |
-| POST | `/api/groups/<id>/leave/` | members | `204` |
+| POST | `/api/groups/<id>/join/` | `active`/`limited` users | Public groups join immediately; private groups create a pending request and notify group admins |
+| POST | `/api/groups/<id>/cancel-join-request/` | requester | cancels the caller's pending request |
+| GET / POST | `/api/groups/<id>/join-requests/` | managers | GET pending requests; POST `{id, approve}` to decide; approval adds the member and notifies them |
+| POST | `/api/groups/<id>/leave/` | members | `204`; the last admin of an active group must promote another admin first |
 | GET | `/api/groups/<id>/members/` | members and managers | `[{user{id, display_name, photo}, role, created_at}]` |
-| POST / DELETE | `/api/groups/<id>/members/<user_id>/` | managers | POST `{role: member\|admin}`; DELETE removes |
+| POST / DELETE | `/api/groups/<id>/members/<user_id>/` | managers | POST `{role: member\|admin}`; DELETE removes. Active groups must keep at least one admin. |
 | PUT | `/api/groups/<id>/cover/` | managers | multipart `cover_image` |

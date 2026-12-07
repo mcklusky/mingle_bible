@@ -28,7 +28,8 @@ export default function GroupPage() {
     setBusy(true);
     setError(undefined);
     try {
-      await api(`/api/groups/${id}/${g.my_role ? "leave" : "join"}/`, { method: "POST" });
+      const action = g.my_role ? "leave" : g.is_private && g.my_join_request_status === "pending" ? "cancel-join-request" : "join";
+      await api(`/api/groups/${id}/${action}/`, { method: "POST" });
       group.reload();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "That didn't work.");
@@ -47,15 +48,20 @@ export default function GroupPage() {
       <Card className="space-y-2">
         <h1 className="font-display text-2xl font-extrabold">{g.name}</h1>
         <p className="text-sm text-slate">{g.gathering_place_name} · {g.member_count} {g.member_count === 1 ? "member" : "members"}</p>
+        {g.is_private && <p className="text-sm font-semibold text-orange-deep">Private group · approval required to join</p>}
         {g.description && <p className="whitespace-pre-line text-slate">{g.description}</p>}
         <div className="flex flex-wrap gap-2">
           {(g.my_role || canJoin) && (
-            <Button variant={g.my_role ? "ghost" : "primary"} busy={busy} onClick={toggle}>{g.my_role ? "Leave group" : "Join group"}</Button>
+            <Button variant={g.my_role || g.my_join_request_status === "pending" ? "ghost" : "primary"} busy={busy} onClick={toggle}>
+              {g.my_role ? "Leave group" : g.is_private ? g.my_join_request_status === "pending" ? "Cancel request" : "Request to join" : "Join group"}
+            </Button>
           )}
           {g.can_manage && <LinkButton variant="navy" href={`/groups/${g.id}/manage`}>Manage group</LinkButton>}
         </div>
         {error && <Notice tone="warn">{error}</Notice>}
       </Card>
+      {!g.my_role && g.is_private && g.my_join_request_status === "pending" && <Notice>Your request is waiting for a group admin to review.</Notice>}
+      {!g.my_role && g.is_private && g.my_join_request_status === "rejected" && <Notice tone="warn">Your previous request was declined. You can request to join again.</Notice>}
       {g.my_role || g.can_manage ? (
         <Feed feedType="group" feedId={g.id} canAnnounce={g.can_manage} />
       ) : (

@@ -12,6 +12,7 @@ import type { Group, UUID } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 
 type Member = { user: { id: UUID; display_name: string; photo: string | null }; role: "member" | "admin"; created_at: string };
+type JoinRequest = { id: UUID; user_id: UUID; display_name: string; photo: string | null; status: string; created_at: string };
 
 const msg = (e: unknown) => (e instanceof ApiError ? e.message : "That didn't work.");
 
@@ -19,6 +20,7 @@ export default function ManageGroupPage() {
   const { id } = useParams<{ id: string }>();
   const group = useLoad<Group>(`group-${id}`, () => api(`/api/groups/${id}/`));
   const members = useLoad<Member[]>(`group-members-${id}`, () => api(`/api/groups/${id}/members/`));
+  const requests = useLoad<JoinRequest[]>(group.data?.is_private ? `group-requests-${id}` : null, () => api(`/api/groups/${id}/join-requests/`));
 
   if (group.loading && !group.data) return <Spinner />;
   if (group.error) return <ErrorState error={group.error} onRetry={group.reload} />;
@@ -32,6 +34,15 @@ export default function ManageGroupPage() {
       </Link>
       <PageTitle>Manage group</PageTitle>
       <Details group={g} onSaved={group.reload} />
+
+      {g.is_private && (
+        <section aria-labelledby="join-requests" className="space-y-2">
+          <h2 id="join-requests" className="font-display text-lg font-bold">Join requests</h2>
+          {requests.loading && !requests.data ? <Spinner /> : requests.error ? <ErrorState error={requests.error} onRetry={requests.reload} /> : !requests.data?.length ? (
+            <p className="text-sm text-slate">No requests waiting.</p>
+          ) : <ul className="space-y-2">{requests.data.map((r) => <JoinRequestRow key={r.id} groupId={id} request={r} onChanged={() => { requests.reload(); members.reload(); group.reload(); }} />)}</ul>}
+        </section>
+      )}
 
       <section aria-labelledby="members" className="space-y-2">
         <h2 id="members" className="font-display text-lg font-bold">Members ({g.member_count})</h2>
@@ -53,7 +64,7 @@ export default function ManageGroupPage() {
 
 function Details({ group, onSaved }: { group: Group; onSaved: () => void }) {
   const router = useRouter();
-  const [form, setForm] = useState({ name: group.name, description: group.description });
+  const [form, setForm] = useState({ name: group.name, description: group.description, is_private: group.is_private });
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [busy, setBusy] = useState<string>();
   const [saved, setSaved] = useState(false);
@@ -114,12 +125,42 @@ function Details({ group, onSaved }: { group: Group; onSaved: () => void }) {
           {(id, desc) => <textarea id={id} aria-describedby={desc} rows={3} className={`${inputClass} py-3`} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />}
         </Field>
         {saved && <Notice>Saved.</Notice>}
+        <label className="flex items-center gap-3 text-sm font-semibold">
+          <input type="checkbox" className="size-5 accent-navy" checked={form.is_private} onChange={(e) => setForm({ ...form, is_private: e.target.checked })} />
+          Private group: approve requests before people join
+        </label>
         {errors.form && !errors.name && !errors.description && !errors.cover_image && <Notice tone="warn">{errors.form}</Notice>}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" busy={busy === "save"}>Save changes</Button>
           <Button type="button" variant="danger" busy={busy === "archive"} onClick={archive}>Archive group</Button>
         </div>
       </form>
+    </Card>
+  );
+}
+
+function JoinRequestRow({ groupId, request, onChanged }: { groupId: string; request: JoinRequest; onChanged: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  async function decide(approve: boolean) {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await api(`/api/groups/${groupId}/join-requests/`, { method: "POST", body: { id: request.id, approve } });
+      onChanged();
+    } catch (e) {
+      setError(msg(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Card as="li" className="flex flex-wrap items-center gap-3">
+      <Avatar name={request.display_name} photo={request.photo} />
+      <div className="min-w-0 flex-1"><p className="font-semibold">{request.display_name}</p><p className="text-xs text-slate">Asked to join {new Date(request.created_at).toLocaleDateString()}</p></div>
+      <Button busy={busy} onClick={() => decide(true)}>Approve</Button>
+      <Button variant="ghost" disabled={busy} onClick={() => decide(false)}>Decline</Button>
+      {error && <Notice tone="warn">{error}</Notice>}
     </Card>
   );
 }

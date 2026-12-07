@@ -21,7 +21,7 @@ Push payload: `{"title", "body", "link"}`.
 | `comment` | post author (not for own comments) | no |
 | `content_hidden` / `report_outcome` | author of hidden content; reporters when content is hidden or the report dismissed | no |
 
-"SMS fallback" = an SMS goes only if no push reached the person.
+"SMS fallback" = an SMS goes only if no push reached the person and the person has enabled event texts in Profile. This preference is off by default and applies to event reminders and cancellations only. It does not affect login OTP messages.
 
 ## Running delivery
 Notifications are stored first, then delivered by `python manage.py notify_tick`, which also queues due reminders. Run it every minute (cron or a scheduled task). Overlapping runs are safe on Postgres (rows are locked with SKIP LOCKED).

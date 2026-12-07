@@ -19,7 +19,9 @@ export default function LoginPage() {
   const [emailError, setEmailError] = useState<string>();
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [sentLabel, setSentLabel] = useState("");
+  const [debugCode, setDebugCode] = useState<string>();
   const [code, setCode] = useState("");
+  const [resendIn, setResendIn] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -27,15 +29,24 @@ export default function LoginPage() {
     if (ready && me) router.replace(me.onboarded ? "/" : "/onboarding");
   }, [me, ready, router]);
 
+  useEffect(() => {
+    if (!resendIn) return;
+    const timer = setTimeout(() => setResendIn((seconds) => seconds - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
+
   async function requestCode(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(undefined);
     setEmailError(undefined);
     try {
-      const r = await api<{ phone: string; sent_to: string }>("/api/auth/otp/request/", { body: { phone, email }, auth: false });
+      const r = await api<{ phone: string; sent_to: string; debug_code?: string }>("/api/auth/otp/request/", { body: { phone, email }, auth: false });
       setSentTo(r.phone);
       setSentLabel(r.sent_to);
+      setDebugCode(r.debug_code);
+      setCode(r.debug_code ?? "");
+      setResendIn(30);
     } catch (err) {
       const emailMsg = err instanceof ApiError ? err.field("email") : undefined;
       if (emailMsg) {
@@ -45,6 +56,23 @@ export default function LoginPage() {
       } else {
         setError(err instanceof ApiError ? (err.field("phone") ?? err.message) : String(err));
       }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resendCode() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const r = await api<{ phone: string; sent_to: string; debug_code?: string }>("/api/auth/otp/request/", { body: { phone, email }, auth: false });
+      setSentTo(r.phone);
+      setSentLabel(r.sent_to);
+      setDebugCode(r.debug_code);
+      setCode(r.debug_code ?? "");
+      setResendIn(30);
+    } catch (err) {
+      setError(err instanceof ApiError ? (err.field("phone") ?? err.field("email") ?? err.message) : String(err));
     } finally {
       setBusy(false);
     }
@@ -108,7 +136,13 @@ export default function LoginPage() {
                   />
                 )}
               </Field>
+              {debugCode && <p className="rounded-lg bg-orange/20 px-3 py-2 text-center text-sm font-semibold" role="status">Local test code: {debugCode}</p>}
               <Button type="submit" full busy={busy} disabled={code.length !== 6}>Sign in</Button>
+              <div className="text-center text-sm" aria-live="polite">
+                {resendIn > 0 ? <p className="text-slate">You can request another code in {resendIn}s.</p> : (
+                  <button type="button" className="min-h-11 font-semibold text-navy underline" onClick={resendCode} disabled={busy}>Resend code</button>
+                )}
+              </div>
               <button type="button" className="min-h-11 w-full text-sm font-semibold text-orange-deep" onClick={() => { setSentTo(null); setCode(""); setError(undefined); }}>
                 Use a different number
               </button>

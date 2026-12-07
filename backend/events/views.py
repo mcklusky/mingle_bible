@@ -300,6 +300,37 @@ class EventViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.Re
         token = token_from_payload(s.validated_data["payload"])
         return self._check_in(request, CheckIn.Method.QR, token=token)
 
+    @action(detail=True, methods=["post"], url_path="walk-in")
+    def walk_in(self, request, pk=None):
+        event = self.managed_event()
+        s = ScanSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        token = token_from_payload(s.validated_data["payload"])
+        try:
+            ci, created, registered = rules.walk_in_check_in(event.pk, request.user, timezone.now(), token)
+        except rules.CheckInError as e:
+            body = {"result": e.code, "detail": e.detail}
+            if e.member is not None:
+                body["member"] = CheckInMemberSerializer(e.member, context={"request": request}).data
+            if e.registration_status:
+                body["registration_status"] = e.registration_status
+            return Response(body, status=CHECK_IN_ERROR_STATUS.get(e.code, status.HTTP_409_CONFLICT))
+        if registered:
+            audit(request, "walk_in_registered", ci.registration, event=str(event.pk), user=str(ci.user_id))
+        if created:
+            audit(request, "check_in_qr", ci, event=str(event.pk), user=str(ci.user_id))
+        return Response(
+            {
+                "result": "checked_in" if created else "already_checked_in",
+                "detail": "Registered and checked in as a walk-in." if registered else ("Checked in." if created else "Already checked in."),
+                "checked_in_at": ci.checked_in_at,
+                "method": ci.method,
+                "member": CheckInMemberSerializer(ci.user, context={"request": request}).data,
+                "walk_in": registered,
+            },
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
     @action(detail=True, methods=["post"], url_path="check-in/manual")
     def check_in_manual(self, request, pk=None):
         s = ManualCheckInSerializer(data=request.data)

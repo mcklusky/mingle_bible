@@ -5,7 +5,7 @@ from common.images import ImageUploadField
 from org.models import GatheringPlace, Ward
 
 from . import otp
-from .models import Interest, MemberApproval, User
+from .models import Interest, MemberApproval, MemberConversion, User, WardChange
 
 
 def is_adult(dob, today):
@@ -54,7 +54,7 @@ class MeSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             "id", "phone", "email", "first_name", "last_name", "display_name", "bio", "photo",
-            "interests", "privacy_show_phone", "wants_to_learn_more", "language",
+            "interests", "privacy_show_phone", "sms_event_updates", "wants_to_learn_more", "language",
             "membership_type", "ward", "stake", "home_gathering_place", "status", "suspended_until", "onboarded", "approval", "roles",
         ]
         read_only_fields = ["id", "phone", "photo", "membership_type", "ward", "home_gathering_place", "status", "suspended_until"]
@@ -69,7 +69,7 @@ class MeSerializer(serializers.ModelSerializer):
         return bool(user.membership_type)
 
     def get_approval(self, user):
-        a = user.approvals.order_by("-decided_at").first()
+        a = user.approvals.order_by("-decided_at", "-pk").first()
         return {"decision": a.decision, "reason": a.reason, "decided_at": a.decided_at} if a else None
 
     def validate_display_name(self, value):
@@ -162,10 +162,59 @@ class PendingMemberSerializer(serializers.ModelSerializer):
 
 
 class DecisionSerializer(serializers.Serializer):
-    decision = serializers.ChoiceField(choices=MemberApproval.Decision.choices)
+    decision = serializers.ChoiceField(
+        choices=[(MemberApproval.Decision.APPROVED, "Approved"), (MemberApproval.Decision.REJECTED, "Rejected")]
+    )
     reason = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
 
     def validate(self, data):
         if data["decision"] == MemberApproval.Decision.REJECTED and not data["reason"].strip():
             raise serializers.ValidationError({"reason": "Give a reason so the person knows what to do next."})
         return data
+
+
+class WardChangeCreateSerializer(serializers.Serializer):
+    ward = serializers.PrimaryKeyRelatedField(queryset=Ward.objects.filter(is_active=True))
+    gathering_place = serializers.PrimaryKeyRelatedField(queryset=GatheringPlace.objects.filter(is_active=True))
+
+    def validate(self, data):
+        if not data["gathering_place"].stakes.filter(pk=data["ward"].stake_id).exists():
+            raise serializers.ValidationError({"gathering_place": "Choose a gathering place that serves the selected ward."})
+        return data
+
+
+class WardChangeSerializer(serializers.ModelSerializer):
+    ward = serializers.CharField(source="target_ward.name", read_only=True)
+    stake = serializers.CharField(source="target_ward.stake.name", read_only=True)
+    gathering_place = serializers.CharField(source="target_gathering_place.name", read_only=True)
+
+    class Meta:
+        model = WardChange
+        fields = ["id", "ward", "stake", "gathering_place", "status", "reason", "created_at"]
+
+
+class WardChangeReviewSerializer(WardChangeSerializer):
+    user_name = serializers.CharField(source="user.display_name", read_only=True)
+    current_ward = serializers.CharField(source="user.ward.name", read_only=True)
+    current_stake = serializers.CharField(source="user.ward.stake.name", read_only=True)
+
+    class Meta(WardChangeSerializer.Meta):
+        fields = WardChangeSerializer.Meta.fields + ["user_name", "current_ward", "current_stake"]
+
+
+class MemberConversionSerializer(serializers.ModelSerializer):
+    ward = serializers.CharField(source="target_ward.name", read_only=True)
+    stake = serializers.CharField(source="target_ward.stake.name", read_only=True)
+    gathering_place = serializers.CharField(source="target_gathering_place.name", read_only=True)
+
+    class Meta:
+        model = MemberConversion
+        fields = ["id", "ward", "stake", "gathering_place", "status", "reason", "created_at"]
+
+
+class MemberConversionReviewSerializer(MemberConversionSerializer):
+    user_name = serializers.CharField(source="user.display_name", read_only=True)
+    current_gathering_place = serializers.CharField(source="user.home_gathering_place.name", read_only=True)
+
+    class Meta(MemberConversionSerializer.Meta):
+        fields = MemberConversionSerializer.Meta.fields + ["user_name", "current_gathering_place"]

@@ -115,10 +115,21 @@ class ApiTests(FeedFixture):
 
 
 class DeliveryTests(FeedFixture):
+    def setUp(self):
+        super().setUp()
+        User.objects.filter(pk__in=[self.m_a1.pk, self.m_a2.pk]).update(sms_event_updates=True)  # SMS fallback is opt-in
+
+    @mock.patch("notifications.service.send_sms", return_value=True)
+    def test_no_sms_unless_opted_in(self, sms):
+        User.objects.filter(pk=self.m_a1.pk).update(sms_event_updates=False)
+        notify([self.m_a1], T.EVENT_REMINDER, "Reminder", sms_fallback=True)
+        self.assertEqual(deliver_pending(), 1)
+        sms.assert_not_called()
+
     def sub(self, user, endpoint="https://push.example.com/1"):
         return PushSubscription.objects.create(user=user, endpoint=endpoint, keys={"p256dh": "k", "auth": "a"})
 
-    @mock.patch("notifications.service.send_sms")
+    @mock.patch("notifications.service.send_sms", return_value=True)
     def test_without_push_only_sms_fallback_texts(self, sms):
         notify([self.m_a1], T.EVENT_REMINDER, "Reminder", sms_fallback=True)
         notify([self.m_a2], T.ANNOUNCEMENT, "News")
@@ -129,7 +140,7 @@ class DeliveryTests(FeedFixture):
         self.assertEqual(deliver_pending(), 0)
 
     @override_settings(VAPID_PRIVATE_KEY="key", VAPID_SUBJECT="mailto:x@example.com")
-    @mock.patch("notifications.service.send_sms")
+    @mock.patch("notifications.service.send_sms", return_value=True)
     @mock.patch("pywebpush.webpush")
     def test_push_success_and_gone_subscription(self, webpush, sms):
         self.sub(self.m_a1)
@@ -152,6 +163,7 @@ class DeliveryTests(FeedFixture):
 class ReminderTests(FeedFixture):
     def setUp(self):
         super().setUp()
+        User.objects.filter(pk__in=[self.m_a1.pk, self.m_a2.pk]).update(sms_event_updates=True)
         self.e = self.event(starts_at=self.now + timedelta(hours=30), ends_at=self.now + timedelta(hours=32))
         Registration.objects.create(event=self.e, user=self.m_a1, status="confirmed")
         Registration.objects.create(event=self.e, user=self.m_a2, status="waitlist")
@@ -177,7 +189,7 @@ class ReminderTests(FeedFixture):
         self.e.save()
         self.assertEqual(send_due_reminders(self.now + timedelta(hours=29)), 0)
 
-    @mock.patch("notifications.service.send_sms")
+    @mock.patch("notifications.service.send_sms", return_value=True)
     def test_tick_command(self, sms):
         with mock.patch("notifications.service.timezone.now", return_value=self.now + timedelta(hours=7)):
             call_command("notify_tick", stdout=mock.Mock())

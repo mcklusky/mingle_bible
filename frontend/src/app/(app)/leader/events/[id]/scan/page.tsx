@@ -17,6 +17,9 @@ const TONE: Record<CheckInResult["result"], { bg: string; title: string }> = {
   not_registered: { bg: "bg-red-700 text-white", title: "Not registered" },
   registration_not_confirmed: { bg: "bg-red-700 text-white", title: "Registration not confirmed" },
   member_not_eligible: { bg: "bg-red-700 text-white", title: "Can't check in" },
+  event_not_available: { bg: "bg-red-700 text-white", title: "Can't attend this event" },
+  event_full: { bg: "bg-red-700 text-white", title: "Event is full" },
+  walk_in_unavailable: { bg: "bg-red-700 text-white", title: "Registration needed" },
   event_not_open: { bg: "bg-red-700 text-white", title: "Check-in isn't open" },
   invalid_qr: { bg: "bg-red-700 text-white", title: "Not a Mingle Bible code" },
 };
@@ -32,6 +35,8 @@ export default function ScanPage() {
   const [count, setCount] = useState(0);
   const busy = useRef(false);
   const last = useRef({ code: "", at: 0 });
+  const walkInModeRef = useRef(false);
+  const [walkInMode, setWalkInMode] = useState(false);
 
   const show = useCallback((r: CheckInResult) => {
     setResult(r);
@@ -39,13 +44,16 @@ export default function ScanPage() {
     else navigator.vibrate?.([60, 60, 60]);
   }, []);
 
-  const submit = useCallback(async (path: string, body: object) => {
+  const submit = useCallback(async (path: string, body: object): Promise<CheckInResult | undefined> => {
     try {
-      show(await api<CheckInResult>(`/api/events/${id}/${path}/`, { body }));
+      const response = await api<CheckInResult>(`/api/events/${id}/${path}/`, { body });
+      show(response);
+      return response;
     } catch (e) {
       const data = e instanceof ApiError ? (e.data as CheckInResult | null) : null;
       if (data?.result) show(data);
       else setResult({ result: "event_not_open", detail: e instanceof ApiError ? e.message : "That didn't work." });
+      return data?.result ? data : undefined;
     }
   }, [id, show]);
 
@@ -74,7 +82,7 @@ export default function ScanPage() {
           if (code && !(code === last.current.code && now - last.current.at < RESUME_AFTER_MS * 2)) {
             last.current = { code, at: now };
             busy.current = true;
-            await submit("check-in", { payload: code });
+            await submit(walkInModeRef.current ? "walk-in" : "check-in", { payload: code });
             setTimeout(() => { busy.current = false; setResult(undefined); }, RESUME_AFTER_MS);
           }
         }
@@ -99,8 +107,12 @@ export default function ScanPage() {
     }
   }
   async function manual(hit: SearchHit) {
-    await submit("check-in/manual", { registration_id: hit.registration_id });
-    setHits((h) => h?.map((x) => (x === hit ? { ...x, checked_in_at: x.checked_in_at ?? new Date().toISOString() } : x)));
+    const response = await submit("check-in/manual", { registration_id: hit.registration_id });
+    if (response && ["checked_in", "already_checked_in"].includes(response.result)) {
+      setHits((h) => h?.map((x) => x.registration_id === hit.registration_id
+        ? { ...x, checked_in_at: response.checked_in_at ?? x.checked_in_at }
+        : x));
+    }
   }
 
   const tone = result && TONE[result.result];
@@ -131,13 +143,26 @@ export default function ScanPage() {
         {result && tone && (
           <button type="button" onClick={() => setResult(undefined)} className={`absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center ${tone.bg}`}>
             {result.member && <Avatar name={result.member.display_name} photo={result.member.photo} size={88} />}
-            <span className="font-display text-2xl font-extrabold">{tone.title}</span>
+            <span className="font-display text-2xl font-extrabold">{result.walk_in ? "Walk-in registered and checked in" : tone.title}</span>
             {result.member && <span className="text-lg font-semibold">{result.member.display_name}</span>}
             {result.member && <span className="text-sm opacity-90">{result.member.membership_type === "friend" ? "Friend" : result.member.ward}</span>}
             {!["checked_in", "already_checked_in"].includes(result.result) && <span className="text-sm opacity-90">{result.detail}</span>}
           </button>
         )}
       </div>
+      <label className="flex items-start gap-3 rounded-[var(--radius-card)] bg-white p-4 shadow-[0_1px_2px_rgba(10,36,99,0.06)]">
+        <input
+          type="checkbox"
+          className="mt-1 size-5 accent-navy"
+          checked={walkInMode}
+          onChange={(e) => { walkInModeRef.current = e.target.checked; setWalkInMode(e.target.checked); }}
+        />
+        <span>
+          <span className="block font-semibold">Register walk-ins at the door</span>
+          <span className="block text-sm text-slate">Scanned people are registered and checked in if eligible and the event has space. Events needing approval or pickup choices require registration first.</span>
+        </span>
+      </label>
+
       <div className="sr-only" role="status" aria-live="assertive">{tone ? `${tone.title}. ${result?.member?.display_name ?? ""}` : ""}</div>
 
       <Card className="space-y-3">

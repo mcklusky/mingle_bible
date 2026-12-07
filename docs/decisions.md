@@ -5,7 +5,7 @@ Short records of decisions that are not obvious from the code. Newest last.
 ## 001 — Phone-only login, no passwords (2026-12-07)
 Users log in with phone + 6-digit OTP, then get JWTs (15 min access, 30 day rotating refresh). Staff can also have a password for `/admin/`.
 OTP codes are stored as HMAC-SHA256 (keyed with `SECRET_KEY`), single use, 5 min expiry, 5 wrong attempts per code. Limits: 5 codes/hour per phone (DB), 30 requests/hour per IP (DRF throttle).
-**Open:** the per-IP throttle uses Django's default in-process cache; switch to Redis before running more than one API process. SMS sending is a logging stub until a provider is chosen and tested.
+**Open:** the deployed pilot uses Redis for shared per-IP throttling; local development falls back to in-process cache. The pilot stack trusts one reverse proxy for client-IP throttling. SMS can use mNotify when an approved sender and credentials are configured; email remains the pilot channel until real delivery is confirmed (decision 035).
 
 ## 002 — Phone numbers stored in E.164 (2026-12-07)
 Input is normalized Ghana-first (`024…` → `+23324…`). Numbers starting with `+` are accepted from any country.
@@ -20,11 +20,11 @@ The data model lists it under community, but only profiles use it in R1, so it s
 Per the roles doc, suspension blocks posting and registering, not login. `User.is_active` is false only for `deleted`; feature permissions must check `status` themselves.
 
 ## 006 — Onboarding is one step, done once (2026-12-07)
-`POST /api/onboarding/` takes age, terms, member/friend, ward, gathering place, inviter, names and interests together and can only run once. After it, `PATCH /api/me/` edits profile fields only; ward, gathering place and status are read-only there. Changing ward and friend → member conversion are not built yet (they need a re-approval rule).
+`POST /api/onboarding/` takes age, terms, member/friend, ward, gathering place, inviter, names and interests together and can only run once. After it, `PATCH /api/me/` edits profile fields only; ward, gathering place and status are read-only there. Active members without leader roles request a ward transfer with `POST /api/me/ward-change/`; a leader scoped to the destination ward approves before placement changes. Friends can request member conversion with `POST /api/me/member-conversion/`; the same destination-ward approval is required before member access begins. Leader transfers need platform-admin coordination so scoped roles aren't left behind.
 Friends are not placed in a ward; any ward sent for a friend is ignored. Invite code = the inviter's user id.
 
 ## 007 — Rejected members stay `pending` (2026-12-07)
-The account states have no "rejected", so a rejection is recorded as a `MemberApproval` and the user stays `pending`. `/api/me/` returns the latest decision and reason so the app can show it. Anyone with a past rejection is left out of the approval queue; re-applying is not built yet.
+The account states have no "rejected", so a rejection is recorded as a `MemberApproval` and the user stays `pending`. `/api/me/` returns the latest decision and reason so the app can show it. A rejected member can resubmit through `POST /api/me/reapply/`; an `applied` history entry makes them visible in the same scoped approval queue again, without erasing the old decision.
 
 ## 008 — Approval scope and 404s (2026-12-07)
 Approvers: ward rep (ward), stake YSA leader (stake), national admin (country). A role only counts with its matching scope type and when the leader's own account is `active`. Members outside a leader's scope return 404, not 403, so their existence is not revealed. Every decision writes `moderation.AuditLog`.
@@ -50,7 +50,7 @@ Payload format `mb1.<token>` so the scanner can reject foreign QR codes and the 
 
 ## 013 — Check-in rules (2026-12-07)
 One `CheckIn` per registration, also stored with event and user for reporting; unique on registration and on (event, user). QR and manual check-in share one function (`events.rules.check_in`) so they can't apply different rules. Window: 2 h before start to 2 h after end. Checked: the event row lock, then the unique constraints with a savepoint fallback. Both paths were tested with 8 concurrent threads on Postgres 16.
-Not built yet: offline scan queue and sync (needs the frontend), walk-in registration at the door, per-activity check-in.
+Walk-ins can be registered and checked in from the scanner by QR when capacity remains and the event needs neither prior approval nor a pickup selection. Offline scan queue and sync, and per-activity check-in, remain unbuilt.
 
 ## 014 — Feeds, review and moderation scope (2026-12-07)
 Feed types mirror org scopes (gathering place, ward, stake); group feeds come with step 6. Read/post rules in `community/rules.py`, details in docs/api/feed-and-moderation.md.
@@ -62,21 +62,21 @@ Not built yet: warn/suspend users from the queue, reporting users and events, te
 ## 015 — Groups and announcements (2026-12-07)
 Group admins are `GroupMembership.role = admin`, not a `RoleAssignment`, so one table says who is in a group and who runs it. Group admins can edit the group, manage members and announce/pin in it; hiding content stays with the gathering place's moderators.
 Who may announce and pin in a gathering place/ward/stake feed = who may create events for that audience. Pinned posts are returned beside the first page rather than sorted into it, because cursor pagination can't order on a pinned flag.
-Not built: private groups, join requests, notifying members of announcements (step 7).
+Private groups require admin approval to join. Requests notify group admins; approval adds the member and notifies them. Group feeds and member lists remain restricted to members and moderators. Announcement notifications are sent by the existing notification outbox. Group discovery is still limited to the member's gathering place.
 
 ## 016 — Notifications: database outbox + cron command (2026-12-07)
-The architecture names Celery + Redis, but there is no Redis or deployment yet. Notifications are written to the `Notification` table inside the same transaction as the change that caused them, and `manage.py notify_tick` (run every minute) queues due reminders and delivers them. Moving to Celery later only changes who calls `notify_tick`'s two functions.
-Web push uses `pywebpush` (adds `cryptography`, `aiohttp`, `requests`); encryption and VAPID signing were exercised with real keys and a stubbed network call, but delivery to a real browser is untested until the frontend exists.
-SMS is sent only for reminders and cancellations, and only when push did not reach the person (cost). `common/sms.py` still logs instead of sending.
-Not built: per-user notification preferences, email, "followers notified when an event is published".
+Notifications are written to the `Notification` table inside the same transaction as the change that caused them, and `manage.py notify_tick` (run every minute) queues due reminders and delivers them. Redis is used for shared request throttling, not the notification outbox.
+Web push uses `pywebpush`; real browser delivery still needs an end-to-end pilot check.
+SMS fallbacks are sent for reminders and cancellations only when push did not reach the person, the person has opted in under Profile, and mNotify is configured. Event SMS is off by default; login OTP is separate.
+Not built: email, "followers notified when an event is published".
 
 ## 017 — Reports and CSV export (2026-12-07)
 Reports are computed on request from registrations and check-ins (no stored stats); fine at pilot size. Exports go through the event-management scope, hide phones unless the person allowed it, guard against spreadsheet formula injection and are audited because personal data leaves the system.
-Not built: platform-wide analytics (PRD success metrics), report charts (frontend).
+Platform-wide analytics are available under Leader tools (decision 033); event-level registration and attendance breakdowns are shown in the leader event report.
 
 ## 018 — Frontend PWA (2026-12-07)
 Next.js 16 App Router, client-rendered behind auth (the signed-in area is a Suspense shell, so nothing private is prerendered). Next rewrites `/api` and `/media` to Django, so the browser talks to one origin and no CORS is needed; the rewrite puts back the trailing slash Django expects.
-Tokens are kept in localStorage (`mb.access`, `mb.refresh`) with a 15-minute access token. This is open to XSS token theft; we accept it for the pilot because the app renders no user HTML, and plan to move the refresh token to an httpOnly cookie before public launch.
+The short-lived access token is kept in localStorage for offline-friendly startup; the rotating refresh token is in an HttpOnly same-site cookie. The access token remains readable by JavaScript and should be revisited before wider rollout (decision 037).
 Hand-written service worker (`public/sw.js`), no Workbox: never caches `/api`, cache-first for static assets and images, network-first for pages with an offline page. The QR payload is cached on the device and drawn locally, so My QR works offline. Push messages are shown by the same worker.
 Not built yet: leader screens (approvals, event editor, scanner, registrations, reports, moderation queue, group admin), account deletion and data download.
 
@@ -84,11 +84,11 @@ Not built yet: leader screens (approvals, event editor, scanner, registrations, 
 Leader tools live in the same app under `/leader`, shown when the user's roles allow (`lib/roles.ts` mirrors the backend role maps; the API still decides). Screens: approvals, events I run (numbers, registrations, approve/decline, CSV), create/edit/cancel event, scanner with manual check-in, moderation queue with warn/suspend.
 Scanner: built-in `BarcodeDetector` where the browser has it (Chrome on Android), otherwise `jsqr`, loaded only on those browsers. Check-in stays online-only: the server must decide each scan (duplicates, eligibility), so an offline queue would show false greens at the door. Manual check-in by name covers phones without signal.
 Warn/suspend added to the API (03-Roles matrix): warned members become `limited` so their posts need review again. Leaders cannot be warned or suspended through the app; that stays with national admins in Django admin.
-Not built yet: suspension end dates, group member management screens, offline check-in queue.
+Not built yet: offline check-in queue.
 
 ## 020 — Pilot hosting: Docker Compose with Caddy (2026-12-07)
 
-One server runs `docker-compose.yml`: Postgres, API (gunicorn), worker loop for `notify_tick`, Next.js standalone, Caddy and a daily `pg_dump`. Caddy replaces the planned nginx because it obtains and renews HTTPS certificates itself, removing certbot setup. Redis is left out for the pilot: the only consumer would be the per-IP OTP throttle. Feedback is stored in `moderation.Feedback` and read in the admin; `GET /api/health/` serves uptime monitors. Runbook: `docs/pilot.md`.
+One server runs `docker-compose.yml`: Postgres, Redis for shared throttling, API (gunicorn), worker loop for `notify_tick`, Next.js standalone, Caddy and a daily `pg_dump`. Caddy replaces the planned nginx because it obtains and renews HTTPS certificates itself, removing certbot setup. Feedback is stored in `moderation.Feedback` and read in the admin; `GET /api/health/` serves uptime monitors. Runbook: `docs/pilot.md`.
 
 ## 021 — Email login codes for the pilot (2026-12-07)
 
@@ -159,3 +159,19 @@ Events can set a `price` (GH₵) plus the MoMo number and registered name to pay
 **Regions:** new role `regional_leader` scoped to a `Region`. It has the same powers as a stake leader across every stake in the region (approve, moderate, suspend, run events); `scoped_places` now also returns `"region"`. Events can target `audience_scope="region"`, seen by approved members whose ward's stake is in that region (friends see public audiences only, as before).
 **Conferences:** `Event.kind = "conference"` plus a programme (`events.AgendaItem`: time, title, speaker, room). Leaders replace the whole programme at once (`PUT /api/events/<id>/agenda/`), and items must fall within a day of the event's dates. The event page shows it grouped by day. Conferences reuse registration, waitlist, payments and QR check-in.
 **Analytics** (`GET /api/analytics/`, Leader tools → Analytics): aggregate counts over the places the caller's role covers (gathering place, stake, region or country): members, friends, pending, % active (checked in within 90 days), events held, service hours, classes completed, 12-month sign-ups and check-ins, and a per-stake (or per-region for national) table. It returns counts only, never names. It's computed on request; if it gets slow at national scale, cache it or snapshot it nightly.
+
+## 034 — Shared USSD event browsing and registration
+
+The first USSD slice uses mNotify's shared USSD callback. Callers can browse published, free gathering-place and national events marked `friends_welcome`, then register when the caller's MSISDN matches an onboarded account. Registration goes through `events.rules.register`, preserving approval, capacity and waitlist behavior. Paid events and ward/stake events are omitted. The callback is disabled unless `USSD_CALLBACK_TOKEN` is configured; mNotify's published callback schema does not document request signing, so the endpoint uses a high-entropy secret URL and HTTPS. The session input must contain the accumulated menu path. No sandbox is available; configure and test on an assigned shared code before pilot use. This initial slice does not cover account creation, payments, or other app features.
+
+## 035 — Outgoing SMS through mNotify
+
+`common.sms.send_sms` uses mNotify BMS Quick SMS when `MNOTIFY_API_KEY` and an approved `MNOTIFY_SMS_SENDER` are configured. OTPs are flagged as OTP campaigns and require an OTP-approved sender ID with its OTP URL configured at mNotify; notification fallbacks use ordinary SMS. `OTP_CHANNEL=email` remains the pilot default until credentials, sender approval and a real delivery have been confirmed. The provider key is passed in the query string as required by the documented API, so outbound HTTP query logging must stay disabled. mNotify's published API does not describe inbound SMS commands; see decision 036 for the separate two-way SMS provider.
+
+## 036 — Two-way SMS access via eSMS Africa
+
+Because mNotify's documented SMS API does not provide inbound SMS callbacks, a separate eSMS Africa two-way keyword handles inbound `EVENTS`, `JOIN <code>`, `MY EVENTS`, `CANCEL <code>`, and `STATUS` commands. The signed HMAC webhook is restricted to the configured service ID; reply receipts deduplicate provider retries without persisting phone numbers or message bodies. Registration uses the existing public-event visibility, registration, and cancellation rules. Status replies omit leader notes and profile details. mNotify remains the outbound OTP/notification provider. eSMS's published Ghana pricing includes a USD 100 setup fee and USD 50 monthly keyword fee, plus inbound and outbound message charges; no keyword is requested or charges incurred by the code change.
+
+## 037 — Keep refresh tokens in an HttpOnly cookie
+
+OTP sign-in and token refresh set the rotating refresh token in an HttpOnly, same-site cookie scoped to `/api/auth/`. The frontend keeps only the short-lived access token in localStorage so the app shell and personal QR can still render offline. The refresh endpoint accepts an old body token once and migrates it into the cookie. This reduces long-lived credential exposure to injected scripts; the access token remains readable by JavaScript and should be revisited before wider rollout.

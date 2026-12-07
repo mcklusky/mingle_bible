@@ -7,7 +7,7 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from common.sms import send_sms
+from common.sms import SMSDeliveryError, send_sms
 
 from .models import EventReminder, Notification, PushSubscription
 
@@ -72,9 +72,13 @@ def deliver_pending(now=None):
             for n in batch:
                 payload = json.dumps({"title": n.title, "body": n.body, "link": n.link})
                 n.sent_push = any([_push(s, payload) for s in subs.get(n.user_id, [])])
-                if n.sms_fallback and not n.sent_push and n.user.phone:
-                    send_sms(n.user.phone, f"Mingle Bible: {n.title}. {n.body}"[:160])
-                    n.sent_sms = True
+                if n.sms_fallback and not n.sent_push and n.user.phone and n.user.sms_event_updates:
+                    try:
+                        n.sent_sms = send_sms(n.user.phone, f"Mingle Bible: {n.title}. {n.body}"[:160])
+                    except SMSDeliveryError as exc:
+                        # Finish this outbox row even when the provider rejects the SMS;
+                        # an in-app notification remains available and the batch can proceed.
+                        log.warning("SMS fallback failed for notification %s (%s).", n.pk, type(exc).__name__)
                 n.delivered_at = now
             Notification.objects.bulk_update(batch, ["sent_push", "sent_sms", "delivered_at"])
             delivered += len(batch)

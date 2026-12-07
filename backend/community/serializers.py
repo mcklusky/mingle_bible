@@ -2,7 +2,7 @@ from rest_framework import serializers
 
 from common.images import ImageUploadField
 
-from .models import Comment, Group, GroupMembership, Post, Reaction
+from .models import Comment, Group, GroupJoinRequest, GroupMembership, Post, Reaction
 
 MAX_IMAGES = 4
 
@@ -82,13 +82,14 @@ class GroupSerializer(serializers.ModelSerializer):
     description = serializers.CharField(max_length=1000, allow_blank=True, required=False)
     member_count = serializers.IntegerField(read_only=True)
     my_role = serializers.CharField(read_only=True, allow_null=True)
+    my_join_request_status = serializers.CharField(read_only=True, allow_null=True)
     can_manage = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = Group
         fields = [
             "id", "gathering_place", "gathering_place_name", "name", "description", "cover_image",
-            "is_active", "member_count", "my_role", "can_manage", "created_at",
+            "is_active", "is_private", "member_count", "my_role", "my_join_request_status", "can_manage", "created_at",
         ]
         read_only_fields = ["cover_image"]
 
@@ -123,3 +124,18 @@ class GroupRoleSerializer(serializers.Serializer):
 
 class GroupCoverSerializer(serializers.Serializer):
     cover_image = ImageUploadField(max_px=1200)
+
+
+class GroupJoinRequestSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    approve = serializers.BooleanField()
+
+
+class GroupJoinReviewSerializer(serializers.ModelSerializer):
+    user_id = serializers.UUIDField(source="user.id", read_only=True)
+    display_name = serializers.CharField(source="user.display_name", read_only=True)
+    photo = serializers.ImageField(source="user.photo", read_only=True)
+
+    class Meta:
+        model = GroupJoinRequest
+        fields = ["id", "user_id", "display_name", "photo", "status", "created_at"]

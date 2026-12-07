@@ -15,6 +15,26 @@ def member_decided(member, approved, reason=""):
         notify([member], T.MEMBER_REJECTED, "Your membership was not approved", reason, "/profile")
 
 
+def ward_change_decided(change):
+    if change.status == "approved":
+        body = f"Your ward is now {change.target_ward.name}."
+        title = "Ward transfer approved"
+    else:
+        body = change.reason or "Your ward transfer was not approved."
+        title = "Ward transfer not approved"
+    notify([change.user], T.ACCOUNT, title, body, "/profile")
+
+
+def member_conversion_decided(conversion):
+    if conversion.status == "approved":
+        title = "Your membership is approved"
+        body = f"You are now a member in {conversion.target_ward.name} ward."
+    else:
+        title = "Your member request was not approved"
+        body = conversion.reason or "Your request to become a member was not approved."
+    notify([conversion.user], T.ACCOUNT, title, body, "/profile")
+
+
 REGISTRATION_TEXT = {
     "confirmed": "You're in",
     "waitlist": "You're on the waitlist",
@@ -26,6 +46,27 @@ def registration_changed(reg):
     title = REGISTRATION_TEXT.get(reg.status)
     if title:
         notify([reg.user], T.REGISTRATION, f"{title}: {reg.event.title}", "", f"/events/{reg.event_id}")
+
+
+def group_join_request_created(join_request):
+    admins = User.objects.filter(
+        group_memberships__group=join_request.group,
+        group_memberships__role="admin",
+        status=User.Status.ACTIVE,
+    ).exclude(pk=join_request.user_id).distinct()
+    notify(
+        admins, T.ACCOUNT, f"Join request: {join_request.group.name}",
+        f"{join_request.user.display_name or 'Someone'} asked to join the group.",
+        f"/groups/{join_request.group_id}/manage",
+    )
+
+
+def group_join_request_decided(join_request):
+    if join_request.status == "approved":
+        title, body = "Group request approved", f"You joined {join_request.group.name}."
+    else:
+        title, body = "Group request declined", f"Your request to join {join_request.group.name} was declined."
+    notify([join_request.user], T.ACCOUNT, title, body, f"/groups/{join_request.group_id}")
 
 
 def event_cancelled(event):

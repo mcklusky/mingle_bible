@@ -16,6 +16,7 @@ export type Me = {
   photo: string | null;
   interests: UUID[];
   privacy_show_phone: boolean;
+  sms_event_updates: boolean;
   wants_to_learn_more: boolean;
   language: "en" | "tw" | "gaa";
   membership_type: "" | "member" | "friend";
@@ -25,7 +26,7 @@ export type Me = {
   status: Status;
   suspended_until: string | null;
   onboarded: boolean;
-  approval: { decision: "approved" | "rejected"; reason: string; decided_at: string } | null;
+  approval: { decision: "applied" | "approved" | "rejected"; reason: string; decided_at: string } | null;
   roles: Role[];
 };
 
@@ -107,8 +108,10 @@ export type Group = {
   description: string;
   cover_image: string | null;
   is_active: boolean;
+  is_private: boolean;
   member_count: number;
   my_role: "member" | "admin" | null;
+  my_join_request_status: "pending" | "approved" | "rejected" | "cancelled" | null;
   can_manage: boolean;
 };
 
@@ -152,8 +155,8 @@ export type ManagedEvent = {
 export type CheckInMember = { id: UUID; display_name: string; photo: string | null; membership_type: string; ward: string | null };
 
 export type CheckInResult = {
-  result: "checked_in" | "already_checked_in" | "invalid_qr" | "not_registered" | "registration_not_confirmed" | "member_not_eligible" | "event_not_open";
-  detail: string; member?: CheckInMember; checked_in_at?: string; registration_status?: RegistrationStatus;
+  result: "checked_in" | "already_checked_in" | "invalid_qr" | "not_registered" | "registration_not_confirmed" | "member_not_eligible" | "event_not_open" | "event_not_available" | "event_full" | "walk_in_unavailable";
+  detail: string; member?: CheckInMember; checked_in_at?: string; registration_status?: RegistrationStatus; walk_in?: boolean;
 };
 
 export type ModTarget = { id: UUID; text: string; status: Post["status"]; author: { id: UUID; display_name: string } };

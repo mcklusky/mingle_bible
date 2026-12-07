@@ -79,7 +79,7 @@ export default function GroupsPage() {
                 )}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{g.name}</span>
-                  <span className="text-sm text-slate">{g.member_count} {g.member_count === 1 ? "member" : "members"}{g.my_role ? " · Joined" : ""}</span>
+                  <span className="text-sm text-slate">{g.member_count} {g.member_count === 1 ? "member" : "members"}{g.my_role ? " · Joined" : ""}{g.is_private ? " · Private" : ""}</span>
                 </span>
               </Link>
             </li>

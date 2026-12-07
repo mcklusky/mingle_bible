@@ -25,6 +25,22 @@ function Stat({ label, value }: { label: string; value: string | number }) {
   );
 }
 
+function ReportBar({ label, value, total, color = "bg-navy" }: { label: string; value: number; total: number; color?: string }) {
+  const scale = Math.max(total, value, 1);
+  const width = Math.min(100, Math.round((value / scale) * 100));
+  return (
+    <div className="space-y-1">
+      <div className="flex justify-between gap-3 text-sm">
+        <span>{label}</span>
+        <span className="shrink-0 font-semibold tabular-nums">{value}{total > 0 ? ` / ${total}` : ""}</span>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-mist" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={scale} aria-valuenow={Math.min(value, scale)}>
+        <div className={`h-full rounded-full ${color}`} style={{ width: `${width}%` }} />
+      </div>
+    </div>
+  );
+}
+
 export default function ManageEventPage() {
   const { id } = useParams<{ id: string }>();
   const [filter, setFilter] = useState<RegistrationStatus | undefined>();
@@ -87,6 +103,26 @@ export default function ManageEventPage() {
           <Stat label="Friends" value={r.confirmed.friends} />
           <Stat label="Waiting" value={r.registrations.pending + r.registrations.waitlist} />
         </div>
+        <Card className="space-y-4">
+          <h3 className="font-semibold">Registration status</h3>
+          <div className="space-y-3">
+            {([
+              ["Going", r.registrations.confirmed, "bg-green-700"],
+              ["Pending approval", r.registrations.pending, "bg-orange"],
+              ["Waitlist", r.registrations.waitlist, "bg-navy"],
+              ["Cancelled", r.registrations.cancelled, "bg-slate"],
+              ["Declined", r.registrations.rejected, "bg-red-700"],
+            ] as const).map(([label, value, color]) => (
+              <ReportBar key={label} label={label} value={value} total={Object.values(r.registrations).reduce((sum, n) => sum + n, 0)} color={color} />
+            ))}
+          </div>
+          <h3 className="font-semibold">Attendance by type</h3>
+          <div className="space-y-3">
+            <ReportBar label="Members checked in / confirmed" value={r.checked_in.members} total={r.confirmed.members} color="bg-green-700" />
+            <ReportBar label="Friends checked in / confirmed" value={r.checked_in.friends} total={r.confirmed.friends} color="bg-orange" />
+          </div>
+          <p className="text-xs text-slate">Check-ins include walk-ins registered at the door.</p>
+        </Card>
         {r.by_ward.length > 0 && (
           <table className="w-full overflow-hidden rounded-2xl bg-white text-sm">
             <caption className="sr-only">Attendance by ward</caption>

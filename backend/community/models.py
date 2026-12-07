@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 
 from org.models import GatheringPlace, TimeStamped
 
@@ -80,6 +81,7 @@ class Group(TimeStamped):
     gathering_place = models.ForeignKey(GatheringPlace, on_delete=models.PROTECT, related_name="groups")
     name = models.CharField(max_length=80)
     description = models.TextField(blank=True)
+    is_private = models.BooleanField(default=False, help_text="People must request approval to join this group")
     cover_image = models.ImageField(upload_to="groups/", null=True, blank=True)
     is_active = models.BooleanField(default=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
@@ -104,3 +106,23 @@ class GroupMembership(TimeStamped):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["group", "user"], name="one_membership_per_group")]
+
+
+class GroupJoinRequest(TimeStamped):
+    class Status(models.TextChoices):
+        PENDING = "pending"
+        APPROVED = "approved"
+        REJECTED = "rejected"
+        CANCELLED = "cancelled"
+
+    group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name="join_requests")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="group_join_requests")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="reviewed_group_join_requests")
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["created_at"]
+        constraints = [models.UniqueConstraint(
+            fields=["group", "user"], condition=Q(status="pending"), name="one_pending_group_join_request"
+        )]

@@ -62,6 +62,7 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStamped):
     suspended_until = models.DateTimeField(null=True, blank=True, help_text="Empty = suspended until a leader lifts it")
     interests = models.ManyToManyField(Interest, blank=True, related_name="users")
     privacy_show_phone = models.BooleanField(default=False)
+    sms_event_updates = models.BooleanField(default=False, help_text="Receive event reminders and cancellation texts when push is unavailable")
     language = models.CharField(max_length=3, choices=[("en", "English"), ("tw", "Twi"), ("gaa", "Ga")], default="en")
     last_seen_at = models.DateTimeField(null=True, blank=True)
     # Random, opaque check-in credential (see accounts/qr.py). Never shown in admin or logs.
@@ -132,6 +133,7 @@ class RoleAssignment(TimeStamped):
 
 class MemberApproval(TimeStamped):
     class Decision(models.TextChoices):
+        APPLIED = "applied", "Applied"
         APPROVED = "approved"
         REJECTED = "rejected"
 
@@ -140,3 +142,49 @@ class MemberApproval(TimeStamped):
     decision = models.CharField(max_length=10, choices=Decision.choices)
     reason = models.TextField(blank=True)
     decided_at = models.DateTimeField(auto_now_add=True)
+
+
+class WardChange(TimeStamped):
+    class Status(models.TextChoices):
+        PENDING = "pending"
+        APPROVED = "approved"
+        REJECTED = "rejected"
+        CANCELLED = "cancelled"
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="ward_changes")
+    target_ward = models.ForeignKey(Ward, on_delete=models.PROTECT, related_name="change_requests")
+    target_gathering_place = models.ForeignKey(GatheringPlace, on_delete=models.PROTECT, related_name="ward_changes")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    reviewer = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="reviewed_ward_changes")
+    reason = models.TextField(blank=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user"], condition=Q(status="pending"), name="one_pending_ward_change_per_user"
+            )
+        ]
+
+
+class MemberConversion(TimeStamped):
+    class Status(models.TextChoices):
+        PENDING = "pending"
+        APPROVED = "approved"
+        REJECTED = "rejected"
+        CANCELLED = "cancelled"
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="member_conversions")
+    target_ward = models.ForeignKey(Ward, on_delete=models.PROTECT, related_name="member_conversions")
+    target_gathering_place = models.ForeignKey(GatheringPlace, on_delete=models.PROTECT, related_name="member_conversions")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    reviewer = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="reviewed_member_conversions")
+    reason = models.TextField(blank=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user"], condition=Q(status="pending"), name="one_pending_member_conversion_per_user"
+            )
+        ]

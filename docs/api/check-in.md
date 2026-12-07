@@ -30,10 +30,15 @@ ward rep (their ward's events), gathering place admin (their place's events), st
 
 **Who can be checked in:** a person with a `confirmed` registration for this event whose account is `active` or `limited`. `pending`, `rejected`, `waitlist` and `cancelled` registrations and suspended or deleted accounts are refused.
 
+Leaders can also switch on **Register walk-ins at the door** in the scanner. A walk-in QR scan creates a confirmed registration and check-in together, only when the person can attend the event, capacity remains, and the event does not require approval or a pickup choice. The usual event time window and account checks still apply. Existing pending, waitlisted or rejected registrations are not bypassed. The API returns `walk_in: true` when it created a registration.
+
 Each registration can be checked in once. Repeat scans or manual check-ins return `already_checked_in` and create nothing. Simultaneous scans are serialized by a lock on the event row, and backed by unique constraints on (registration) and (event, user). Successful check-ins are written to the audit log (`check_in_qr`, `check_in_manual`).
 
 ### `POST /api/events/<event_id>/check-in/`
 Body: `{"payload": "mb1.…"}` (the scanned text)
+
+### `POST /api/events/<event_id>/walk-in/`
+Body: `{"payload": "mb1.…"}`. Leader-only. Registers and checks in an eligible person at the door, subject to the conditions above. Returns the same scan response with `walk_in` set to `true` when the new registration was created.
 
 ### `POST /api/events/<event_id>/check-in/manual/`
 Body: `{"registration_id": "<uuid>"}` (from the search below)
@@ -56,6 +61,9 @@ At least 2 characters; matches display, first or last name; up to 20 results. Re
 | 409 | `registration_not_confirmed` | red | `member`, `registration_status` |
 | 409 | `member_not_eligible` | red | `member` (account suspended or deleted) |
 | 409 | `event_not_open` | red | outside the window, or event not published |
+| 409 | `event_not_available` | red | person cannot attend this event |
+| 409 | `event_full` | red | no capacity remains for a walk-in |
+| 409 | `walk_in_unavailable` | red | approval or pickup selection requires advance registration |
 | 400 | (no `result`) | — | malformed body, e.g. `registration_id` not a uuid |
 | 404 | — | — | event doesn't exist or the caller doesn't manage it |
 
