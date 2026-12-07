@@ -299,3 +299,19 @@ Birthdays are **opt-in**. Until now `date_of_birth` was used only to confirm 18+
 - The flag is in "Download my data" and is cleared when the account is deleted.
 
 The privacy note in `07-Safety-Privacy-Moderation.md` should mention this optional use of the date of birth.
+
+## 053 — Event photo albums (2026-12-07)
+
+Every event has a shared album, `events.EventPhoto`:
+- **Who sees it.** Anyone who can see the event.
+- **Who adds photos.** People checked in to the event and its organisers, only once the event has started. Draft or cancelled events take no photos.
+- **Limits.** Up to 20 photos per person per event. Phones shrink photos before upload, and the server re-encodes them to WebP at 1600 px or less and strips EXIF/GPS (the same `ImageUploadField` as posts).
+- **Removing.** The uploader or an organiser can delete a photo for good.
+
+A photo has a post's shape (`author`, `text`, `status`), so it uses the existing report and moderation pipeline: `Report.Target.PHOTO`.
+- Moderators of the event's gathering place, and its organisers, see reported photos in the moderation queue with the image shown, and can hide or restore them as usual.
+- The author is told "Your photo was hidden", and reporters get a link back to the event.
+
+On the event page the album is a mosaic: one large tile and five small, with "+N" on the last when there are more. Tapping opens a full-screen viewer with swipe, arrow keys and Esc. It opens with focus on Close, so Enter never deletes by accident.
+
+**Account deletion (correction to 051).** Deleting an account anonymises the user row rather than deleting it, so nothing cascades. `delete_account` now explicitly removes the member's family tree, family history log, birthday wishes (sent and received) and event photos (including the files). A test covers this. Event photos are also included in "Download my data".

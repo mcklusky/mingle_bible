@@ -3,9 +3,10 @@ import uuid
 from django.db import transaction
 from django.utils import timezone
 
-from community.models import Comment, ContentStatus, GroupMembership, Post, PostImage
+from community.models import BirthdayWish, Comment, ContentStatus, GroupMembership, Post, PostImage
 from events import rules as event_rules
-from events.models import Registration
+from events.models import EventPhoto, Registration
+from faith.models import Ancestor, FamilyHistoryLog
 from growth.models import Buddy, BuddyVolunteer, Business, MentorProfile, Mentorship
 from messaging.models import Block, Connection, Message
 
@@ -27,7 +28,12 @@ def delete_account(user):
         files = [img.file for img in PostImage.objects.filter(post__author=user)]
         if user.photo:
             files.append(user.photo)
+        files += [p.file for p in EventPhoto.objects.filter(author=user)]
         PostImage.objects.filter(post__author=user).delete()
+        EventPhoto.objects.filter(author=user).delete()
+        Ancestor.objects.filter(user=user).delete()
+        FamilyHistoryLog.objects.filter(user=user).delete()
+        (BirthdayWish.objects.filter(sender=user) | BirthdayWish.objects.filter(recipient=user)).delete()
         Post.objects.filter(author=user).update(status=ContentStatus.DELETED, text="", is_pinned=False)
         Comment.objects.filter(author=user).update(status=ContentStatus.DELETED, text="")
         GroupMembership.objects.filter(user=user).delete()

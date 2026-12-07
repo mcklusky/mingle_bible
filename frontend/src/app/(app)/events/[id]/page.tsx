@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 
 import { AgendaView } from "@/components/Agenda";
+import { EventPhotos } from "@/components/EventPhotos";
 import { useAuth } from "@/components/Providers";
 import { Button, Card, ErrorState, inputClass, LinkButton, Notice, Spinner, StaleNotice } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -139,6 +140,7 @@ export default function EventPage() {
       {e.description && <Card><h2 className="mb-1 font-semibold">About</h2><p className="whitespace-pre-line text-slate">{e.description}</p></Card>}
       {e.requirements && <Card><h2 className="mb-1 font-semibold">What to bring</h2><p className="whitespace-pre-line text-slate">{e.requirements}</p></Card>}
       <AgendaView eventId={e.id} />
+      <EventPhotos eventId={e.id} />
 
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
 

@@ -37,6 +37,7 @@ class Report(TimeStamped):
     class Target(models.TextChoices):
         POST = "post"
         COMMENT = "comment"
+        PHOTO = "photo"
 
     class Reason(models.TextChoices):
         INAPPROPRIATE = "inappropriate", "Inappropriate language or images"

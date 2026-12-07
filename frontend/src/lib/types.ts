@@ -161,9 +161,10 @@ export type CheckInResult = {
   detail: string; member?: CheckInMember; checked_in_at?: string; registration_status?: RegistrationStatus; walk_in?: boolean;
 };
 
-export type ModTarget = { id: UUID; text: string; status: Post["status"]; author: { id: UUID; display_name: string } };
+export type ModTarget = { id: UUID; text: string; status: Post["status"]; author: { id: UUID; display_name: string }; image: string | null };
+export type ReportTarget = "post" | "comment" | "photo";
 export type ModQueue = {
-  reports: { id: UUID; target_type: "post" | "comment"; target_id: UUID; reason: string; text: string; created_at: string; target: ModTarget }[];
+  reports: { id: UUID; target_type: ReportTarget; target_id: UUID; reason: string; text: string; created_at: string; target: ModTarget }[];
   pending_posts: ModTarget[];
 };
 

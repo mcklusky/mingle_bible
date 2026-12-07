@@ -113,3 +113,31 @@ class DataExportTests(EventFixture):
 
     def test_needs_login(self):
         self.assertEqual(self.client.get("/api/me/export/").status_code, 401)
+
+
+class DeletionCoversNewerDataTests(EventFixture):
+    """Deletion anonymises the user row, so nothing cascades: each personal table must be cleared explicitly."""
+
+    @override_settings(MEDIA_ROOT=__import__("tempfile").mkdtemp())
+    def test_family_birthdays_and_event_photos_removed(self):
+        import datetime
+
+        from community.models import BirthdayWish
+        from faith.models import Ancestor, FamilyHistoryLog
+        from accounts.deletion import delete_account
+        from events.models import EventPhoto
+
+        u = self.m_a1
+        Ancestor.objects.create(user=u, position=2, name="Kofi")
+        FamilyHistoryLog.objects.create(user=u, gathering_place=self.gp, date=datetime.date.today(), kind="indexed", count=5)
+        BirthdayWish.objects.create(sender=self.m_a2, recipient=u, year=2026)
+        BirthdayWish.objects.create(sender=u, recipient=self.m_a2, year=2026)
+        photo = EventPhoto.objects.create(event=self.event(), author=u, file=jpeg())
+        path = photo.file.path
+        with self.captureOnCommitCallbacks(execute=True):
+            delete_account(u)
+        self.assertFalse(Ancestor.objects.filter(user=u).exists())
+        self.assertFalse(FamilyHistoryLog.objects.filter(user=u).exists())
+        self.assertFalse(BirthdayWish.objects.exists())
+        self.assertFalse(EventPhoto.objects.filter(author=u).exists())
+        self.assertFalse(__import__("os").path.exists(path))

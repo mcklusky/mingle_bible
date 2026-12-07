@@ -143,3 +143,22 @@ class AgendaItem(TimeStamped):
 
     class Meta:
         ordering = ["starts_at", "title"]
+
+
+class EventPhoto(TimeStamped):
+    """A photo in an event's album. Shaped like a post (author, text, status) so reports and moderation reuse
+    the same pipeline (moderation/views.py)."""
+
+    MAX_PER_PERSON = 20
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="photos")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="event_photos")
+    file = models.ImageField(upload_to="events/photos/", width_field="width", height_field="height")
+    width = models.PositiveIntegerField(null=True)
+    height = models.PositiveIntegerField(null=True)
+    text = models.CharField(max_length=200, blank=True, help_text="Caption")
+    status = models.CharField(max_length=20, default="visible", help_text="community.ContentStatus value")
+
+    class Meta:
+        ordering = ["created_at"]
+        indexes = [models.Index(fields=["event", "status", "created_at"])]

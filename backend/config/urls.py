@@ -15,6 +15,7 @@ from growth import belonging
 from org.analytics import Analytics
 from assist.views import StudyHelper
 from community.birthdays import Birthdays, WishBirthday
+from events.photos import EventPhotoDetail, EventPhotos
 from org import hub
 from growth import views as growth
 from learning import views as learning
@@ -92,6 +93,8 @@ urlpatterns = [
     path("api/service-hours/review/", faith.HoursReview.as_view()),
     path("api/service-hours/<uuid:pk>/", faith.HoursReview.as_view()),
     path("api/passport/", faith.Passport.as_view()),
+    path("api/events/<uuid:pk>/photos/", EventPhotos.as_view()),
+    path("api/events/<uuid:pk>/photos/<uuid:photo_id>/", EventPhotoDetail.as_view()),
     path("api/birthdays/", Birthdays.as_view()),
     path("api/birthdays/<uuid:user_id>/wish/", WishBirthday.as_view()),
     path("api/family/", family.FamilyHistory.as_view()),

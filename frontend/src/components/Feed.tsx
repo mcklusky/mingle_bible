@@ -7,7 +7,7 @@ import { useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { shrinkImage } from "@/lib/shrinkImage";
 import { timeAgo } from "@/lib/format";
-import type { Comment, FeedPage, Post, ReactionType } from "@/lib/types";
+import type { Comment, FeedPage, Post, ReactionType, ReportTarget } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 
 import { useAuth } from "./Providers";
@@ -299,7 +299,7 @@ export function PostCard({ post, onRemoved, full }: { post: Post; onRemoved?: ()
   );
 }
 
-export function ReportForm({ targetType, targetId, onClose }: { targetType: "post" | "comment"; targetId: string; onClose: () => void }) {
+export function ReportForm({ targetType, targetId, onClose }: { targetType: ReportTarget; targetId: string; onClose: () => void }) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);

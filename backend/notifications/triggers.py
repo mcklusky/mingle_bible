@@ -108,8 +108,11 @@ def new_comment(comment):
 
 
 def content_hidden(obj, reason, reporter_ids):
-    link = f"/posts/{getattr(obj, 'post_id', obj.pk)}"
-    notify([obj.author], T.CONTENT_HIDDEN, "Your post or comment was hidden", reason, "/guidelines")
+    if hasattr(obj, "event_id"):  # an event photo
+        link, what = f"/events/{obj.event_id}", "photo"
+    else:
+        link, what = f"/posts/{getattr(obj, 'post_id', obj.pk)}", "post or comment"
+    notify([obj.author], T.CONTENT_HIDDEN, f"Your {what} was hidden", reason, "/guidelines")
     notify(User.objects.filter(pk__in=reporter_ids), T.REPORT_OUTCOME, "Thanks for your report",
            "We reviewed it and removed the content.", link)
 

@@ -9,13 +9,13 @@ import { Button, Card, EmptyState, ErrorState, Field, inputClass, Notice, PageTi
 import { api, ApiError } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import { can } from "@/lib/roles";
-import type { ModQueue, ModTarget } from "@/lib/types";
+import type { ModQueue, ModTarget, ReportTarget } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 
 const REASON_LABEL = Object.fromEntries(REPORT_REASONS) as Record<string, string>;
 
 type Action =
-  | { kind: "content"; type: "post" | "comment"; action: "hide" | "approve" }
+  | { kind: "content"; type: ReportTarget; action: "hide" | "approve" }
   | { kind: "dismiss"; reportId: string }
   | { kind: "user"; action: "warn" | "suspend" };
 
@@ -23,7 +23,7 @@ const NEEDS_REASON = (a: Action) => (a.kind === "content" && a.action === "hide"
 const CONFIRM_LABEL: Record<string, string> = { hide: "Hide it", approve: "Approve", dismiss: "Keep it", warn: "Send warning", suspend: "Suspend account" };
 
 function Item({ target, type, header, reportId, onDone }: {
-  target: ModTarget; type: "post" | "comment"; header: React.ReactNode; reportId?: string; onDone: () => void;
+  target: ModTarget; type: ReportTarget; header: React.ReactNode; reportId?: string; onDone: () => void;
 }) {
   const { me } = useAuth();
   const [pending, setPending] = useState<Action>();
@@ -60,7 +60,11 @@ function Item({ target, type, header, reportId, onDone }: {
   return (
     <Card as="li" className="space-y-3">
       <div className="text-xs text-slate">{header}</div>
-      <blockquote className="whitespace-pre-line rounded-2xl bg-mist p-3 text-sm">{target.text || <em>(photos only)</em>}</blockquote>
+      {target.image && (
+        // eslint-disable-next-line @next/next/no-img-element -- resized WebP from the API
+        <img src={target.image} alt="Reported photo" className="max-h-72 rounded-2xl object-contain" />
+      )}
+      {(target.text || !target.image) && <blockquote className="whitespace-pre-line rounded-2xl bg-mist p-3 text-sm">{target.text || <em>(photos only)</em>}</blockquote>}
       <p className="text-sm text-slate">By <strong className="text-ink">{target.author.display_name}</strong> · {type} · {target.status.replace("_", " ")}</p>
       {pending ? (
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(pending); }}>
