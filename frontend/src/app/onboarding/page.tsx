@@ -118,7 +118,7 @@ export default function OnboardingPage() {
         ["friend", HandHeart, "I'm a friend of the Church", "Join events and the community at your gathering place."],
       ] as const).map(([value, Icon, title, body]) => (
         <button key={value} type="button" onClick={() => { setKind(value); setStep(2); }}
-          className={`flex w-full items-start gap-4 rounded-[var(--radius-card)] bg-surface p-5 text-left ring-2 ${kind === value ? "ring-orange" : "ring-transparent"}`}>
+          className={`flex w-full items-start gap-4 rounded-[var(--radius-card)] bg-surface p-5 text-left shadow-card ring-2 transition-colors ${kind === value ? "bg-orange/5 ring-orange" : "ring-line/70 hover:ring-slate/40"}`}>
           <Icon className="mt-0.5 size-7 shrink-0 text-orange-deep" aria-hidden />
           <span><span className="block font-semibold">{title}</span><span className="text-sm text-slate">{body}</span></span>
         </button>
@@ -161,7 +161,7 @@ export default function OnboardingPage() {
               return (
                 <button key={i.id} type="button" aria-pressed={on}
                   onClick={() => setInterests(on ? interests.filter((x) => x !== i.id) : [...interests, i.id])}
-                  className={`min-h-11 rounded-full px-4 text-sm font-semibold ${on ? "bg-orange text-on-accent gloss-accent" : "bg-surface text-slate ring-1 ring-line hover:text-ink"}`}>
+                  className={`min-h-11 rounded-full px-4 text-sm font-semibold ${on ? "bg-navy text-white" : "bg-surface text-slate ring-1 ring-line hover:bg-mist hover:text-ink"}`}>
                   {i.name}
                 </button>
               );
@@ -170,7 +170,7 @@ export default function OnboardingPage() {
         </fieldset>
       )}
       {errors.detail && <p role="alert" className="text-sm font-medium text-red-300">{errors.detail}</p>}
-      <Button full busy={busy} disabled={!firstName.trim()} onClick={submit}>Finish</Button>
+      <Button full variant="accent" busy={busy} disabled={!firstName.trim()} onClick={submit}>Finish</Button>
     </section>,
   ];
 
@@ -183,7 +183,7 @@ export default function OnboardingPage() {
           </button>
         )}
         <div className="flex flex-1 gap-1.5" aria-label={`Step ${step + 1} of 4`}>
-          {[0, 1, 2, 3].map((i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-orange" : "bg-line"}`} />)}
+          {[0, 1, 2, 3].map((i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i < step ? "bg-navy" : i === step ? "bg-orange" : "bg-line"}`} />)}
         </div>
       </div>
       {steps[step]}

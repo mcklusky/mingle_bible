@@ -81,7 +81,7 @@ export default function ManageEventPage() {
 
   return (
     <div className="space-y-4">
-      <Link href="/leader" className="inline-flex min-h-11 items-center gap-1 font-semibold text-slate">
+      <Link href="/leader" className="-ml-2 inline-flex min-h-10 items-center gap-1 rounded-lg pl-1 pr-3 text-sm font-semibold text-slate hover:bg-mist hover:text-ink">
         <ChevronLeft className="size-5" aria-hidden /> Leader tools
       </Link>
       <Card className="space-y-1">

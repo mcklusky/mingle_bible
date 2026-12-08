@@ -1,0 +1,425 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T00:00:00Z",
+  "title": "Design System: Mingle Bible",
+  "extensions": {
+    "colorMeta": {
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Mist Ground",
+        "canonical": "#f6f7fb",
+        "tonalRamp": [
+          "#1e212f",
+          "#323958",
+          "#425085",
+          "#5366b2",
+          "#828ebf",
+          "#aeb5d0",
+          "#d4d7e3",
+          "#f0f1f5"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Card White",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#262626",
+          "#454545",
+          "#636363",
+          "#828282",
+          "#a1a1a1",
+          "#bfbfbf",
+          "#dbdbdb",
+          "#f2f2f2"
+        ]
+      },
+      "mist": {
+        "role": "neutral",
+        "displayName": "Raised Mist",
+        "canonical": "#edf0f7",
+        "tonalRamp": [
+          "#1e232f",
+          "#323d58",
+          "#425685",
+          "#536fb2",
+          "#8294bf",
+          "#aeb8d0",
+          "#d4d8e3",
+          "#f0f1f5"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#dde2ec",
+        "tonalRamp": [
+          "#20242d",
+          "#374053",
+          "#4b5b7c",
+          "#5f76a5",
+          "#8a99b7",
+          "#b3bbcc",
+          "#d6d9e1",
+          "#f1f2f4"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Night Ink",
+        "canonical": "#0e1b3d",
+        "tonalRamp": [
+          "#182034",
+          "#263764",
+          "#2d4b9a",
+          "#355fcf",
+          "#6f8ad3",
+          "#a3b3db",
+          "#cfd6e8",
+          "#eff1f6"
+        ]
+      },
+      "slate": {
+        "role": "neutral",
+        "displayName": "Slate",
+        "canonical": "#3b4a6b",
+        "tonalRamp": [
+          "#20242d",
+          "#363f53",
+          "#4a5a7c",
+          "#5e75a6",
+          "#8a98b8",
+          "#b2bacc",
+          "#d5d9e1",
+          "#f1f2f4"
+        ]
+      },
+      "navy": {
+        "role": "primary",
+        "displayName": "Gathering Navy",
+        "canonical": "#0a2463",
+        "tonalRamp": [
+          "#141f38",
+          "#1c346e",
+          "#1d46aa",
+          "#1d58e7",
+          "#6086e2",
+          "#9bb0e4",
+          "#cbd4ec",
+          "#edf0f7"
+        ],
+        "darkMode": "#2b4aa0"
+      },
+      "navy-soft": {
+        "role": "primary",
+        "displayName": "Deep Navy Hover",
+        "canonical": "#16348a",
+        "tonalRamp": [
+          "#161e36",
+          "#213369",
+          "#2545a2",
+          "#2957dc",
+          "#6785da",
+          "#9fb0e0",
+          "#cdd4ea",
+          "#eef0f7"
+        ]
+      },
+      "orange": {
+        "role": "secondary",
+        "displayName": "Signal Orange",
+        "canonical": "#ff6a00",
+        "tonalRamp": [
+          "#3c2310",
+          "#773c13",
+          "#ba550d",
+          "#fe6d07",
+          "#f09351",
+          "#ecb893",
+          "#f0d8c7",
+          "#f8f1ec"
+        ],
+        "darkMode": "#ff7a1a"
+      },
+      "orange-deep": {
+        "role": "secondary",
+        "displayName": "Ember",
+        "canonical": "#b04a00",
+        "tonalRamp": [
+          "#3c2310",
+          "#773d13",
+          "#ba560d",
+          "#fe6e07",
+          "#f09451",
+          "#ecb893",
+          "#f0d8c7",
+          "#f8f1ec"
+        ],
+        "darkMode": "#ff9a4d"
+      },
+      "band-green": {
+        "role": "tertiary",
+        "displayName": "Service Green",
+        "canonical": "#1f7a5c",
+        "tonalRamp": [
+          "#19332b",
+          "#27624f",
+          "#309775",
+          "#39cb9b",
+          "#71d0b1",
+          "#a5dac8",
+          "#cfe7df",
+          "#eff6f3"
+        ]
+      },
+      "band-plum": {
+        "role": "tertiary",
+        "displayName": "Temple Plum",
+        "canonical": "#6b3fa0",
+        "tonalRamp": [
+          "#251d30",
+          "#432f5b",
+          "#603e89",
+          "#7d4cb8",
+          "#9d7ec3",
+          "#bdacd3",
+          "#dad2e4",
+          "#f2f0f5"
+        ]
+      },
+      "red-300": {
+        "role": "error",
+        "displayName": "Alert Red",
+        "canonical": "#b91c1c",
+        "tonalRamp": [
+          "#371616",
+          "#6a2020",
+          "#a32424",
+          "#dd2727",
+          "#db6666",
+          "#e09e9e",
+          "#eacccc",
+          "#f7eeee"
+        ]
+      },
+      "emerald-300": {
+        "role": "success",
+        "displayName": "Going Green",
+        "canonical": "#047857",
+        "tonalRamp": [
+          "#113b2f",
+          "#167359",
+          "#13b486",
+          "#0ff6b4",
+          "#56ebc1",
+          "#96e9d1",
+          "#c8eee3",
+          "#edf8f5"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page titles, greeting, lanyard name, leader stat figures. 24px, 28px from 640px."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section titles and card headings."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Event titles on passes, two lines max."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "UI copy and button labels; inputs at 16px."
+      },
+      "meta": {
+        "displayName": "Meta",
+        "purpose": "When, where, counts, hints; slate."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Pills, badges, tab labels; 12px floor."
+      },
+      "stub-numeral": {
+        "displayName": "Stub Numeral",
+        "purpose": "Day number on the navy date stub; tabular."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card-lift",
+        "value": "0 1px 2px rgb(10 36 99 / 0.05), 0 4px 14px -6px rgb(10 36 99 / 0.12)",
+        "purpose": "Every card, active sidebar item, lanyard badge."
+      },
+      {
+        "name": "card-night",
+        "value": "0 1px 2px rgb(0 0 0 / 0.3)",
+        "purpose": "Card lift in night mode."
+      }
+    ],
+    "motion": [
+      {
+        "name": "state-150",
+        "value": "150ms ease",
+        "purpose": "Button and control colour/filter transitions."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "0.01ms",
+        "purpose": "All animations and transitions collapse under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ],
+    "focusRing": "3px solid var(--color-orange); outline-offset 2px (non-input elements); inputs: navy border + 3px orange ring at 25%"
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Navy filled button for ordinary actions.",
+      "html": "<button class=\"ds-btn-primary\">Save changes</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--color-navy, #0a2463);color:#fff;font:600 15px/1 Inter,system-ui,sans-serif;box-shadow:0 1px 2px rgb(0 0 0/.05);cursor:pointer;transition:background-color .15s}.ds-btn-primary:hover{background:var(--color-navy-soft, #16348a)}.ds-btn-primary:focus-visible{outline:3px solid var(--color-orange, #ff6a00);outline-offset:2px}.ds-btn-primary:disabled{opacity:.5;box-shadow:none;cursor:not-allowed}"
+    },
+    {
+      "name": "Accent Button",
+      "kind": "button",
+      "refersTo": "button-accent",
+      "description": "The one orange key action on a screen; navy label.",
+      "html": "<button class=\"ds-btn-accent\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"5\" height=\"5\" rx=\"1\"/><rect x=\"16\" y=\"3\" width=\"5\" height=\"5\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"5\" height=\"5\" rx=\"1\"/><path d=\"M21 16h-3a2 2 0 0 0-2 2v3M21 21v.01M12 7v3a2 2 0 0 1-2 2H7M3 12h.01M12 3h.01M12 16v.01M16 12h1M21 12v.01M12 21v-1\"/></svg>Check in</button>",
+      "css": ".ds-btn-accent{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--color-orange, #ff6a00);color:#0a2463;font:600 15px/1 Inter,system-ui,sans-serif;box-shadow:0 1px 2px rgb(0 0 0/.05);cursor:pointer;transition:filter .15s}.ds-btn-accent:hover{filter:brightness(1.06)}.ds-btn-accent:active{filter:brightness(.95)}.ds-btn-accent:focus-visible{outline:3px solid #0a2463;outline-offset:2px}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "White with hairline ring and navy label.",
+      "html": "<button class=\"ds-btn-secondary\">View details</button>",
+      "css": ".ds-btn-secondary{min-height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--color-surface, #ffffff);color:var(--color-navy, #0a2463);box-shadow:inset 0 0 0 1px var(--color-line, #dde2ec);font:600 15px/1 Inter,system-ui,sans-serif;cursor:pointer;transition:background-color .15s}.ds-btn-secondary:hover{background:var(--color-mist, #edf0f7)}.ds-btn-secondary:focus-visible{outline:3px solid var(--color-orange, #ff6a00);outline-offset:2px}"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Outlined, never filled; set apart from other actions.",
+      "html": "<button class=\"ds-btn-danger\">Cancel event</button>",
+      "css": ".ds-btn-danger{min-height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--color-surface, #ffffff);color:var(--color-red-300, #b91c1c);box-shadow:inset 0 0 0 1px rgb(185 28 28/.4);font:600 15px/1 Inter,system-ui,sans-serif;cursor:pointer;transition:background-color .15s}.ds-btn-danger:hover{background:rgb(239 68 68/.1)}.ds-btn-danger:focus-visible{outline:3px solid var(--color-orange, #ff6a00);outline-offset:2px}"
+    },
+    {
+      "name": "Filter Chips",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Pill filters; selected is navy, not orange.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip ds-chip-on\" aria-pressed=\"true\">All</button><button class=\"ds-chip\" aria-pressed=\"false\">Devotionals</button><button class=\"ds-chip\" aria-pressed=\"false\">Service</button></div>",
+      "css": ".ds-chips{display:flex;gap:8px}.ds-chip{min-height:40px;padding:0 16px;border:0;border-radius:9999px;background:var(--color-surface, #ffffff);color:var(--color-slate, #3b4a6b);box-shadow:inset 0 0 0 1px var(--color-line, #dde2ec);font:600 14px/1 Inter,system-ui,sans-serif;cursor:pointer;transition:background-color .15s,color .15s}.ds-chip:hover{background:var(--color-mist, #edf0f7);color:var(--color-ink, #0e1b3d)}.ds-chip-on,.ds-chip-on:hover{background:var(--color-navy, #0a2463);color:#fff;box-shadow:none}.ds-chip:focus-visible{outline:3px solid var(--color-orange, #ff6a00);outline-offset:2px}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "48px field, navy border and soft orange ring on focus.",
+      "html": "<label class=\"ds-field\"><span>Email</span><input class=\"ds-input\" type=\"email\" placeholder=\"you@example.com\"></label>",
+      "css": ".ds-field{display:grid;gap:6px;font:600 14px Inter,system-ui,sans-serif;color:var(--color-ink, #0e1b3d)}.ds-input{min-height:48px;padding:0 16px;border:1px solid var(--color-line, #dde2ec);border-radius:12px;background:var(--color-surface, #ffffff);color:var(--color-ink, #0e1b3d);font:400 16px Inter,system-ui,sans-serif;transition:border-color .15s,box-shadow .15s}.ds-input::placeholder{color:rgb(59 74 107/.75)}.ds-input:hover{border-color:rgb(59 74 107/.4)}.ds-input:focus{outline:none;border-color:var(--color-navy, #0a2463);box-shadow:0 0 0 3px rgb(255 106 0/.25)}"
+    },
+    {
+      "name": "Bottom Tab Bar",
+      "kind": "nav",
+      "refersTo": "",
+      "description": "Mobile navigation; active tab is an orange icon in a soft pill over an Ember label.",
+      "html": "<nav class=\"ds-tabs\"><a class=\"ds-tab ds-tab-on\" href=\"#\"><span class=\"ds-tab-ic\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\"/></svg></span>Home</a><a class=\"ds-tab\" href=\"#\"><span class=\"ds-tab-ic\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M16 2v4M8 2v4M3 10h18\"/></svg></span>Events</a></nav>",
+      "css": ".ds-tabs{display:grid;grid-template-columns:repeat(2,1fr);background:var(--color-surface, #ffffff);border-top:1px solid var(--color-line, #dde2ec)}.ds-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:64px;color:var(--color-slate, #3b4a6b);font:600 12px Inter,system-ui,sans-serif;text-decoration:none;transition:color .15s}.ds-tab:hover{color:var(--color-ink, #0e1b3d)}.ds-tab-ic{display:grid;place-items:center;width:48px;height:28px;border-radius:9999px}.ds-tab-on{color:var(--color-orange-deep, #b04a00)}.ds-tab-on .ds-tab-ic{background:rgb(255 106 0/.15);color:var(--color-orange, #ff6a00)}.ds-tab:focus-visible{outline:3px solid var(--color-orange, #ff6a00);outline-offset:-3px}"
+    },
+    {
+      "name": "Event Pass",
+      "kind": "card",
+      "refersTo": "date-stub",
+      "description": "The signature: navy date stub, punched dashed tear, wristband stripe, details.",
+      "html": "<a class=\"ds-pass\" href=\"#\"><div class=\"ds-stub\"><span class=\"ds-stub-m\">Dec</span><span class=\"ds-stub-d\">14</span><span class=\"ds-stub-w\">Sun</span></div><span class=\"ds-tear\"></span><div class=\"ds-pass-body\"><p class=\"ds-pass-t\">Christmas devotional and dinner</p><p class=\"ds-pass-k\"><span class=\"ds-band\"></span>Devotional</p><p class=\"ds-pass-m\">Sun 14 Dec · 18:00 to 20:00</p><p class=\"ds-pass-m\">Accra stake centre</p><span class=\"ds-live\">Starting soon</span></div></a>",
+      "css": ".ds-pass{display:flex;max-width:380px;overflow:hidden;border-radius:16px;background:var(--color-surface, #ffffff);border:1px solid rgb(221 226 236/.7);box-shadow:0 1px 2px rgb(10 36 99/.05),0 4px 14px -6px rgb(10 36 99/.12);color:var(--color-ink, #0e1b3d);text-decoration:none;transition:box-shadow .15s}.ds-pass:hover{box-shadow:0 4px 6px -1px rgb(0 0 0/.1),0 2px 4px -2px rgb(0 0 0/.1)}.ds-pass:focus-visible{outline:3px solid var(--color-orange, #ff6a00);outline-offset:2px}.ds-stub{display:flex;flex-direction:column;align-items:center;justify-content:center;width:76px;flex-shrink:0;padding:12px 4px;background:var(--color-navy, #0a2463);color:#fff}.ds-stub-m{font:700 11px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#ffb27a}.ds-stub-d{font:800 1.9rem/1 Montserrat,Inter,sans-serif;font-variant-numeric:tabular-nums}.ds-stub-w{margin-top:4px;font:500 12px Inter,sans-serif;color:rgb(255 255 255/.8)}.ds-tear{position:relative;border-left:2px dashed var(--color-line, #dde2ec)}.ds-tear::before,.ds-tear::after{content:'';position:absolute;left:-10px;width:18px;height:18px;border-radius:9999px;background:var(--color-canvas, #f6f7fb)}.ds-tear::before{top:-10px}.ds-tear::after{bottom:-10px}.ds-pass-body{flex:1;min-width:0;padding:14px 16px}.ds-pass-t{margin:0;font:700 16px/1.375 Montserrat,Inter,sans-serif}.ds-pass-k{display:flex;align-items:center;gap:8px;margin:6px 0 0;font:600 12px Inter,sans-serif;color:var(--color-slate, #3b4a6b)}.ds-band{width:24px;height:6px;border-radius:9999px;background:var(--color-navy, #0a2463)}.ds-pass-m{margin:4px 0 0;font:400 14px Inter,sans-serif;color:var(--color-slate, #3b4a6b)}.ds-live{display:inline-block;margin-top:10px;padding:4px 10px;border-radius:9999px;background:var(--color-orange, #ff6a00);color:#0a2463;font:700 12px Inter,sans-serif}"
+    },
+    {
+      "name": "Progress Path",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "Done navy, current orange, future outlined.",
+      "html": "<ol class=\"ds-path\"><li><span class=\"ds-dot ds-done\">&#10003;</span>Add a photo</li><li class=\"ds-cur\"><span class=\"ds-dot ds-now\"><i></i></span>Join a group<b>Next</b></li><li><span class=\"ds-dot\"></span>Attend a devotional</li></ol>",
+      "css": ".ds-path{list-style:none;margin:0;padding:0;font:400 15px Inter,sans-serif;color:var(--color-ink, #0e1b3d)}.ds-path li{display:flex;align-items:center;gap:12px;min-height:44px}.ds-dot{display:grid;place-items:center;width:24px;height:24px;border-radius:9999px;border:2px solid var(--color-line, #dde2ec);box-sizing:border-box;font-size:13px}.ds-done{background:var(--color-navy, #0a2463);border-color:var(--color-navy, #0a2463);color:#fff}.ds-now{border-color:var(--color-orange, #ff6a00)}.ds-now i{width:8px;height:8px;border-radius:9999px;background:var(--color-orange, #ff6a00)}.ds-cur{font-weight:600}.ds-cur b{margin-left:auto;padding:2px 8px;border-radius:9999px;background:rgb(255 106 0/.12);color:var(--color-orange-deep, #b04a00);font:600 12px Inter,sans-serif}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Gathering Pass",
+    "overview": "**Creative North Star: \"The Gathering Pass\"**\n\nEvery event a member joins becomes a pass they carry. The app is a calm, light workspace: a cool mist ground, white cards with a soft navy-tinted lift, a navy app bar, and dark navy text. Against that quiet field the one loud object is the pass itself: a navy date stub, a dashed tear line with punched notches, a short wristband stripe that names the kind of gathering, and at the door a lanyard badge carrying the member's QR code.\n\nDensity is comfortable on member screens (44px touch targets, 16 to 20px card padding, one column up to 768px wide) and tighter on leader tools, where tables of right-aligned tabular figures carry the work. Colour is rationed: navy does the ordinary work, orange appears once per screen for the action that matters, and the wristband palette is reserved for event kind. Light is the brand default; a navy-charcoal night mode exists with the same orange.\n\nThe system refuses the grey social-network clone: no gradient icon badges, no glass, no gradient fills, no eyebrow labels over headings. The logo is binding and is never redrawn, recoloured beyond its two supplied files, or placed inside a circle.",
+    "keyCharacteristics": [
+      "Mist ground, white cards, navy bar; one orange action per screen.",
+      "The pass: navy date stub, dashed punched tear, wristband stripe per event kind.",
+      "Montserrat ExtraBold headings over Inter UI text; tabular figures wherever numbers line up.",
+      "Progress reads current orange, done navy, future outlined.",
+      "Destructive actions are outlined in red and set apart, never filled."
+    ],
+    "rules": [
+      {
+        "name": "The One Orange Rule",
+        "body": "Each screen carries at most one orange filled action. Everything else that is clickable is navy or outlined. Navigation highlights and live pills are the only other orange.",
+        "section": "colors"
+      },
+      {
+        "name": "The Navy-On-Orange Rule",
+        "body": "Text on orange is navy, never white; small orange text on light ground is Ember, never Signal Orange.",
+        "section": "colors"
+      },
+      {
+        "name": "The Wristband Rule",
+        "body": "Band colours mean event kind and nothing else. They never fill buttons, cards or backgrounds.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "Every number that sits in a column or beside another number (dates, times, counts, turnout, unread badges, tables) uses tabular figures, and times and counts align right.",
+        "section": "typography"
+      },
+      {
+        "name": "The No-Eyebrow Rule",
+        "body": "Headings stand alone. No small uppercase kicker above a title; the date stub's month is part of a date, not a label.",
+        "section": "typography"
+      },
+      {
+        "name": "The No-Glass Rule",
+        "body": "No backdrop blur, no translucent panels over content, no gradients. Depth comes from white on mist, not from effects.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep one orange filled action per screen and make every other action navy, outlined or quiet.",
+      "**Do** put navy text on orange and use Ember (#B04A00) for small orange text on light grounds.",
+      "**Do** show every event as a pass: navy date stub, dashed punched tear, wristband stripe by kind.",
+      "**Do** use tabular figures and right alignment for times, counts and table numbers.",
+      "**Do** mark progress as current orange, done navy, future outlined.",
+      "**Do** keep destructive actions outlined in red and separated from the primary actions.",
+      "**Do** keep touch targets at 44px or more and inputs at 16px text."
+    ],
+    "donts": [
+      "**Don't** use gradients, glass or backdrop blur anywhere.",
+      "**Don't** put a small uppercase eyebrow or kicker above a heading.",
+      "**Don't** use wristband colours for anything except event kind.",
+      "**Don't** fill a destructive button or put white text on orange.",
+      "**Don't** redraw, recolour or circle the logo; use the supplied on-dark and on-light files.",
+      "**Don't** use type smaller than 12px outside date chips (month, weekday) and unread count badges (11px)."
+    ]
+  }
+}

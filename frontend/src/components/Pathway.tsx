@@ -57,13 +57,22 @@ export function PathwayCard() {
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-mist" aria-hidden><div className="h-full bg-orange" style={{ width: `${(done / steps.length) * 100}%` }} /></div>
       <ul className="space-y-1">
-        {steps.map((s) => (
-          <li key={s.key} className="flex min-h-11 items-center gap-3">
-            <span className={`grid size-6 shrink-0 place-items-center rounded-full ${s.done ? "bg-navy text-white" : "border-2 border-line"}`} aria-hidden>{s.done && <Check className="size-4" />}</span>
-            {s.done || !HREF[s.key] ? <span className={s.done ? "text-slate line-through" : ""}>{s.label}</span> : <Link href={HREF[s.key]} className="font-semibold underline">{s.label}</Link>}
-            <span className="sr-only">{s.done ? "(done)" : "(to do)"}</span>
-          </li>
-        ))}
+        {steps.map((s) => {
+          // The route burns brightest at the current step: done is navy, next is orange, later is outlined.
+          const current = s.key === steps.find((x) => !x.done)?.key;
+          return (
+            <li key={s.key} className="flex min-h-11 items-center gap-3">
+              <span className={`grid size-6 shrink-0 place-items-center rounded-full ${s.done ? "bg-navy text-white" : current ? "border-2 border-orange" : "border-2 border-line"}`} aria-hidden>
+                {s.done ? <Check className="size-4" /> : current && <span className="size-2 rounded-full bg-orange" />}
+              </span>
+              {s.done || !HREF[s.key] ? <span className={s.done ? "text-slate" : current ? "font-semibold" : ""}>{s.label}</span> : (
+                <Link href={HREF[s.key]} className={`underline decoration-line underline-offset-4 hover:decoration-current ${current ? "font-semibold text-ink" : "text-ink"}`}>{s.label}</Link>
+              )}
+              {current && <span className="ml-auto rounded-full bg-orange/12 px-2 py-0.5 text-xs font-semibold text-orange-deep">Next</span>}
+              <span className="sr-only">{s.done ? "(done)" : "(to do)"}</span>
+            </li>
+          );
+        })}
       </ul>
     </Card>
   );

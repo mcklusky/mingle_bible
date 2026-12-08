@@ -5,7 +5,8 @@ import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
 
 import { useAuth } from "@/components/Providers";
-import { Avatar, Button, Card, Notice, Spinner } from "@/components/ui";
+import { Logo } from "@/components/Logo";
+import { Avatar, Button, Notice } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 
 const QR_CACHE = "mb.qr"; // payload kept on the device so the code shows in airplane mode (MVP acceptance criterion)
@@ -54,31 +55,42 @@ export default function QrPage() {
   if (!me) return null;
 
   return (
-    <div className="space-y-4 text-center">
-      <h1 className="font-display text-2xl font-extrabold">My QR code</h1>
-      <Card className="flex flex-col items-center gap-4 py-6">
-        <div className="flex items-center gap-3">
-          <Avatar name={me.display_name} photo={me.photo} size={48} />
-          <p className="font-display text-lg font-bold">{me.display_name}</p>
+    <div className="mx-auto max-w-sm space-y-5 text-center">
+      <h1 className="sr-only">My QR code</h1>
+      {/* The lanyard badge: navy header with a punched slot, the code, and an orange wristband foot. */}
+      <section className="surface-card overflow-hidden rounded-[22px]">
+        <div className="relative bg-bar px-5 pb-12 pt-4 text-white">
+          <span className="mx-auto block h-3 w-14 rounded-full bg-canvas" aria-hidden />
+          <div className="mt-3 flex items-center justify-between text-left">
+            <Logo onDark width={88} height={39} />
+            <span className="rounded-full bg-white/12 px-2.5 py-1 text-xs font-semibold text-white">{me.membership_type === "member" ? "Member pass" : "Friend pass"}</span>
+          </div>
         </div>
-        {svg ? (
-          <div role="img" aria-label="Your personal QR code for event check-in" className="w-full max-w-72 [&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />
-        ) : error ? (
-          <Notice tone="warn">{error}</Notice>
-        ) : (
-          <Spinner label="Loading your code" />
-        )}
-        <p className="text-slate">Show this at the door to check in.</p>
-        {offline && payload && (
-          <p className="flex items-center gap-2 text-sm text-slate"><WifiOff className="size-4" aria-hidden /> Offline: showing your saved code.</p>
-        )}
-      </Card>
+        <div className="relative -mt-9 flex flex-col items-center gap-3 px-5 pb-6">
+          <span className="rounded-full ring-4 ring-surface"><Avatar name={me.display_name} photo={me.photo} size={68} /></span>
+          <p className="font-display text-xl font-extrabold leading-tight">{me.display_name}</p>
+          {svg ? (
+            <div role="img" aria-label="Your personal QR code for event check-in" className="w-full max-w-64 rounded-2xl bg-white p-2 ring-1 ring-line [&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />
+          ) : error ? (
+            <Notice tone="warn">{error}</Notice>
+          ) : (
+            <div className="aspect-square w-full max-w-64 rounded-2xl bg-mist motion-safe:animate-pulse" role="status"><span className="sr-only">Loading your code</span></div>
+          )}
+          <p className="font-semibold text-ink">Show this at the door to check in</p>
+          {offline && payload && (
+            <p className="flex items-center gap-2 text-sm text-slate"><WifiOff className="size-4" aria-hidden /> Offline: showing your saved code.</p>
+          )}
+        </div>
+        <span className="block h-2 bg-orange" aria-hidden />
+      </section>
       {payload && (
-        <Button variant="ghost" busy={busy} onClick={regenerate} disabled={offline}>
-          <RefreshCw className="size-4" aria-hidden /> Get a new code
-        </Button>
+        <div className="space-y-1.5 border-t border-line pt-4">
+          <Button variant="quiet" size="sm" busy={busy} onClick={regenerate} disabled={offline}>
+            <RefreshCw className="size-4" aria-hidden /> Get a new code
+          </Button>
+          <p className="text-xs text-slate">Lost your phone or shared your code by mistake? Get a new code and the old one stops working.</p>
+        </div>
       )}
-      <p className="text-xs text-slate">Lost your phone or shared your code by mistake? Get a new code and the old one stops working.</p>
     </div>
   );
 }

@@ -99,13 +99,13 @@ export function ChatThread(props: Props) {
       <button type="button" onClick={props.onClose} aria-label={`Close chat with ${name}`} className="grid size-9 place-items-center rounded-full text-slate hover:bg-mist hover:text-ink"><X className="size-4" /></button>
     </div>
   ) : (
-    <div className="flex items-center gap-3">
+    <div className="sticky top-14 z-10 -mx-4 -mt-5 flex items-center gap-3 border-b border-line bg-canvas px-2 py-2 sm:-mx-5 md:top-16 md:-mt-7 md:mx-0 md:px-0">
       <Link href="/messages" aria-label="Back to messages" className="grid size-11 place-items-center rounded-full text-slate hover:bg-mist">
         <ChevronLeft className="size-5" aria-hidden />
       </Link>
       {t && <Avatar name={name} photo={t.user.photo} />}
       <h1 className="flex-1 truncate font-display text-lg font-bold">{name}</h1>
-      {t && <Button variant="ghost" onClick={block} aria-label="Block this person"><ShieldOff className="size-4" aria-hidden /> Block</Button>}
+      {t && <Button variant="danger" size="sm" onClick={block} aria-label="Block this person"><ShieldOff className="size-4" aria-hidden /> Block</Button>}
     </div>
   );
 
@@ -145,12 +145,12 @@ export function ChatThread(props: Props) {
   );
 
   const composer = t && (t.connected ? (
-    <form onSubmit={send} className={dock ? "flex items-end gap-2 border-t border-line p-2" : "sticky bottom-24 flex items-end gap-2 bg-canvas/80 py-2 backdrop-blur md:bottom-0"}>
+    <form onSubmit={send} className={dock ? "flex items-end gap-2 border-t border-line p-2" : "sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] -mx-4 flex items-end gap-2 border-t border-line bg-canvas px-4 py-2.5 sm:-mx-5 sm:px-5 md:bottom-0 md:mx-0 md:border-0 md:px-0"}>
       <label className="flex-1">
         <span className="sr-only">Message {name}</span>
         <textarea rows={1} maxLength={2000} required value={text} onChange={(e) => setText(e.target.value)} placeholder="Aa"
           onKeyDown={(e) => { if (dock && e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
-          className={`block w-full resize-none rounded-2xl border border-line bg-surface text-ink placeholder:text-slate focus:border-orange focus:outline-none focus:ring-0 focus-visible:outline-none ${dock ? "max-h-24 min-h-10 px-3 py-2 text-sm" : "max-h-40 min-h-12 resize-y px-4 py-3 text-base"}`} />
+          className={`block w-full resize-none rounded-2xl border border-line bg-surface text-ink placeholder:text-slate focus:border-link focus:outline-none focus:ring-3 focus:ring-orange/25 ${dock ? "max-h-24 min-h-10 px-3 py-2 text-sm" : "max-h-40 min-h-12 resize-y px-4 py-3 text-base"}`} />
       </label>
       <Button type="submit" busy={busy} aria-label="Send" className={dock ? "min-h-10 px-3" : undefined}><Send className="size-4" aria-hidden /></Button>
     </form>
@@ -160,7 +160,7 @@ export function ChatThread(props: Props) {
 
   if (dock) {
     return (
-      <section aria-label={`Chat with ${name}`} className="flex h-[26rem] w-[20.5rem] flex-col overflow-hidden rounded-t-2xl bg-surface shadow-[0_12px_40px_-8px_rgb(0_0_0_/_0.55)] ring-1 ring-line">
+      <section aria-label={`Chat with ${name}`} className="flex h-[26rem] w-[20.5rem] flex-col overflow-hidden rounded-t-2xl bg-surface shadow-[0_12px_40px_-12px_rgb(10_36_99_/_0.35)] ring-1 ring-line">
         {header}
         <div ref={scroller} className="flex flex-1 flex-col gap-2 overflow-y-auto overscroll-contain p-3">{body}</div>
         {error && <div className="px-2"><Notice tone="warn">{error}</Notice></div>}

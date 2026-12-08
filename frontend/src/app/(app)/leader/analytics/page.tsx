@@ -50,7 +50,7 @@ function Columns({ title, data, unit }: { title: string; data: Month[]; unit: st
           </div>
         ))}
       </div>
-      <div className="flex gap-0.5 text-[10px] text-slate" aria-hidden>
+      <div className="flex gap-0.5 text-xs text-slate" aria-hidden>
         {data.map((d, i) => <span key={d.month} className="flex-1 text-center">{i % 2 === data.length % 2 ? "" : monthLabel(d.month)}</span>)}
       </div>
       <details className="text-sm">

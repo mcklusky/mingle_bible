@@ -1,16 +1,16 @@
 "use client";
 
-import { CalendarDays, ChevronLeft, MapPin, Share2, Ticket, Users, Wallet } from "lucide-react";
-import Link from "next/link";
+import { CalendarDays, CheckCircle2, Clock, MapPin, QrCode, Settings2, Share2, Ticket, Users, Wallet } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 
 import { AgendaView } from "@/components/Agenda";
 import { EventPhotos } from "@/components/EventPhotos";
 import { useAuth } from "@/components/Providers";
-import { Button, Card, ErrorState, inputClass, LinkButton, Notice, Spinner, StaleNotice } from "@/components/ui";
+import { DateStub, KIND_BAND } from "@/components/EventCard";
+import { BackLink, Button, Card, ErrorState, inputClass, LinkButton, Notice, Spinner, StaleNotice } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
-import { eventWhen } from "@/lib/format";
+import { eventWhen, KIND_LABEL } from "@/lib/format";
 import type { Event, RegistrationStatus } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 
@@ -100,86 +100,112 @@ export default function EventPage() {
     }
   }
 
+  const status = e.my_registration;
   return (
-    <article className="space-y-4">
-      <Link href="/events" className="inline-flex min-h-11 items-center gap-1 font-semibold text-slate">
-        <ChevronLeft className="size-5" aria-hidden /> Events
-      </Link>
+    <article className="space-y-5">
+      <div className="flex items-center justify-between gap-3">
+        <BackLink href="/events">Events</BackLink>
+        {e.can_manage && <LinkButton variant="secondary" size="sm" href={`/leader/events/${e.id}`} className="mb-2"><Settings2 className="size-4" aria-hidden /> Manage</LinkButton>}
+      </div>
       <StaleNotice show={ev.stale} />
 
-      {e.cover_image && (
-        // eslint-disable-next-line @next/next/no-img-element -- resized WebP from the API
-        <img src={e.cover_image} alt="" className="aspect-video w-full rounded-[var(--radius-card)] object-cover" />
-      )}
-
-      <header>
-        {e.status === "cancelled" && <p className="mb-1 font-semibold text-red-300">This event has been cancelled.</p>}
-        <h1 className="font-display text-2xl font-extrabold">{e.title}</h1>
-        <p className="text-slate">Organised by {e.organizer || "the YSA leaders"}</p>
-      </header>
-
-      <Card className="space-y-3">
-        <p className="flex items-start gap-3"><CalendarDays className="mt-0.5 size-5 shrink-0 text-orange-deep" aria-hidden />{eventWhen(e.starts_at, e.ends_at)}</p>
-        <p className="flex items-start gap-3">
-          <MapPin className="mt-0.5 size-5 shrink-0 text-orange-deep" aria-hidden />
-          <span>
+      <section className="surface-card overflow-hidden rounded-[var(--radius-card)]">
+        {e.cover_image && (
+          // eslint-disable-next-line @next/next/no-img-element -- resized WebP from the API
+          <img src={e.cover_image} alt="" className="aspect-[2.2/1] w-full object-cover" />
+        )}
+        <div className="flex">
+          <DateStub iso={e.starts_at} className="w-[84px] sm:w-[110px]" />
+          <span className="tear" aria-hidden />
+          <header className="min-w-0 flex-1 p-4 sm:p-6">
+            <h1 className="font-display text-[1.5rem] font-extrabold leading-tight tracking-[-0.01em] sm:text-[1.75rem]">{e.title}</h1>
+            <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-slate">
+              <span className={`h-1.5 w-6 rounded-full ${KIND_BAND[e.kind]}`} aria-hidden />
+              <span className="font-semibold">{KIND_LABEL[e.kind]}</span> · Organised by {e.organizer || "the YSA leaders"}
+            </p>
+            {e.status === "cancelled" && <p className="mt-2 inline-block rounded-full bg-red-500/10 px-2.5 py-1 text-xs font-semibold text-red-300">This event has been cancelled</p>}
+          </header>
+        </div>
+        <dl className="grid gap-3 border-t border-line p-4 text-[15px] sm:grid-cols-2 sm:p-6">
+          <Fact icon={CalendarDays} label="When">{eventWhen(e.starts_at, e.ends_at)}</Fact>
+          <Fact icon={MapPin} label="Where">
             {e.venue_name || e.gathering_place_name}
             {e.venue_address && <span className="block text-sm text-slate">{e.venue_address}</span>}
-            {e.map_url && <a href={e.map_url} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-orange-deep underline">Open map</a>}
-          </span>
-        </p>
-        {e.cost_text && <p className="flex items-start gap-3"><Wallet className="mt-0.5 size-5 shrink-0 text-orange-deep" aria-hidden />{e.cost_text}</p>}
-        {e.capacity !== null && (
-          <p className="flex items-start gap-3"><Users className="mt-0.5 size-5 shrink-0 text-orange-deep" aria-hidden />
-            {e.spots_left ? `${e.spots_left} of ${e.capacity} places left` : "Full. You can join the waitlist."}
-          </p>
-        )}
-        {e.requires_approval && <p className="flex items-start gap-3"><Ticket className="mt-0.5 size-5 shrink-0 text-orange-deep" aria-hidden />A leader approves each registration.</p>}
-      </Card>
+            {e.map_url && <a href={e.map_url} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-orange-deep underline underline-offset-2">Open map</a>}
+          </Fact>
+          {e.cost_text && <Fact icon={Wallet} label="Cost">{e.cost_text}</Fact>}
+          {e.capacity !== null && (
+            <Fact icon={Users} label="Places">{e.spots_left ? `${e.spots_left} of ${e.capacity} places left` : "Full. You can join the waitlist."}</Fact>
+          )}
+          {e.requires_approval && <Fact icon={Ticket} label="Approval">A leader approves each registration.</Fact>}
+        </dl>
+      </section>
 
-      {e.description && <Card><h2 className="mb-1 font-semibold">About</h2><p className="whitespace-pre-line text-slate">{e.description}</p></Card>}
-      {e.requirements && <Card><h2 className="mb-1 font-semibold">What to bring</h2><p className="whitespace-pre-line text-slate">{e.requirements}</p></Card>}
-      <AgendaView eventId={e.id} />
-      <EventPhotos eventId={e.id} />
-
-      {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
-
-      <div className="space-y-2">
-        {e.can_manage && <LinkButton variant="navy" href={`/leader/events/${e.id}`} className="w-full">Manage event</LinkButton>}
+      <section aria-label="Your place" className="surface-card space-y-3 rounded-[var(--radius-card)] p-4 sm:p-5">
+        {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
         {registered ? (
           <>
-            <Notice>{RESULT[e.my_registration!]}</Notice>
+            <p className={`flex items-center gap-2 font-semibold ${status === "confirmed" ? "text-emerald-300" : "text-ink"}`}>
+              {status === "confirmed" ? <CheckCircle2 className="size-5 shrink-0" aria-hidden /> : <Clock className="size-5 shrink-0 text-orange-deep" aria-hidden />}
+              {RESULT[status!]}
+            </p>
             {e.price && <PayBox event={e} onDone={ev.reload} />}
-            {e.my_registration === "confirmed" && <Link href="/qr" className="flex min-h-12 items-center justify-center rounded-full bg-navy font-semibold text-white">Show my QR code</Link>}
-            <Button variant="ghost" full busy={busy} onClick={() => act("unregister")}>Cancel my registration</Button>
           </>
-        ) : e.my_registration === "rejected" ? (
+        ) : status === "rejected" ? (
           <Notice tone="warn">{RESULT.rejected}</Notice>
         ) : open ? (
           <>
             {e.pickup_points.length > 0 && (
-              <label className="block space-y-1">
-                <span className="font-semibold">Where should transport pick you up?</span>
+              <label className="block space-y-1.5">
+                <span className="text-sm font-semibold">Where should transport pick you up?</span>
                 <select className={inputClass} value={pickup} onChange={(x) => setPickup(x.target.value)}>
                   <option value="">Choose a pickup point</option>
                   {e.pickup_points.map((p) => <option key={p} value={p}>{p}</option>)}
                 </select>
               </label>
             )}
-            <Button full busy={busy} disabled={me?.status === "pending" || (e.pickup_points.length > 0 && !pickup)} onClick={() => act("register")}>
-              {e.spots_left === 0 ? "Join the waitlist" : e.requires_approval ? "Request a place" : e.kind === "temple_trip" ? "Book my seat" : "Register"}
-            </Button>
+            {me?.status === "pending" && <p className="text-sm text-slate">You can register once your membership is approved.</p>}
           </>
         ) : (
-          e.status === "published" && <Notice>Registration has closed.</Notice>
+          e.status === "published" && <p className="text-slate">Registration has closed.</p>
         )}
-        {me?.status === "pending" && open && <p className="text-center text-sm text-slate">You can register once your membership is approved.</p>}
-        {e.status !== "cancelled" && (
-          <a href={e.whatsapp_url} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-surface font-semibold text-ink ring-1 ring-line">
-            <Share2 className="size-5" aria-hidden /> Share on WhatsApp
-          </a>
-        )}
-      </div>
+        <div className="flex flex-wrap gap-2">
+          {status === "confirmed" && <LinkButton href="/qr" variant="accent" className="flex-1 sm:flex-none"><QrCode className="size-5" aria-hidden /> Show my QR code</LinkButton>}
+          {!registered && status !== "rejected" && open && (
+            <Button variant="accent" className="flex-1 sm:flex-none" busy={busy} disabled={me?.status === "pending" || (e.pickup_points.length > 0 && !pickup)} onClick={() => act("register")}>
+              {e.spots_left === 0 ? "Join the waitlist" : e.requires_approval ? "Request a place" : e.kind === "temple_trip" ? "Book my seat" : "Register"}
+            </Button>
+          )}
+          {e.status !== "cancelled" && (
+            <a href={e.whatsapp_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-surface px-4 text-[15px] font-semibold text-ink ring-1 ring-line transition-colors hover:bg-mist sm:flex-none">
+              <Share2 className="size-5" aria-hidden /> Share on WhatsApp
+            </a>
+          )}
+        </div>
+      </section>
+
+      {e.description && <Card as="section"><h2 className="mb-1.5 font-display text-lg font-bold">About</h2><p className="whitespace-pre-line text-slate">{e.description}</p></Card>}
+      {e.requirements && <Card as="section"><h2 className="mb-1.5 font-display text-lg font-bold">What to bring</h2><p className="whitespace-pre-line text-slate">{e.requirements}</p></Card>}
+      <AgendaView eventId={e.id} />
+      <EventPhotos eventId={e.id} />
+
+      {registered && (
+        <div className="border-t border-line pt-5">
+          <Button variant="danger" busy={busy} onClick={() => act("unregister")}>Cancel my registration</Button>
+        </div>
+      )}
     </article>
+  );
+}
+
+function Fact({ icon: Icon, label, children }: { icon: typeof MapPin; label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-3">
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-mist text-orange-deep" aria-hidden><Icon className="size-[18px]" /></span>
+      <div className="min-w-0">
+        <dt className="text-xs font-semibold text-slate">{label}</dt>
+        <dd className="text-ink">{children}</dd>
+      </div>
+    </div>
   );
 }

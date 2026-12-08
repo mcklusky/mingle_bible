@@ -96,12 +96,12 @@ export function MessengerMenu({ count, label, className = "" }: { count: number;
   return (
     <div ref={box} className={`relative ${className}`}>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="true" aria-label={label}
-        className={`relative grid size-11 place-items-center rounded-full hover:bg-mist ${open ? "bg-mist text-orange-deep" : "text-ink"}`}>
+        className={`relative grid size-11 place-items-center rounded-xl transition-colors hover:bg-white/10 ${open ? "bg-white/15 text-white" : "text-white/90"}`}>
         <MessageCircle className="size-5" aria-hidden />
-        {!!count && <span className="absolute right-0 top-0 grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1 text-[11px] font-bold text-white">{count > 9 ? "9+" : count}</span>}
+        {!!count && <span className="absolute right-0.5 top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-orange px-1 text-[11px] font-bold text-on-accent ring-2 ring-bar tabular-nums">{count > 9 ? "9+" : count}</span>}
       </button>
       {open && (
-        <div className="absolute right-0 top-12 z-50 w-[22rem] overflow-hidden rounded-2xl bg-surface shadow-[0_16px_48px_-12px_rgb(0_0_0_/_0.6)] ring-1 ring-line">
+        <div className="absolute right-0 top-12 z-50 w-[22rem] overflow-hidden rounded-2xl bg-surface shadow-[0_16px_40px_-16px_rgb(10_36_99_/_0.35)] text-ink ring-1 ring-line">
           <p className="px-4 pb-1 pt-3 font-display text-xl font-extrabold">Chats</p>
           <div className="max-h-[60vh] overflow-y-auto p-2">
             {list.loading && !list.data ? <Spinner /> : !list.data?.length ? (

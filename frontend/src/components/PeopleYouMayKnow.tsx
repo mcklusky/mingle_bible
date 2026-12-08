@@ -11,10 +11,6 @@ import { useLoad } from "@/lib/useLoad";
 
 type Suggestion = Person & { mutual: number; reason: string; mutual_people: Person[] };
 
-function initials(name: string) {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
-}
-
 /** Facebook-style "People you may know" row for the home feed. Hidden when there's nobody to suggest. */
 export function PeopleYouMayKnow() {
   const list = useLoad<Suggestion[]>("people-suggestions", () => api("/api/people/suggestions/"));
@@ -45,7 +41,7 @@ export function PeopleYouMayKnow() {
 
   return (
     <li className="list-none">
-      <section aria-labelledby="pymk" className="surface-gloss rounded-[var(--radius-card)] py-4">
+      <section aria-labelledby="pymk" className="surface-card rounded-[var(--radius-card)] py-4">
         <h2 id="pymk" className="flex items-center gap-2 px-4 font-semibold">
           <Users className="size-5 text-slate" aria-hidden /> People you may know
         </h2>
@@ -55,43 +51,32 @@ export function PeopleYouMayKnow() {
             {people.map((p) => {
               const requested = sent.has(p.id);
               return (
-                <li key={p.id} className="w-40 shrink-0 snap-start overflow-hidden rounded-xl bg-surface ring-1 ring-line sm:w-44">
-                  <div className="relative aspect-[5/6] bg-mist">
-                    {p.photo ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- resized WebP from the API
-                      <img src={p.photo} alt="" loading="lazy" className="size-full object-cover" />
-                    ) : (
-                      <span aria-hidden className="grid size-full place-items-center bg-gradient-to-br from-navy to-navy-soft font-display text-4xl font-extrabold text-white">
-                        {initials(p.display_name)}
+                <li key={p.id} className="relative flex w-36 shrink-0 snap-start flex-col items-center rounded-xl bg-surface p-3 pt-4 text-center ring-1 ring-line">
+                  <button type="button" onClick={() => dismiss(p.id)} aria-label={`Hide ${p.display_name}`}
+                    className="absolute right-1 top-1 grid size-8 place-items-center rounded-full text-slate hover:bg-mist hover:text-ink">
+                    <X className="size-4" aria-hidden />
+                  </button>
+                  <Avatar name={p.display_name} photo={p.photo} size={56} />
+                  <p className="mt-2 w-full truncate font-semibold">{p.display_name}</p>
+                  <p className="flex min-h-5 w-full items-center justify-center gap-1.5 text-xs text-slate">
+                    {!!p.mutual_people.length && (
+                      <span className="flex shrink-0 -space-x-1.5" aria-hidden>
+                        {p.mutual_people.map((m) => <span key={m.id} className="rounded-full ring-2 ring-surface"><Avatar name={m.display_name} photo={m.photo} size={16} /></span>)}
                       </span>
                     )}
-                    <button type="button" onClick={() => dismiss(p.id)} aria-label={`Hide ${p.display_name}`}
-                      className="absolute right-2 top-2 grid size-8 place-items-center rounded-full bg-black/55 text-white hover:bg-black/75">
-                      <X className="size-4" aria-hidden />
-                    </button>
-                  </div>
-                  <div className="space-y-2 p-3">
-                    <p className="truncate font-semibold">{p.display_name}</p>
-                    <p className="flex min-h-5 items-center gap-1.5 truncate text-xs text-slate">
-                      {!!p.mutual_people.length && (
-                        <span className="flex shrink-0 -space-x-1.5" aria-hidden>
-                          {p.mutual_people.map((m) => <span key={m.id} className="rounded-full ring-2 ring-surface"><Avatar name={m.display_name} photo={m.photo} size={16} /></span>)}
-                        </span>
-                      )}
-                      <span className="truncate">{p.reason}</span>
-                    </p>
-                    <button type="button" onClick={() => connect(p.id)} disabled={requested}
-                      className={`flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg text-sm font-semibold transition-colors ${requested ? "bg-mist text-slate" : "bg-link/15 text-link hover:bg-link/25"}`}>
-                      {requested ? <><Check className="size-4" aria-hidden /> Requested</> : <><UserPlus className="size-4" aria-hidden /> Connect</>}
-                    </button>
-                  </div>
+                    <span className="truncate">{p.reason}</span>
+                  </p>
+                  <button type="button" onClick={() => connect(p.id)} disabled={requested}
+                    className={`mt-2.5 flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg text-sm font-semibold transition-colors ${requested ? "bg-mist text-slate" : "bg-navy text-white hover:bg-navy-soft"}`}>
+                    {requested ? <><Check className="size-4" aria-hidden /> Requested</> : <><UserPlus className="size-4" aria-hidden /> Connect</>}
+                  </button>
                 </li>
               );
             })}
           </ul>
           {people.length > 3 && (
             <button type="button" aria-label="More people" onClick={() => row.current?.scrollBy({ left: 360, behavior: "smooth" })}
-              className="absolute right-3 top-[38%] hidden size-11 place-items-center rounded-full bg-surface/90 text-ink shadow-lg ring-1 ring-line hover:bg-mist md:grid">
+              className="absolute right-3 top-1/2 hidden -translate-y-1/2 size-11 place-items-center rounded-full bg-surface/90 text-ink shadow-lg ring-1 ring-line hover:bg-mist md:grid">
               <ChevronRight className="size-6" aria-hidden />
             </button>
           )}

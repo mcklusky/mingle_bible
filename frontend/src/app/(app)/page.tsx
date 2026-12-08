@@ -1,17 +1,17 @@
 "use client";
 
-import { CalendarDays } from "lucide-react";
+import { MapPin, QrCode, ShieldCheck, Ticket } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
-import { EventRow } from "@/components/EventCard";
-import { FeaturedEvents, QuickCheckIn } from "@/components/FeaturedEvents";
+import { DateStub, KIND_BAND, liveLabel } from "@/components/EventCard";
+import { FeaturedEvents } from "@/components/FeaturedEvents";
 import { Feed } from "@/components/Feed";
 import { Birthdays } from "@/components/Birthdays";
 import { PathwayCard } from "@/components/Pathway";
 import { PeopleYouMayKnow } from "@/components/PeopleYouMayKnow";
 import { useAuth } from "@/components/Providers";
-import { Button, Chip, LinkButton, Notice, Spinner } from "@/components/ui";
+import { Button, Chip, LinkButton, Notice, SectionTitle } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { eventWhen } from "@/lib/format";
 import { useT } from "@/lib/i18n";
@@ -40,17 +40,18 @@ export default function HomePage() {
     }
   }
 
+  const mine = upcoming.data?.results ?? [];
+  const member = me.status !== "pending";
+
   return (
-    <div className="space-y-6">
-      <section className="border-b border-line pb-6">
-        <p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.2em] text-orange">Mingle Bible · Ghana</p>
-        <h1 className="font-display text-[1.75rem] font-extrabold leading-tight tracking-tight sm:text-3xl">{t("hi")}, {me.display_name || me.first_name}!</h1>
-        <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate sm:text-base">{t("welcome")}</p>
-        <div className="mt-5 flex flex-wrap gap-2">
-          <LinkButton href="/events" className="min-h-11 px-4"><CalendarDays className="size-4" aria-hidden /> Explore events</LinkButton>
-          <LinkButton href="/groups" variant="ghost" className="min-h-11 px-4">Find your people</LinkButton>
-        </div>
-      </section>
+    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <div className="min-w-0 space-y-8">
+      <header>
+        <h1 className="font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.02em] text-ink sm:text-[2rem]">
+          {t("hi")}, {me.display_name || me.first_name}
+        </h1>
+        <p className="mt-1 text-[15px] text-slate">{t("welcome")}</p>
+      </header>
 
       {me.status === "pending" && (!me.approval || me.approval.decision === "applied") && (
         <Notice>Your membership is waiting for a leader to approve it. Meanwhile you can browse public events and read the feed.</Notice>
@@ -69,31 +70,77 @@ export default function HomePage() {
           Your account can&apos;t post or register {me.suspended_until ? `until ${eventWhen(me.suspended_until)}` : "right now"}. Speak to a leader.
         </Notice>
       )}
-      {me.status !== "pending" && <Birthdays firstName={me.display_name || me.first_name} />}
-      <FeaturedEvents />
-      {me.status !== "pending" && <QuickCheckIn />}
-      {me.status !== "pending" && <PathwayCard />}
-      {hasLeaderTools(me) && <LinkButton variant="navy" href="/leader" className="w-full md:hidden">{t("leaderTools")}</LinkButton>}
+      {member && <Birthdays firstName={me.display_name || me.first_name} />}
 
-      <div className="space-y-6 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-7 lg:space-y-0">
-      <section aria-labelledby="my-events" className="border-t border-line pt-4 lg:sticky lg:top-24 lg:order-2 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
-        <div className="mb-2 flex items-center justify-between">
-          <h2 id="my-events" className="font-display text-lg font-bold">{t("upcoming")}</h2>
-          <Link href="/events" className="min-h-11 content-center text-sm font-semibold text-orange-deep">{t("seeAll")}</Link>
-        </div>
+      <section aria-labelledby="next-pass">
+        <SectionTitle id="next-pass">Your next pass</SectionTitle>
         {upcoming.loading && !upcoming.data ? (
-          <Spinner />
-        ) : upcoming.data?.results.length ? (
-          <ul className="space-y-2.5">{upcoming.data.results.slice(0, 3).map((e) => <EventRow key={e.id} event={e} />)}</ul>
+          <div className="surface-card h-[132px] rounded-[var(--radius-card)] motion-safe:animate-pulse" aria-hidden />
+        ) : mine[0] ? (
+          <NextPass event={mine[0]} canCheckIn={member} />
         ) : (
-          <Link href="/events" className="flex items-center gap-3 rounded-[var(--radius-card)] bg-surface p-4 text-slate">
-            <CalendarDays className="size-6 text-orange-deep" aria-hidden />
-            {upcoming.error ? upcoming.error.message : "You haven't registered for anything yet. Find an event →"}
-          </Link>
+          <EmptyPass error={upcoming.error?.message} canCheckIn={member} />
         )}
       </section>
 
+      <FeaturedEvents exclude={mine[0]?.id} className="lg:hidden" />
+      {member && <PathwayCard />}
+      {hasLeaderTools(me) && <LinkButton variant="secondary" href="/leader" full className="md:hidden"><ShieldCheck className="size-5" aria-hidden /> {t("leaderTools")}</LinkButton>}
+
       <HomeFeed me={me} />
+    </div>
+    <aside className="hidden lg:sticky lg:top-24 lg:block">
+      <FeaturedEvents exclude={mine[0]?.id} />
+    </aside>
+    </div>
+  );
+}
+
+/** The signature: your next registered event as a pass, with check-in one tap away. */
+function NextPass({ event, canCheckIn }: { event: Event; canCheckIn: boolean }) {
+  const live = liveLabel(event.starts_at, event.ends_at);
+  return (
+    <div className="surface-card flex overflow-hidden rounded-[var(--radius-card)]">
+      <DateStub iso={event.starts_at} className="w-[84px] sm:w-[104px]" />
+      <span className="tear" aria-hidden />
+      <div className="min-w-0 flex-1 p-4 sm:p-5">
+        <div className="flex items-center gap-2">
+          <span className={`h-1.5 w-8 rounded-full ${KIND_BAND[event.kind]}`} aria-hidden />
+          {live && <span className="rounded-full bg-spark px-2.5 py-0.5 text-xs font-bold text-on-spark">{live}</span>}
+        </div>
+        <Link href={`/events/${event.id}`} className="mt-2 block font-display text-lg font-bold leading-snug text-ink hover:text-link sm:text-xl">{event.title}</Link>
+        <p className="mt-1 text-sm text-slate">{eventWhen(event.starts_at, event.ends_at)}</p>
+        <p className="mt-0.5 flex items-center gap-1 text-sm text-slate">
+          <MapPin className="size-3.5 shrink-0" aria-hidden />
+          <span className="truncate">{event.venue_name || event.gathering_place_name}</span>
+        </p>
+        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-slate tabular-nums">
+            <span className="font-semibold text-ink">{event.confirmed_count}</span>
+            {event.capacity ? ` of ${event.capacity}` : ""} going
+          </p>
+          {canCheckIn && event.my_registration === "confirmed" ? (
+            <LinkButton href="/qr" variant="accent" size="sm" className="min-h-10 px-4"><QrCode className="size-4" aria-hidden /> Check in</LinkButton>
+          ) : (
+            <LinkButton href={`/events/${event.id}`} variant="secondary" size="sm" className="min-h-10">View details</LinkButton>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function EmptyPass({ error, canCheckIn }: { error?: string; canCheckIn: boolean }) {
+  return (
+    <div className="surface-card flex flex-wrap items-center gap-4 rounded-[var(--radius-card)] p-4 sm:p-5">
+      <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-orange/12 text-orange-deep" aria-hidden><Ticket className="size-6" /></span>
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold text-ink">{error ? "Couldn't load your events" : "No passes yet"}</p>
+        <p className="text-sm text-slate">{error ?? "Register for an event and your pass shows up here."}</p>
+      </div>
+      <div className="flex gap-2">
+        {canCheckIn && <LinkButton href="/qr" variant="secondary" size="sm" className="min-h-10"><QrCode className="size-4" aria-hidden /> My QR</LinkButton>}
+        <LinkButton href="/events" variant="accent" size="sm" className="min-h-10">Find events</LinkButton>
       </div>
     </div>
   );
@@ -113,7 +160,7 @@ function HomeFeed({ me }: { me: Me }) {
 
   return (
     <section aria-labelledby="feed">
-      <h2 id="feed" className="mb-2 font-display text-lg font-bold">{t("feed")}</h2>
+      <SectionTitle id="feed">{t("feed")}</SectionTitle>
       {feeds.length > 1 && (
         <div className="mb-3 no-scrollbar flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Choose feed">
           {feeds.map((f) => <Chip key={f.type} active={f.type === feed.type} onClick={() => setType(f.type)}>{f.label}</Chip>)}

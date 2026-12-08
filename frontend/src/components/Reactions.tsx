@@ -24,7 +24,7 @@ function Glyph({ type }: { type: ReactionType }) {
   if (type === "like" || type === "love") {
     const Icon = type === "like" ? ThumbsUp : Heart;
     return (
-      <span aria-hidden className={`grid size-[1.12em] place-items-center rounded-full bg-gradient-to-b ${type === "like" ? "from-[#3d8bff] to-[#0559e0]" : "from-[#ff6b81] to-[#e41e3f]"}`}>
+      <span aria-hidden className={`grid size-[1.12em] place-items-center rounded-full ${type === "like" ? "bg-navy" : "bg-orange-deep"}`}>
         <Icon className="size-[0.55em] fill-white stroke-white" strokeWidth={1.5} />
       </span>
     );
@@ -38,7 +38,7 @@ const CLOSE_DELAY = 300;
 /**
  * The Like button. Tap: like, or undo your reaction. Hover, press-and-hold, or Arrow Up: the emoji tray.
  */
-export function ReactionButton({ mine, disabled, onReact }: { mine: ReactionType | null; disabled?: boolean; onReact: (t: ReactionType) => void }) {
+export function ReactionButton({ mine, disabled, count = 0, compact = false, onReact }: { mine: ReactionType | null; disabled?: boolean; count?: number; compact?: boolean; onReact: (t: ReactionType) => void }) {
   const [open, setOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const held = useRef(false);
@@ -65,7 +65,7 @@ export function ReactionButton({ mine, disabled, onReact }: { mine: ReactionType
 
   const current = mine ? BY_TYPE[mine] : null;
   return (
-    <div ref={wrap} className="relative flex flex-1"
+    <div ref={wrap} className={`relative ${compact ? "shrink-0" : "flex flex-1"}`}
       onPointerEnter={(e) => e.pointerType === "mouse" && !disabled && later(() => setOpen(true), OPEN_DELAY)}
       onPointerLeave={(e) => e.pointerType === "mouse" && later(() => setOpen(false), CLOSE_DELAY)}>
       {open && (
@@ -79,7 +79,7 @@ export function ReactionButton({ mine, disabled, onReact }: { mine: ReactionType
             else return;
             e.preventDefault();
           }}
-          className="absolute bottom-full left-0 z-20 mb-2 flex items-end rounded-full bg-surface p-1 shadow-[0_8px_28px_-6px_rgb(0_0_0_/_0.5)] ring-1 ring-line motion-safe:animate-[react-pop_160ms_ease-out]">
+          className="absolute bottom-full left-0 z-20 mb-2 flex items-end rounded-full bg-surface p-1 shadow-[0_8px_24px_-8px_rgb(10_36_99_/_0.3)] ring-1 ring-line motion-safe:animate-[react-pop_160ms_ease-out]">
           {REACTIONS.map((r) => (
             <button key={r.type} type="button" onClick={() => pick(r.type)} aria-label={r.label} aria-pressed={mine === r.type}
               className="group/r relative grid size-9 origin-bottom place-items-center rounded-full text-[26px] leading-none transition-transform hover:-translate-y-1 hover:scale-125 focus-visible:-translate-y-1 focus-visible:scale-125 sm:size-11 sm:text-[30px] motion-reduce:transform-none">
@@ -105,11 +105,12 @@ export function ReactionButton({ mine, disabled, onReact }: { mine: ReactionType
           setOpen(true);
           requestAnimationFrame(() => wrap.current?.querySelector<HTMLButtonElement>('[role="toolbar"] button')?.focus());
         }}
-        className={`flex min-h-10 flex-1 select-none items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-semibold [-webkit-touch-callout:none] hover:bg-mist disabled:opacity-50 ${current ? current.color : "text-slate"}`}>
-        {mine === "like" ? <ThumbsUp className="size-[18px] fill-current" aria-hidden />
+        aria-label={count ? `${current?.label ?? "Like"}, ${count} reactions` : undefined}
+        className={`flex min-h-10 ${compact ? "flex-none px-3" : "flex-1 px-2"} select-none items-center justify-center gap-1.5 rounded-lg text-sm font-semibold [-webkit-touch-callout:none] hover:bg-surface disabled:opacity-50 ${current ? current.color : "text-slate"}`}>
+        {mine === "like" ? <span className="text-lg leading-none"><Glyph type="like" /></span>
           : current ? <span className="text-lg leading-none"><Glyph type={current.type} /></span>
-          : <ThumbsUp className="size-[18px]" aria-hidden />}
-        {current ? current.label : "Like"}
+          : <span className="text-lg leading-none"><Glyph type="like" /></span>}
+        {count ? Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(count) : current ? current.label : "Like"}
       </button>
       <span id={hint} className="sr-only">Hold, or press Arrow Up, for more reactions.</span>
     </div>
@@ -117,7 +118,7 @@ export function ReactionButton({ mine, disabled, onReact }: { mine: ReactionType
 }
 
 /** "😆❤️👍 You and 4 others", top three reactions as overlapping emoji, like Facebook. */
-export function ReactionSummary({ counts, mine }: { counts: Record<ReactionType, number>; mine: ReactionType | null }) {
+export function ReactionSummary({ counts, mine, compact = false }: { counts: Record<ReactionType, number>; mine: ReactionType | null; compact?: boolean }) {
   const total = REACTIONS.reduce((n, r) => n + (counts[r.type] ?? 0), 0);
   if (!total) return <span />;
   const top = REACTIONS.filter((r) => (counts[r.type] ?? 0) > 0).sort((a, b) => counts[b.type] - counts[a.type]).slice(0, 3);
@@ -130,7 +131,8 @@ export function ReactionSummary({ counts, mine }: { counts: Record<ReactionType,
           <span key={r.type} style={{ zIndex: 3 - i }} className="relative grid size-[20px] place-items-center rounded-full bg-surface text-[18px] leading-none ring-2 ring-surface"><Glyph type={r.type} /></span>
         ))}
       </span>
-      <span>{text}<span className="sr-only"> reacted: {top.map((r) => `${counts[r.type]} ${r.label}`).join(", ")}</span></span>
+      {!compact && <span>{text}</span>}
+      <span className="sr-only">{text}; {top.map((r) => `${counts[r.type]} ${r.label}`).join(", ")}</span>
     </span>
   );
 }

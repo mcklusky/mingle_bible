@@ -118,7 +118,7 @@ function Community({ c }: { c: NonNullable<Data["community"]> }) {
   const total = KINDS.reduce((n, k) => n + c.month[k.kind], 0);
   const month = new Date().toLocaleDateString("en-GB", { month: "long" });
   return (
-    <section className="rounded-[var(--radius-card)] bg-gradient-to-br from-navy to-navy-soft p-4 text-white">
+    <section className="rounded-[var(--radius-card)] bg-navy p-4 text-white">
       <h2 className="font-display text-lg font-bold">{c.name} in {month}</h2>
       {total ? (
         <>

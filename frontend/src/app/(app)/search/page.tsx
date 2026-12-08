@@ -21,7 +21,7 @@ function Section({ title, Icon, children }: { title: string; Icon: typeof Users;
   return (
     <section className="space-y-1">
       <h2 className="flex items-center gap-2 px-1 pt-2 text-sm font-semibold text-slate"><Icon className="size-4" aria-hidden /> {title}</h2>
-      <ul className="overflow-hidden rounded-[var(--radius-card)] bg-surface shadow-card ring-1 ring-white/5">{children}</ul>
+      <ul className="overflow-hidden rounded-[var(--radius-card)] surface-card">{children}</ul>
     </section>
   );
 }

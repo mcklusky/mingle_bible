@@ -163,10 +163,10 @@ export default function CareerPage() {
   return (
     <div className="space-y-4">
       <PageTitle>Career hub</PageTitle>
-      <div role="tablist" className="grid grid-cols-2 rounded-full bg-mist p-1">
+      <div role="tablist" className="grid grid-cols-2 gap-1 rounded-xl bg-mist p-1">
         {([["opps", "Opportunities"], ["biz", "Member businesses"]] as const).map(([k, label]) => (
           <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setTab(k)}
-            className={`min-h-11 rounded-full font-semibold ${tab === k ? "bg-navy text-white gloss-navy" : "text-slate"}`}>{label}</button>
+            className={`min-h-10 rounded-lg px-2 text-sm font-semibold leading-tight transition-colors ${tab === k ? "bg-surface text-ink shadow-sm" : "text-slate hover:text-ink"}`}>{label}</button>
         ))}
       </div>
       {tab === "opps" ? <Opportunities /> : <Businesses />}

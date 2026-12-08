@@ -93,15 +93,23 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="relative flex min-h-dvh flex-col overflow-hidden px-6 pb-10 pt-[max(3rem,env(safe-area-inset-top))] text-ink">
-      <div className="pointer-events-none absolute -left-40 top-20 z-0 size-96 rounded-full bg-navy/25 blur-3xl" aria-hidden />
-      <div className="pointer-events-none absolute -right-40 bottom-0 z-0 size-96 rounded-full bg-orange/10 blur-3xl" aria-hidden />
-      <div className="relative z-10 mx-auto w-full max-w-sm flex-1">
-        <Logo width={200} height={88} priority className="mx-auto" />
-        <p className="mt-4 text-center font-display text-xl font-bold">Connect. Grow. Belong.</p>
-        <p className="mt-2 text-center text-slate">Akwaaba! Sign in with your phone number. No password needed.</p>
+    <main className="min-h-dvh bg-canvas text-ink lg:grid lg:grid-cols-[1.1fr_1fr]">
+      <section className="relative overflow-hidden bg-bar px-6 pb-10 pt-8 text-white sm:px-10 lg:flex lg:min-h-dvh lg:flex-col lg:justify-between lg:p-14">
+        <Bloom className="pointer-events-none absolute -right-24 -top-20 size-[300px] text-orange sm:size-[380px] lg:-bottom-40 lg:-right-40 lg:top-auto lg:size-[640px]" />
+        <Logo onDark width={150} height={66} priority className="relative lg:!w-[180px]" />
+        <div className="relative mt-10 max-w-lg lg:mt-0">
+          <p className="font-display text-[2.6rem] font-extrabold leading-[1] tracking-[-0.03em] sm:text-6xl lg:text-7xl">Connect.<br />Grow.<br />Belong.</p>
+          <p className="mt-5 max-w-sm text-base leading-relaxed text-white/80 lg:text-lg">Find your people, plan what comes next, and stay close to your community.</p>
+        </div>
+        <p className="relative mt-8 hidden text-sm font-semibold text-white/70 lg:block">Young Single Adults · Ghana</p>
+      </section>
 
-        <div className="surface-gloss mt-10 rounded-[var(--radius-card)] p-5 text-ink shadow-card sm:p-6">
+      <section className="flex px-5 py-10 sm:px-10 lg:min-h-dvh lg:items-center">
+          <div className="mx-auto w-full max-w-sm">
+            <h1 className="font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.02em]">Sign in to Mingle Bible</h1>
+            <p className="mt-2 text-[15px] leading-relaxed text-slate">Akwaaba! Use your phone number. No password needed.</p>
+
+        <div className="mt-7">
           {sentTo === null ? (
             <form onSubmit={requestCode} className="space-y-4" noValidate>
               <Field label="Phone number" error={error} hint="We'll send you a 6-digit code.">
@@ -124,7 +132,7 @@ export default function LoginPage() {
                   )}
                 </Field>
               )}
-              <Button type="submit" full busy={busy} disabled={phone.replace(/\D/g, "").length < 9 || (askEmail && !email.includes("@"))}>Send code</Button>
+              <Button type="submit" variant="accent" full busy={busy} disabled={phone.replace(/\D/g, "").length < 9 || (askEmail && !email.includes("@"))}>Send code</Button>
             </form>
           ) : (
             <form onSubmit={verify} className="space-y-4" noValidate>
@@ -138,8 +146,8 @@ export default function LoginPage() {
                   />
                 )}
               </Field>
-              {debugCode && <p className="rounded-lg bg-orange/20 px-3 py-2 text-center text-sm font-semibold" role="status">Local test code: {debugCode}</p>}
-              <Button type="submit" full busy={busy} disabled={code.length !== 6}>Sign in</Button>
+              {debugCode && <p className="rounded-xl bg-orange/12 px-3 py-2 text-center text-sm font-semibold text-ink" role="status">Local test code: {debugCode}</p>}
+              <Button type="submit" variant="accent" full busy={busy} disabled={code.length !== 6}>Sign in</Button>
               <div className="text-center text-sm" aria-live="polite">
                 {resendIn > 0 ? <p className="text-slate">You can request another code in {resendIn}s.</p> : (
                   <button type="button" className="min-h-11 font-semibold text-ink underline" onClick={resendCode} disabled={busy}>Resend code</button>
@@ -151,8 +159,21 @@ export default function LoginPage() {
             </form>
           )}
         </div>
-        <p className="mt-6 text-center text-xs text-slate">For young single adults aged 18 and over.</p>
-      </div>
+        <p className="mt-8 text-sm text-slate">For young single adults aged 18 and over.</p>
+          </div>
+      </section>
     </main>
+  );
+}
+
+/** The organic orange bloom from the brand mood (four rounded petals), drawn once in SVG. */
+function Bloom({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 200 200" aria-hidden className={className} fill="currentColor">
+      <path d="M100 100C78 70 58 24 86 10c22-11 34 30 14 90Z" />
+      <path d="M100 100c30-22 76-42 90-14 11 22-30 34-90 14Z" />
+      <path d="M100 100c22 30 42 76 14 90-22 11-34-30-14-90Z" />
+      <path d="M100 100c-30 22-76 42-90 14-11-22 30-34 90-14Z" />
+    </svg>
   );
 }

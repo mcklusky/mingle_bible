@@ -120,7 +120,7 @@ export default function ScanPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <Link href={`/leader/events/${id}`} className="inline-flex min-h-11 items-center gap-1 font-semibold text-slate">
+        <Link href={`/leader/events/${id}`} className="-ml-2 inline-flex min-h-10 items-center gap-1 rounded-lg pl-1 pr-3 text-sm font-semibold text-slate hover:bg-mist hover:text-ink">
           <ChevronLeft className="size-5" aria-hidden /> Event
         </Link>
         <p className="text-sm font-semibold text-ink" aria-live="polite">{count} checked in on this phone</p>

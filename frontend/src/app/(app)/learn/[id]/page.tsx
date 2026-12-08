@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, CheckCircle2, ChevronLeft, Circle, GraduationCap, MapPin, PartyPopper, Share2, Users, Video, type LucideIcon } from "lucide-react";
+import { CheckCircle2, ChevronLeft, Circle, GraduationCap, MapPin, PartyPopper, Share2, Users, Video, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -63,16 +63,15 @@ export default function CoursePage() {
 
   return (
     <div className="space-y-4">
-      <Link href="/learn" className="inline-flex min-h-11 items-center gap-1 font-semibold text-slate">
+      <Link href="/learn" className="-ml-2 inline-flex min-h-10 items-center gap-1 rounded-lg pl-1 pr-3 text-sm font-semibold text-slate hover:bg-mist hover:text-ink">
         <ChevronLeft className="size-5" aria-hidden /> Learn
       </Link>
       <StaleNotice show={course.stale} />
       <header>
-        <div className="relative h-36 overflow-hidden rounded-[1.4rem] bg-[radial-gradient(120%_90%_at_100%_0%,#2a56c7_0%,transparent_60%),linear-gradient(160deg,#173682,#092363)] p-4 text-white sm:h-44">
-          <BookOpen aria-hidden className="absolute -bottom-6 -right-4 size-40 text-white/10" />
+        <div className="h-28 overflow-hidden rounded-[var(--radius-card)] bg-navy p-4 text-white sm:h-32">
           <p className="inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-bold">{CATEGORY[c.category]}{!c.is_published && " · Draft"}</p>
         </div>
-        <div className="surface-gloss relative mx-3 -mt-10 flex items-center gap-3 rounded-2xl p-3.5 shadow-lg sm:mx-6">
+        <div className="surface-card relative mx-3 -mt-10 flex items-center gap-3 rounded-2xl p-3.5 sm:mx-6">
           <div className="min-w-0 flex-1 text-sm">
             <p className="font-bold">{dateRange(c.starts_on, c.ends_on) || "Dates to be set"}</p>
             {c.schedule && <p className="truncate text-slate">{c.schedule}</p>}
@@ -116,7 +115,7 @@ export default function CoursePage() {
               </div>
             )}
             {p && p.sessions_held > 0 && (
-              <div className="surface-gloss flex items-center justify-between gap-3 rounded-2xl p-4">
+              <div className="surface-card flex items-center justify-between gap-3 rounded-2xl p-4">
                 <div>
                   <p className="text-xs font-semibold text-slate">Attendance</p>
                   <p className="mt-1 font-display text-lg font-bold">{p.sessions_attended} of {p.sessions_held} classes</p>

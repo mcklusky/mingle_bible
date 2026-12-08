@@ -122,7 +122,7 @@ function Composer({ feedType, feedId, canAnnounce, onPosted }: {
           <label htmlFor="composer" className="sr-only">Write a post</label>
           <textarea id="composer" rows={open || text ? 3 : 1} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} onFocus={() => setOpen(true)}
             placeholder={`What's on your mind, ${(me.first_name || me.display_name).split(" ")[0]}?`}
-            className="block min-h-11 w-full resize-none rounded-3xl border border-line bg-canvas/70 px-4 py-2.5 text-base text-ink placeholder:text-slate focus:border-orange focus:outline-none focus:ring-0 focus-visible:outline-none" />
+            className={`${open || text ? "" : "overflow-hidden text-ellipsis whitespace-nowrap"} block min-h-11 w-full resize-none rounded-2xl border border-line bg-canvas px-4 py-2.5 text-base text-ink placeholder:text-slate transition-colors focus:border-link focus:bg-surface focus:outline-none focus:ring-3 focus:ring-orange/25`} />
         </div>
         {files.length > 0 && (
           <ul className="flex flex-wrap gap-2">
@@ -221,7 +221,7 @@ export function PostCard({ post, onRemoved, full }: { post: Post; onRemoved?: ()
         <Avatar name={p.author.display_name} photo={p.author.photo} />
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">{p.author.display_name}</p>
-          <p className="text-xs text-slate">{timeAgo(p.created_at)}</p>
+          <p className="text-xs text-slate">{timeAgo(p.created_at)}{p.topic && <> · {TOPIC_LABEL[p.topic]}</>}</p>
         </div>
         {p.is_pinned && <Pin className="size-4 text-orange-deep" aria-label="Pinned" />}
         {p.is_announcement && (
@@ -231,36 +231,29 @@ export function PostCard({ post, onRemoved, full }: { post: Post; onRemoved?: ()
         )}
       </div>
       {p.status === "pending_review" && <p className="mt-2 text-xs font-semibold text-orange-deep">Waiting for a leader to approve</p>}
-      {p.topic && <p className="mt-3 text-xs font-bold text-orange-deep">{TOPIC_LABEL[p.topic]}</p>}
-      {p.title && <h3 className={`${p.topic ? "mt-0.5" : "mt-3"} font-display text-lg font-bold`}>{p.title}</h3>}
+      {p.title && <h3 className={`mt-3 font-display text-lg font-bold`}>{p.title}</h3>}
       {p.text && <p className={`mt-3 whitespace-pre-line break-words ${full ? "" : "line-clamp-6"}`}>{p.text}</p>}
       <PhotoCollage images={p.images} author={p.author} />
-      {(totalReactions > 0 || p.comment_count > 0) && (
-        <div className="mt-3 flex items-center justify-between gap-2 text-sm text-slate">
-          <ReactionSummary counts={p.reactions} mine={p.my_reaction} />
-          {p.comment_count > 0 && (full ? <span>{p.comment_count} {p.comment_count === 1 ? "comment" : "comments"}</span>
-            : <Link href={`/posts/${p.id}`} className="hover:text-ink hover:underline">{p.comment_count} {p.comment_count === 1 ? "comment" : "comments"}</Link>)}
-        </div>
-      )}
-      <div className="mt-2 flex items-center gap-1 border-t border-line pt-1">
-        <ReactionButton mine={p.my_reaction} disabled={!canReact} onReact={react} />
+      <div className="-mx-1 mt-3 flex items-center gap-1 border-t border-line pt-2 text-slate">
+        <ReactionButton mine={p.my_reaction} count={totalReactions} compact disabled={!canReact} onReact={react} />
         {!full && canReact && p.status === "visible" && (
-          <button type="button" onClick={() => replyInput.current?.focus()} className="flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-slate hover:bg-mist hover:text-ink">
-            <MessageCircle className="size-[18px]" aria-hidden /> Comment
+          <button type="button" onClick={() => replyInput.current?.focus()} className="flex min-h-10 flex-none items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-slate hover:bg-mist hover:text-ink">
+            <MessageCircle className="size-[18px] shrink-0" aria-hidden /> <span>{p.comment_count ? Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(p.comment_count) : "Comment"}</span>
           </button>
         )}
-        <button type="button" onClick={share} className="flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-slate hover:bg-mist hover:text-ink">
-          <Share2 className="size-[18px]" aria-hidden /> {shared ? "Copied" : "Share"}
+        <button type="button" onClick={share} aria-label={shared ? "Copied" : "Share"} className="flex min-h-10 flex-none items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-slate hover:bg-mist hover:text-ink">
+          <Share2 className="size-[18px] shrink-0" aria-hidden /> <span className="hidden sm:inline">{shared ? "Copied" : "Share"}</span>
         </button>
         <span className="flex items-center">
           {mine ? (
-            <button type="button" onClick={remove} className="min-h-10 rounded-full px-3 text-sm text-slate hover:bg-mist hover:text-ink">Delete</button>
+            <button type="button" onClick={remove} className="min-h-10 rounded-lg px-2 text-sm text-slate hover:bg-mist hover:text-ink">Delete</button>
           ) : (
-            <button type="button" onClick={() => setReporting(true)} aria-label="Report post" className="grid size-10 place-items-center rounded-full text-slate hover:bg-mist hover:text-ink">
+            <button type="button" onClick={() => setReporting(true)} aria-label="Report post" className="grid size-10 place-items-center rounded-lg text-slate hover:bg-mist hover:text-ink">
               <Flag className="size-4" aria-hidden />
             </button>
           )}
         </span>
+        <span className="ml-auto shrink-0 pl-1 text-sm"><ReactionSummary counts={p.reactions} mine={p.my_reaction} compact /></span>
       </div>
       {!full && (
         <div className="mt-1 space-y-2">

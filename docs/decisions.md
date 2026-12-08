@@ -368,3 +368,33 @@ The desktop sidebar now uses bright duotone icons in the spirit of Facebook's co
 ## 060 — Sidebar icons become solid gradient badges
 
 This replaces the duotone outlines from decision 059, which didn't read like Facebook's menu. Each sidebar item now has a 36px gradient badge (a circle or a squircle) holding a white lucide glyph. The colours are the same as in 059, and the labels are full ink colour, like Facebook's. The glyphs are our own, not Facebook's artwork.
+
+## 062 — "Gathering Pass": brand palette, light by default, events as passes (2026-12-08)
+
+This replaces the colours in decisions 043–048 and the sidebar icons in 059–060. The owner confirmed that the brand guidelines are binding (navy `#0A2463`, orange `#FF6A00`, deep orange `#B04A00`, mist `#F6F7FB`, slate `#3B4A6B`, Montserrat and Inter). Design direction "Gathering Pass": every event you join is a pass you carry.
+
+- **Light is the default theme.** Members read their phones outdoors in daylight. Dark stays available under Profile → Appearance (Light / Dark / Auto) as a navy-charcoal night palette. Devices that already saved "dark" keep it.
+- **Shell.**
+  - A navy app bar with the white logo, search, and QR, messages, notifications and profile icons.
+  - A light desktop sidebar with plain outline icons. The active item is a white card with an orange icon.
+  - A solid white bottom tab bar on phones, replacing the floating glass dock. The active tab is orange.
+  - Unread counts are orange with navy figures.
+- **Colour jobs.**
+  - Navy for ordinary buttons and selected chips and tabs.
+  - Orange (`accent` button) for the one key action on a screen: Check in, Register, Show my QR, Send code, Finish.
+  - Deep orange for small orange text.
+  - Event-type "wristband" colours (`band-*`): activity and conference orange, devotional navy, service green, temple trip plum.
+- **Signature.**
+  - Event cards are passes: a navy date stub, a dashed tear line with punched notches (`tear` utility), then the details.
+  - Home leads with "Your next pass" and a one-tap Check in.
+  - The QR page is a lanyard badge.
+  - The event page is a pass hero with a single "Your place" action card. Cancelling a registration sits apart, as a danger button.
+- **Kit (`components/ui.tsx`).** New `accent` button. `secondary` and `ghost` buttons are white with a hairline ring. `danger` is outlined. Inputs are white with an orange focus ring. Chips and segmented tabs share one look. `surface-gloss` was renamed `surface-card` (white, hairline border, soft navy-tinted shadow). The gloss and glass utilities and decorative gradients are gone.
+- **Progress.** In the welcome path and onboarding, done steps are navy, the current step is orange (with a "Next" tag), and later steps are outlined.
+- **Login.** A navy panel with a big "Connect. Grow. Belong." headline and an orange bloom shape. The form sits directly on the page.
+- **Fixes found during the redesign:**
+  - The home "Explore events" button was white text on white.
+  - The leader dashboard overflowed sideways on phones.
+  - The chat composer sat under the bottom tabs.
+  - The served logo WebPs had faint semi-transparent white pixels that showed a box on navy.
+  - The placeholder "Mingle Bible community" card on home was removed.

@@ -3,112 +3,122 @@
 @custom-variant light (&:where([data-theme="light"], [data-theme="light"] *, .theme-light, .theme-light *));
 
 /*
- * Neutral greys with one brand colour: the logo blue #092363 (decision 046). Token names are historical:
- *   canvas / surface / mist / line   grey steps: page, cards, raised fills, borders
- *   ink      primary text             slate    secondary text (>= 8:1 on surface, readable outdoors)
- *   navy     the logo blue: primary buttons and my chat bubbles (white text, 14.7:1)
- *   link     logo-blue text: a light tint of the logo hue on dark (6.8:1), the logo blue itself on light
- *   orange   (logo-blue tint on dark, logo blue on light) selected chips, QR button, progress, focus ring
- *   orange-deep  small highlight text and labels: Facebook's link blue (decision 047)
- *   fb / fb-fill  Facebook blue for hover states only; never at rest, so logo blue stays the main colour
- *   spark    the logo's orange, for "now" and "celebrate" only: QR button, happening today, achievements
- *            (decision 048). Fills carry `on-spark` dark text (6.2:1); small text uses `spark-text`.
+ * Gathering Pass (decision 062): the brand palette from the brand guidelines, light by default.
+ * Token names are historical and kept so 100+ class names keep working:
+ *   canvas / surface / mist / line   page ground, cards, raised fills, borders
+ *   ink / slate                      primary and secondary text
+ *   navy                             filled navy buttons, my chat bubbles, the app bar
+ *   orange                           THE accent: key action, active tab, selected chip, progress, focus ring
+ *   on-accent                        text on orange (navy, 5.4:1)
+ *   orange-deep                      small orange text on light grounds (#B04A00, AA)
+ *   spark / on-spark / spark-text    "now" and "celebrate": same orange family
+ *   link / fb / fb-fill              navy text links and their hover
+ *   band-*                           wristband colours: event type and registration state
  */
 @theme {
-  --color-canvas: #111315;
-  --color-surface: #191c1f;
-  --color-mist: #24282c;
-  --color-line: #343a40;
-  --color-ink: #eff1f2;
-  --color-slate: #a7adb3;
-  --color-navy: #092363;
-  --color-navy-soft: #173682;
-  --color-link: #86a2ea;
-  --color-orange: #86a2ea;
-  --color-orange-deep: #4599ff;
-  --color-fb: #4599ff;
-  --color-fb-fill: #0866ff;
-  --color-spark: #f86800;
-  --color-on-spark: #111315;
-  --color-spark-text: #ff9042;
-  --color-on-accent: #111315;
-  --color-data: #86a2ea; /* single-series charts: logo-blue tint that reads on dark grey */
+  --color-canvas: #f6f7fb;
+  --color-surface: #ffffff;
+  --color-mist: #edf0f7;
+  --color-line: #dde2ec;
+  --color-ink: #0e1b3d;
+  --color-slate: #3b4a6b;
+  --color-navy: #0a2463;
+  --color-navy-soft: #16348a;
+  --color-bar: #0a2463;
+  --color-link: #0a2463;
+  --color-orange: #ff6a00;
+  --color-orange-deep: #b04a00;
+  --color-fb: #16348a;
+  --color-fb-fill: #16348a;
+  --color-spark: #ff6a00;
+  --color-on-spark: #0a2463;
+  --color-spark-text: #b04a00;
+  --color-on-accent: #0a2463;
+  --color-data: #0a2463;
+  --color-band-navy: #0a2463;
+  --color-band-orange: #ff6a00;
+  --color-band-green: #1f7a5c;
+  --color-band-plum: #6b3fa0;
+  --color-red-300: #b91c1c;
+  --color-emerald-300: #047857;
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --font-display: var(--font-montserrat), var(--font-inter), system-ui, sans-serif;
   --radius-card: 16px;
-  --shadow-card: none;
+  --shadow-card: 0 1px 2px rgb(10 36 99 / 0.05), 0 4px 14px -6px rgb(10 36 99 / 0.12);
 }
 
-/* Light mode (Profile → Appearance) and printable documents (certificates) use the light brand palette. */
-.theme-light,
-:root[data-theme="light"] {
+/* Night mode (Profile → Appearance): navy-charcoal, same orange. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-canvas: #0b1220;
+  --color-surface: #131b2e;
+  --color-mist: #1c2640;
+  --color-line: #2a3552;
+  --color-ink: #eef1f7;
+  --color-slate: #a9b3c9;
+  --color-navy: #2b4aa0;
+  --color-navy-soft: #3557b7;
+  --color-bar: #0e1730;
+  --color-link: #9db4f0;
+  --color-orange: #ff7a1a;
+  --color-orange-deep: #ff9a4d;
+  --color-fb: #c2d1f7;
+  --color-fb-fill: #3557b7;
+  --color-spark: #ff7a1a;
+  --color-on-spark: #0a2463;
+  --color-spark-text: #ff9a4d;
+  --color-on-accent: #0a2463;
+  --color-data: #9db4f0;
+  --color-band-navy: #6f8fe0;
+  --color-band-green: #3fae86;
+  --color-band-plum: #a681d6;
+  --color-red-300: #fca5a5;
+  --color-emerald-300: #6ee7b7;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+}
+
+/* Printable documents (certificates) always use the light palette. */
+.theme-light {
   color-scheme: light;
-  --glow: rgb(42 51 60 / 0.045);
-  --color-data: #092363;
-  --color-orange: #092363;
-  --color-on-accent: #ffffff;
-  /* Status text tuned for dark surfaces is too pale on white: map it back to the deep shades. */
-  --color-red-300: #b91c1c;
-  --color-emerald-300: #047857;
-  --color-canvas: #f2f3f4;
+  --color-canvas: #f6f7fb;
   --color-surface: #ffffff;
-  --color-mist: #e7e9eb;
-  --color-line: #d8dce0;
-  --color-ink: #252a2e;
-  --color-slate: #626b73;
-  --color-navy: #092363;
-  --color-navy-soft: #173682;
-  --color-link: #092363;
-  --color-orange-deep: #0064d1;
-  --color-fb: #0064d1;
-  --color-spark-text: #a34400;
-  --shadow-card: none;
-  --radius-card: 16px;
+  --color-mist: #edf0f7;
+  --color-line: #dde2ec;
+  --color-ink: #0e1b3d;
+  --color-slate: #3b4a6b;
+  --color-navy: #0a2463;
+  --color-link: #0a2463;
+  --color-orange-deep: #b04a00;
+  --color-spark-text: #b04a00;
+  --color-data: #0a2463;
+  --shadow-card: 0 1px 2px rgb(10 36 99 / 0.05), 0 4px 14px -6px rgb(10 36 99 / 0.12);
   color: var(--color-ink);
   background: var(--color-canvas);
 }
 
-/* The one glossy signature: a soft top highlight plus an ember underglow on primary actions. */
-@utility gloss-accent {
-  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.24), rgb(255 255 255 / 0) 55%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2);
-}
-
-@utility gloss-navy {
-  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0) 60%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 8px 20px -12px rgb(0 0 0 / 0.8);
-}
-
-/* Sticky bars: mostly opaque so text under them never shows through enough to hurt legibility. */
-@utility bar-glass {
-  background-color: color-mix(in srgb, var(--color-canvas) 90%, transparent);
-  backdrop-filter: blur(16px) saturate(145%);
-}
-
-@utility glass-rail {
-  background-color: color-mix(in srgb, var(--color-surface) 82%, transparent);
-  backdrop-filter: blur(20px) saturate(145%);
-  border: 1px solid rgb(255 255 255 / 0.09);
-  box-shadow: 0 24px 60px -36px rgb(0 0 0 / 0.95), inset 0 1px 0 rgb(255 255 255 / 0.09);
-}
-
-@utility surface-gloss {
+/* The card surface: white, hairline border, soft navy-tinted shadow. */
+@utility surface-card {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: 1px solid color-mix(in srgb, var(--color-line) 70%, transparent);
+  box-shadow: var(--shadow-card);
 }
 
-:root[data-theme="light"] .glass-rail,
-.theme-light .glass-rail {
-  background-color: rgb(255 255 255 / 0.92);
-  border-color: rgb(37 42 46 / 0.12);
-  box-shadow: 0 14px 36px -22px rgb(37 42 46 / 0.24), inset 0 1px 0 rgb(255 255 255 / 0.9);
-}
-
-:root[data-theme="light"] .surface-gloss,
-.theme-light .surface-gloss {
-  background-color: var(--color-surface);
-  background-image: none;
-  border-color: rgb(37 42 46 / 0.1);
+/* The signature: a ticket stub's tear line with a punched notch at each end. */
+@utility tear {
+  position: relative;
+  border-left: 2px dashed var(--color-line);
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    left: -10px;
+    width: 18px;
+    height: 18px;
+    border-radius: 9999px;
+    background: var(--color-canvas);
+  }
+  &::before { top: -10px; }
+  &::after { bottom: -10px; }
 }
 
 /* Swipeable chip rows: keep the swipe, drop the scrollbar track. */
@@ -121,8 +131,7 @@
 
 html {
   -webkit-tap-highlight-color: transparent;
-  color-scheme: dark;
-  --glow: rgb(230 234 237 / 0.05);
+  color-scheme: light;
 }
 
 /* Two logo files: white for dark backgrounds, navy for light ones. */
@@ -132,15 +141,27 @@ html {
 }
 
 body {
-  background:
-    radial-gradient(900px 480px at 50% -160px, var(--glow), transparent 70%) no-repeat,
-    var(--color-canvas);
+  -webkit-font-smoothing: antialiased;
+  caret-color: var(--color-link);
+  background: var(--color-canvas);
   color: var(--color-ink);
   font-family: var(--font-sans);
 }
 
 ::selection {
-  background: rgb(134 162 234 / 0.35);
+  background: rgb(255 106 0 / 0.22);
+}
+
+/* Browser surfaces belong to the design too: thin themed scrollbars, figures that line up. */
+html {
+  scrollbar-color: var(--color-line) transparent;
+  scrollbar-width: thin;
+}
+table, [data-numeric], .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+h1, h2, h3 {
+  text-wrap: balance;
 }
 
 :focus-visible:not(input):not(textarea):not(select) {

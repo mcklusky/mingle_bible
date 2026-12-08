@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#111315",
+  themeColor: "#0A2463",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -25,7 +25,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en-GH" data-theme="dark" className={`${inter.variable} ${montserrat.variable}`} suppressHydrationWarning>
+    <html lang="en-GH" data-theme="light" className={`${inter.variable} ${montserrat.variable}`} suppressHydrationWarning>
       <head>
         {/* Tiny static script: sets the theme before first paint so light-mode users see no dark flash. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />

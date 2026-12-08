@@ -28,7 +28,7 @@ export default function ManageCoursePage() {
 
   return (
     <div className="space-y-4">
-      <Link href={`/learn/${id}`} className="inline-flex min-h-11 items-center gap-1 font-semibold text-slate">
+      <Link href={`/learn/${id}`} className="-ml-2 inline-flex min-h-10 items-center gap-1 rounded-lg pl-1 pr-3 text-sm font-semibold text-slate hover:bg-mist hover:text-ink">
         <ChevronLeft className="size-5" aria-hidden /> {c.title}
       </Link>
       <PageTitle>Manage class</PageTitle>

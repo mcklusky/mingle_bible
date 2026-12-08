@@ -75,10 +75,10 @@ export default function StudyPage() {
   return (
     <div className="space-y-4">
       <PageTitle>Study and devotionals</PageTitle>
-      <div role="tablist" className="grid grid-cols-3 rounded-full bg-mist p-1">
+      <div role="tablist" className="flex gap-1 rounded-xl bg-mist p-1">
         {TABS.map((k) => (
           <button key={k} role="tab" type="button" aria-selected={topic === k} onClick={() => setTopic(k)}
-            className={`min-h-11 rounded-full px-2 text-sm font-semibold ${topic === k ? "bg-navy text-white gloss-navy" : "text-slate"}`}>
+            className={`min-h-10 flex-auto whitespace-nowrap rounded-lg px-3 text-sm font-semibold leading-tight transition-colors ${topic === k ? "bg-surface text-ink shadow-sm" : "text-slate hover:text-ink"}`}>
             {k === "study" ? "Come Follow Me" : k === "devotional" ? "Devotionals" : "Spotlights"}
           </button>
         ))}

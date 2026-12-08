@@ -8,8 +8,9 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { useAuth } from "@/components/Providers";
-import { Button, Card, EmptyState, ErrorState, LinkButton, Notice, PageTitle, Spinner } from "@/components/ui";
+import { Button, Card, EmptyState, ErrorState, inputClass, LinkButton, Notice, PageTitle, Spinner } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
+import { KIND_BAND } from "@/components/EventCard";
 import { eventWhen, KIND_LABEL, timeAgo } from "@/lib/format";
 import { can } from "@/lib/roles";
 import type { EventKind, ManagedEvent } from "@/lib/types";
@@ -33,22 +34,23 @@ const ATTENTION_ICON: Record<string, typeof UserCheck> = {
 };
 const ACTIVITY_ICON = { registration: CalendarPlus, checkin: ScanLine, signup: UserPlus };
 
+/** One cell of the compact 7-day strip: figure, label, and the change against last week. */
 function StatCard({ label, trend }: { label: string; trend: Trend }) {
   const diff = trend.now - trend.before;
   const Arrow = diff >= 0 ? ArrowUpRight : ArrowDownRight;
   return (
-    <Card className="space-y-1">
-      <p className="text-sm text-slate">{label}</p>
-      <p className="font-display text-3xl font-extrabold tabular-nums">{trend.now}</p>
-      <p className={`flex items-center gap-1 text-xs font-semibold ${diff > 0 ? "text-emerald-300" : diff < 0 ? "text-orange-deep" : "text-slate"}`}>
-        {diff !== 0 && <Arrow className="size-3.5" aria-hidden />}
-        {diff === 0 ? "Same as last week" : `${Math.abs(diff)} ${diff > 0 ? "more" : "fewer"} than last week`}
+    <div className="min-w-0 px-3 py-3 first:pl-4 sm:px-5 sm:py-4">
+      <p className="truncate text-xs font-semibold text-slate sm:text-sm">{label}</p>
+      <p className="mt-0.5 font-display text-2xl font-extrabold tabular-nums">{trend.now}</p>
+      <p className={`flex items-center gap-0.5 text-xs font-semibold ${diff > 0 ? "text-emerald-300" : diff < 0 ? "text-orange-deep" : "text-slate"}`}>
+        {diff !== 0 && <Arrow className="size-3.5 shrink-0" aria-hidden />}
+        <span className="truncate">{diff === 0 ? "Same" : `${diff > 0 ? "+" : "−"}${Math.abs(diff)}`}<span className="hidden sm:inline"> {diff === 0 ? "as last week" : "vs last week"}</span></span>
       </p>
-    </Card>
+    </div>
   );
 }
 
-/** Upcoming event with fill bar and quick edits (capacity, publish, cancel) without leaving the dashboard. */
+/** Dense upcoming-event row: band, title, going count, scan/edit, and quick capacity/publish edits. Cancelling lives on the event page. */
 function EventRow({ e, onChanged }: { e: Upcoming; onChanged: () => void }) {
   const [editing, setEditing] = useState(false);
   const [capacity, setCapacity] = useState(e.capacity?.toString() ?? "");
@@ -70,64 +72,61 @@ function EventRow({ e, onChanged }: { e: Upcoming; onChanged: () => void }) {
     }
   }
 
+  const waiting = [e.waiting && `${e.waiting} to approve`, e.waitlist && `${e.waitlist} waitlist`].filter(Boolean).join(" · ");
   return (
-    <Card as="li" className="space-y-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold text-orange-deep">{KIND_LABEL[e.kind]}{e.status === "draft" && " · Draft"}</p>
-          <Link href={`/leader/events/${e.id}`} className="block truncate font-display text-lg font-bold hover:underline">{e.title}</Link>
-          <p className="text-sm text-slate">{eventWhen(e.starts_at)}</p>
+    <li className="px-4 py-3">
+      <div className="flex items-center gap-3">
+        <span className={`h-9 w-1.5 shrink-0 rounded-full ${KIND_BAND[e.kind]}`} aria-label={KIND_LABEL[e.kind]} />
+        <div className="min-w-0 flex-1">
+          <Link href={`/leader/events/${e.id}`} className="block truncate font-semibold hover:underline">{e.title}</Link>
+          <p className="truncate text-sm text-slate">
+            {eventWhen(e.starts_at)}{e.status === "draft" && <span className="ml-1.5 rounded-full bg-mist px-2 py-0.5 text-xs font-semibold">Draft</span>}
+          </p>
+        </div>
+        <div className="shrink-0 text-right text-sm leading-tight tabular-nums">
+          <p><strong>{e.confirmed}</strong>{e.capacity ? <span className="text-slate">/{e.capacity}</span> : ""}</p>
+          <p className="text-xs text-slate">going</p>
         </div>
         <div className="flex shrink-0">
-          <Link href={`/leader/events/${e.id}/scan`} className="grid size-11 place-items-center rounded-full text-slate hover:bg-mist hover:text-ink" aria-label={`Scan check-ins for ${e.title}`}><ScanLine className="size-5" /></Link>
-          <Link href={`/leader/events/${e.id}/edit`} className="grid size-11 place-items-center rounded-full text-slate hover:bg-mist hover:text-ink" aria-label={`Edit ${e.title}`}><Pencil className="size-5" /></Link>
+          <Link href={`/leader/events/${e.id}/scan`} className="grid size-10 place-items-center rounded-full text-slate hover:bg-mist hover:text-ink" aria-label={`Scan check-ins for ${e.title}`}><ScanLine className="size-5" /></Link>
+          <Link href={`/leader/events/${e.id}/edit`} className="hidden size-10 place-items-center rounded-full text-slate hover:bg-mist hover:text-ink sm:grid" aria-label={`Edit ${e.title}`}><Pencil className="size-5" /></Link>
         </div>
       </div>
-
-      <div className="space-y-1.5">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
-          <span><strong className="tabular-nums">{e.confirmed}</strong>{e.capacity ? ` of ${e.capacity}` : ""} going</span>
-          <span className="text-slate">
-            {[e.waiting && `${e.waiting} waiting for you`, e.waitlist && `${e.waitlist} on waitlist`].filter(Boolean).join(", ") || "No one waiting"}
-          </span>
-        </div>
-        {fill !== null && (
-          <div className="h-2 overflow-hidden rounded-full bg-mist" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={fill} aria-label={`${fill}% full`}>
-            <div className={`h-full rounded-full ${fill >= 100 ? "bg-orange" : "bg-data"}`} style={{ width: `${fill}%` }} />
-          </div>
-        )}
-      </div>
-
-      {editing ? (
-        <form className="flex flex-wrap items-end gap-2" onSubmit={(x) => { x.preventDefault(); run("cap", () => api(`/api/events/${e.id}/`, { method: "PATCH", body: { capacity: capacity ? Number(capacity) : null } })); }}>
-          <label className="text-sm font-semibold">Places
-            <input type="number" min={1} inputMode="numeric" value={capacity} onChange={(x) => setCapacity(x.target.value)} placeholder="No limit"
-              className="mt-1 block min-h-11 w-28 rounded-xl border border-line bg-canvas/70 px-3 text-ink focus:border-orange focus:outline-none focus:ring-0 focus-visible:outline-none" />
-          </label>
-          <Button type="submit" busy={busy === "cap"}>Save</Button>
-          <Button type="button" variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>
-        </form>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          <Button variant="ghost" className="min-h-11 px-4 text-sm" onClick={() => setEditing(true)}>Change places</Button>
-          {e.status === "draft" && (
-            <Button className="min-h-11 px-4 text-sm" busy={busy === "pub"} onClick={() => run("pub", () => api(`/api/events/${e.id}/`, { method: "PATCH", body: { status: "published" } }))}>Publish</Button>
-          )}
-          <Button variant="danger" className="min-h-11 px-4 text-sm" busy={busy === "cancel"}
-            onClick={() => { if (confirm(`Cancel ${e.title}? Everyone registered will be told.`)) run("cancel", () => api(`/api/events/${e.id}/cancel/`, { method: "POST" })); }}>
-            Cancel event
-          </Button>
+      {fill !== null && (
+        <div className="ml-[18px] mt-2 h-1.5 overflow-hidden rounded-full bg-mist" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={fill} aria-label={`${fill}% full`}>
+          <div className={`h-full rounded-full ${fill >= 100 ? "bg-orange" : "bg-data"}`} style={{ width: `${fill}%` }} />
         </div>
       )}
-      {error && <Notice tone="warn">{error}</Notice>}
-    </Card>
+      {editing ? (
+        <form className="ml-[18px] mt-2 flex flex-wrap items-end gap-2" onSubmit={(x) => { x.preventDefault(); run("cap", () => api(`/api/events/${e.id}/`, { method: "PATCH", body: { capacity: capacity ? Number(capacity) : null } })); }}>
+          <label className="text-sm font-semibold">Places
+            <input type="number" min={1} inputMode="numeric" value={capacity} onChange={(x) => setCapacity(x.target.value)} placeholder="No limit"
+              className={`${inputClass} mt-1 w-28`} />
+          </label>
+          <Button type="submit" size="sm" busy={busy === "cap"}>Save</Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(false)}>Cancel</Button>
+        </form>
+      ) : (
+        <div className="ml-[18px] mt-1.5 flex flex-wrap items-center gap-x-3 text-sm">
+          {waiting && <span className="font-semibold text-orange-deep">{waiting}</span>}
+          <button type="button" className="min-h-8 font-semibold text-link hover:underline" onClick={() => setEditing(true)}>Change places</button>
+          {e.status === "draft" && (
+            <button type="button" disabled={!!busy} className="min-h-8 font-semibold text-link hover:underline disabled:opacity-50"
+              onClick={() => run("pub", () => api(`/api/events/${e.id}/`, { method: "PATCH", body: { status: "published" } }))}>
+              {busy === "pub" ? "Publishing…" : "Publish"}
+            </button>
+          )}
+        </div>
+      )}
+      {error && <div className="mt-2"><Notice tone="warn">{error}</Notice></div>}
+    </li>
   );
 }
 
 function Tool({ href, Icon, title }: { href: string; Icon: typeof UserCheck; title: string }) {
   return (
-    <Link href={href} className="flex min-h-14 items-center gap-3 rounded-2xl bg-surface px-4 py-3 font-semibold shadow-card ring-1 ring-white/5 hover:bg-mist">
-      <span className="grid size-9 place-items-center rounded-xl bg-navy text-white gloss-navy" aria-hidden><Icon className="size-4.5" /></span>
+    <Link href={href} className="surface-card flex min-h-14 items-center gap-3 rounded-[var(--radius-card)] px-4 py-3 font-semibold transition-colors hover:bg-mist">
+      <span className="grid size-9 place-items-center rounded-xl bg-mist text-link" aria-hidden><Icon className="size-[18px]" /></span>
       <span className="flex-1">{title}</span>
       <ChevronRight className="size-5 text-slate" aria-hidden />
     </Link>
@@ -160,7 +159,7 @@ export default function LeaderPage() {
                   const Icon = ATTENTION_ICON[a.key] ?? Activity;
                   return (
                     <li key={a.key}>
-                      <Link href={a.href} className="flex h-full flex-col gap-2 rounded-[var(--radius-card)] bg-surface p-4 shadow-card ring-1 ring-orange/40 transition hover:bg-mist">
+                      <Link href={a.href} className="flex h-full flex-col gap-2 rounded-[var(--radius-card)] bg-surface p-4 shadow-card ring-1 ring-orange/50 transition-colors hover:bg-orange/5">
                         <span className="flex items-center justify-between">
                           <Icon className="size-5 text-orange-deep" aria-hidden />
                           <span className="font-display text-2xl font-extrabold tabular-nums">{a.count}</span>
@@ -174,27 +173,27 @@ export default function LeaderPage() {
             )}
             {attention.some((a) => !a.count) && <p className="flex items-start gap-2 text-sm text-slate">
               <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-300" aria-hidden />
-              <span>Nothing waiting: {attention.filter((a) => !a.count).map((a) => a.label.toLowerCase()).join(", ")}.</span>
+              <span>Nothing else waiting: {attention.filter((a) => !a.count).map((a) => a.label.toLowerCase()).join(", ")}.</span>
             </p>}
           </section>
 
           <section aria-labelledby="week" className="space-y-2">
             <h2 id="week" className="font-display text-lg font-bold">Last 7 days</h2>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div className="surface-card grid grid-cols-3 divide-x divide-line rounded-[var(--radius-card)]">
               <StatCard label="Registrations" trend={d.week.registrations} />
               <StatCard label="Check-ins" trend={d.week.checkins} />
               <StatCard label="New sign-ups" trend={d.week.signups} />
             </div>
           </section>
 
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
             <section id="events" aria-labelledby="upcoming" className="scroll-mt-20 space-y-2">
               <h2 id="upcoming" className="font-display text-lg font-bold">Upcoming events</h2>
               {!d.upcoming.length ? (
                 <EmptyState icon={<CalendarPlus className="size-8" />} title="Nothing scheduled" body="Create an event and you'll manage it from here."
                   action={<LinkButton href="/leader/events/new">Create an event</LinkButton>} />
               ) : (
-                <ul className="space-y-3">{d.upcoming.map((e) => <EventRow key={e.id} e={e} onChanged={() => { dash.reload(); past.reload(); }} />)}</ul>
+                <ul className="surface-card divide-y divide-line overflow-hidden rounded-[var(--radius-card)]">{d.upcoming.map((e) => <EventRow key={e.id} e={e} onChanged={() => { dash.reload(); past.reload(); }} />)}</ul>
               )}
             </section>
 
@@ -207,7 +206,7 @@ export default function LeaderPage() {
                       const Icon = ACTIVITY_ICON[a.kind];
                       return (
                         <li key={i} className="flex gap-3">
-                          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-mist text-orange-deep" aria-hidden><Icon className="size-4" /></span>
+                          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-mist text-link" aria-hidden><Icon className="size-4" /></span>
                           <Link href={a.href} className="min-w-0 text-sm hover:underline">
                             <span className="block">{a.text}</span>
                             <span className="block text-xs text-slate">{timeAgo(a.at)}</span>
@@ -238,7 +237,7 @@ export default function LeaderPage() {
       {runsEvents && !!recent.length && (
         <section aria-labelledby="past" className="space-y-2">
           <h2 id="past" className="font-display text-lg font-bold">Recent events</h2>
-          <div className="overflow-x-auto rounded-[var(--radius-card)] bg-surface shadow-card ring-1 ring-white/5">
+          <div className="surface-card overflow-x-auto rounded-[var(--radius-card)]">
             <table className="w-full min-w-[28rem] text-sm">
               <thead><tr className="text-left text-slate">
                 <th className="p-3 font-semibold">Event</th><th className="p-3 text-right font-semibold">Registered</th>

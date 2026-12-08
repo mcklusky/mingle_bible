@@ -11,7 +11,7 @@ import { useLoad } from "@/lib/useLoad";
 type Person = { id: UUID; name: string; photo: string | null; wished: boolean };
 type Data = { mine: { wishes: string[] } | null; today: Person[] };
 
-const COLORS = ["#f86800", "#86a2ea", "#4599ff", "#f7b928", "#ff5a6e", "#ffffff"];
+const COLORS = ["#ff6a00", "#ffb27a", "#ffffff", "#9db4f0", "#ffd2b0"];
 // Fixed, spread-out positions so every render matches (no Math.random during render).
 const PIECES = Array.from({ length: 28 }, (_, i) => ({
   left: (i * 37) % 100, delay: (i * 53) % 900, dur: 1600 + ((i * 71) % 1200), size: 6 + (i % 3) * 2,
@@ -59,7 +59,7 @@ export function Birthdays({ firstName }: { firstName: string }) {
   return (
     <div className="space-y-3">
       {mine && (
-        <section className="relative overflow-hidden rounded-[var(--radius-card)] bg-gradient-to-br from-navy to-navy-soft p-5 text-white" aria-labelledby="bday-me">
+        <section className="relative overflow-hidden rounded-[var(--radius-card)] bg-navy p-5 text-white" aria-labelledby="bday-me">
           <Confetti />
           <p className="text-4xl" aria-hidden>🎂</p>
           <h2 id="bday-me" className="mt-2 font-display text-2xl font-extrabold">Happy birthday, {firstName}!</h2>

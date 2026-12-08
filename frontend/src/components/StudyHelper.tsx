@@ -46,7 +46,7 @@ export function StudyHelper({ lessonId }: { lessonId?: string }) {
   return (
     <Card as="section" aria-labelledby="study-helper" className="space-y-3">
       <div className="flex items-center gap-2">
-        <span className="grid size-9 place-items-center rounded-xl bg-navy text-white gloss-navy" aria-hidden><Sparkles className="size-4.5" /></span>
+        <span className="grid size-9 place-items-center rounded-xl bg-navy text-white" aria-hidden><Sparkles className="size-4.5" /></span>
         <h2 id="study-helper" className="font-display text-lg font-bold">Study helper</h2>
       </div>
       <form onSubmit={submit} className="space-y-3">
