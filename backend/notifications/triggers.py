@@ -25,6 +25,14 @@ def ward_change_decided(change):
     notify([change.user], T.ACCOUNT, title, body, "/profile")
 
 
+def name_change_decided(change):
+    if change.status == "approved":
+        title, body = "Name change approved", f"Your name is now {change.first_name} {change.last_name}."
+    else:
+        title, body = "Name change not approved", change.reason or "Your name change was not approved."
+    notify([change.user], T.ACCOUNT, title, body, "/profile")
+
+
 def member_conversion_decided(conversion):
     if conversion.status == "approved":
         title = "Your membership is approved"

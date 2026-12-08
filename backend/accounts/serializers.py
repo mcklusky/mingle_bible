@@ -5,7 +5,7 @@ from common.images import ImageUploadField
 from org.models import GatheringPlace, Ward
 
 from . import otp
-from .models import Interest, MemberApproval, MemberConversion, User, WardChange
+from .models import Interest, MemberApproval, MemberConversion, NameChange, User, WardChange
 
 
 def is_adult(dob, today):
@@ -57,7 +57,8 @@ class MeSerializer(serializers.ModelSerializer):
             "interests", "privacy_show_phone", "celebrate_birthday", "sms_event_updates", "wants_to_learn_more", "language",
             "membership_type", "ward", "stake", "home_gathering_place", "status", "suspended_until", "onboarded", "approval", "roles",
         ]
-        read_only_fields = ["id", "phone", "photo", "membership_type", "ward", "home_gathering_place", "status", "suspended_until"]
+        # Email changes go through /api/me/email/ (two codes); real names through /api/me/name-change/ once approved.
+        read_only_fields = ["id", "phone", "email", "photo", "membership_type", "ward", "home_gathering_place", "status", "suspended_until"]
 
     def get_roles(self, user):
         return list(user.roles.filter(active=True).values("role", "scope_type", "scope_id"))
@@ -76,6 +77,18 @@ class MeSerializer(serializers.ModelSerializer):
         if not value.strip():
             raise serializers.ValidationError("Display name can't be empty.")
         return value.strip()
+
+    def _locked_name(self, field, value):
+        value = value.strip()
+        if self.instance.status != User.Status.PENDING and value != getattr(self.instance, field):
+            raise serializers.ValidationError("Your real name can only be changed with a leader's approval. Use \u201cRequest a name change\u201d.")
+        return value
+
+    def validate_first_name(self, value):
+        return self._locked_name("first_name", value)
+
+    def validate_last_name(self, value):
+        return self._locked_name("last_name", value)
 
     def validate_wants_to_learn_more(self, value):
         if value and self.instance.membership_type != User.Membership.FRIEND:
@@ -171,6 +184,39 @@ class DecisionSerializer(serializers.Serializer):
         if data["decision"] == MemberApproval.Decision.REJECTED and not data["reason"].strip():
             raise serializers.ValidationError({"reason": "Give a reason so the person knows what to do next."})
         return data
+
+
+class EmailChangeSerializer(serializers.Serializer):
+    email = serializers.EmailField(max_length=254)
+    code = serializers.RegexField(r"^\s*\d{6}\s*$", required=False, error_messages={"invalid": "Enter the 6-digit code."})
+    old_code = serializers.RegexField(r"^\s*\d{6}\s*$", required=False, error_messages={"invalid": "Enter the 6-digit code."})
+
+
+class NameChangeCreateSerializer(serializers.Serializer):
+    first_name = serializers.CharField(max_length=60)
+    last_name = serializers.CharField(max_length=60)
+    note = serializers.CharField(max_length=300, required=False, allow_blank=True, default="")
+
+    def validate(self, data):
+        data = {k: v.strip() for k, v in data.items()}
+        if not data["first_name"] or not data["last_name"]:
+            raise serializers.ValidationError({"first_name": "Enter your first and last name."})
+        return data
+
+
+class NameChangeSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = NameChange
+        fields = ["id", "first_name", "last_name", "note", "status", "reason", "created_at", "decided_at"]
+
+
+class NameChangeReviewSerializer(NameChangeSerializer):
+    user_name = serializers.CharField(source="user.display_name", read_only=True)
+    current_first_name = serializers.CharField(source="user.first_name", read_only=True)
+    current_last_name = serializers.CharField(source="user.last_name", read_only=True)
+
+    class Meta(NameChangeSerializer.Meta):
+        fields = NameChangeSerializer.Meta.fields + ["user_name", "current_first_name", "current_last_name"]
 
 
 class WardChangeCreateSerializer(serializers.Serializer):

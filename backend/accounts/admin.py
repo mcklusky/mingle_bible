@@ -2,7 +2,7 @@ from django.contrib import admin
 
 from moderation.models import audit
 
-from .models import Interest, MemberApproval, MemberConversion, RoleAssignment, User, WardChange
+from .models import Interest, MemberApproval, MemberConversion, NameChange, RoleAssignment, User, WardChange
 
 
 class RoleInline(admin.TabularInline):
@@ -124,6 +124,13 @@ class RequestRecordAdmin(admin.ModelAdmin):
 class WardChangeAdmin(RequestRecordAdmin):
     list_display = ["user", "target_ward", "target_gathering_place", "status", "created_at"]
     search_fields = ["user__phone", "user__display_name", "target_ward__name"]
+
+
+@admin.register(NameChange)
+class NameChangeAdmin(RequestRecordAdmin):
+    list_display = ["user", "first_name", "last_name", "status", "created_at"]
+    search_fields = ["user__phone", "user__display_name", "first_name", "last_name"]
+    readonly_fields = ["user", "first_name", "last_name", "note", "reviewer", "decided_at", "created_at"]
 
 
 @admin.register(MemberConversion)

@@ -398,3 +398,10 @@ This replaces the colours in decisions 043–048 and the sidebar icons in 059–
   - The chat composer sat under the bottom tabs.
   - The served logo WebPs had faint semi-transparent white pixels that showed a box on navy.
   - The placeholder "Mingle Bible community" card on home was removed.
+
+## 063 — Hard-to-change profile details (2026-12-08)
+
+- **Email** is the login key (codes go there on the email channel), so `PATCH /api/me/` no longer changes it. `POST /api/me/email/` sends one code to the new address (it works) and one to the current address (the owner agrees); both must match, and each code is bound to the address it went to. Adding a first email needs only the new-address code. The codes use their own OTP keys (`n`/`o` + phone digits), so they never collide with login codes. A member who lost the old inbox asks a leader/admin.
+- **Real name** (first/last) is free to edit while the account is pending; once approved it changes only through `POST /api/me/name-change/`, which a leader approves in `/leader/approvals` (`/api/name-changes/`). Scope: leaders whose roles cover the person's ward or home gathering place — leaders included, never their own request. At most one *approved* change per 60 days; rejections don't count. Display name stays free.
+- **Date of birth** is set once at onboarding and is not on the profile API; only staff can correct it in Django admin.
+- Everything is audited (`email_changed`, `name_change_*`).

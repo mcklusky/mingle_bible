@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 
 from accounts.models import MemberConversion, User, WardChange
 from accounts.permissions import EVENT_MANAGER_ROLES, IsOnboarded, approvable_wards, scoped_places
-from accounts.views import pending_members_for
+from accounts.views import name_changes_for, pending_members_for
 from community.models import ContentStatus, Group
 from community.rules import visible_posts
 from events import rules as event_rules
@@ -99,9 +99,10 @@ class LeaderDashboard(APIView):
         wards = approvable_wards(u)
         attention = [
             {"key": "approvals", "label": "Members to approve", "count": pending_members_for(u).count(), "href": "/leader/approvals"},
-            {"key": "requests", "label": "Transfers and member requests",
+            {"key": "requests", "label": "Transfers, member and name requests",
              "count": WardChange.objects.filter(status="pending", target_ward__in=wards).count()
-                      + MemberConversion.objects.filter(status="pending", target_ward__in=wards).count(), "href": "/leader/approvals"},
+                      + MemberConversion.objects.filter(status="pending", target_ward__in=wards).count()
+                      + name_changes_for(u).count(), "href": "/leader/approvals"},
             {"key": "moderation", "label": "Reports and posts to review",
              "count": reports + posts.filter(status=ContentStatus.PENDING_REVIEW).count()
                       + moderated_message_reports(u).filter(status="open").count(), "href": "/leader/moderation"},

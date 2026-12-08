@@ -9,13 +9,13 @@
           <span style="color:#ff6a00;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;">Connect. Grow. Belong.</span>
         </td></tr>
         <tr><td style="padding:28px 24px 8px;font-size:16px;line-height:1.5;">
-          Your login code is:
+          {% if note %}Your confirmation code is:{% else %}Your login code is:{% endif %}
         </td></tr>
         <tr><td style="padding:4px 24px 16px;">
           <div style="font-size:34px;font-weight:800;letter-spacing:8px;color:#0a2463;background:#fff4ec;border:2px solid #ff6a00;border-radius:12px;padding:14px 0;text-align:center;">{{ code }}</div>
         </td></tr>
         <tr><td style="padding:0 24px 28px;font-size:14px;line-height:1.5;color:#4a5578;">
-          It expires in 5 minutes. If you didn't ask for it, ignore this email. Nobody from Mingle Bible will ever ask you for this code.
+          It expires in 5 minutes. {% if note %}{{ note }}{% else %}If you didn't ask for it, ignore this email.{% endif %} Nobody from Mingle Bible will ever ask you for this code.
         </td></tr>
       </table>
     </td></tr>

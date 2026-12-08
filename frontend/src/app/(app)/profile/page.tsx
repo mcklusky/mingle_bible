@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, Download, LogOut } from "lucide-react";
+import { Camera, Download, Lock, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -29,7 +29,7 @@ export default function ProfilePage() {
   const router = useRouter();
   const [form, setForm] = useState(() => ({
     display_name: me?.display_name ?? "", first_name: me?.first_name ?? "", last_name: me?.last_name ?? "",
-    bio: me?.bio ?? "", email: me?.email ?? "", privacy_show_phone: me?.privacy_show_phone ?? false,
+    bio: me?.bio ?? "", privacy_show_phone: me?.privacy_show_phone ?? false,
     celebrate_birthday: me?.celebrate_birthday ?? false,
     sms_event_updates: me?.sms_event_updates ?? false,
   }));
@@ -41,6 +41,8 @@ export default function ProfilePage() {
   const [exporting, setExporting] = useState(false);
 
   if (!me) return null;
+  // Real name is locked once a leader has approved the account (decision 063).
+  const nameLocked = me.status !== "pending";
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -48,7 +50,8 @@ export default function ProfilePage() {
     setErrors({});
     setSaved(false);
     try {
-      setMe(await api<Me>("/api/me/", { method: "PATCH", body: { ...form, email: form.email || null } }));
+      const { first_name, last_name, ...rest } = form;
+      setMe(await api<Me>("/api/me/", { method: "PATCH", body: nameLocked ? rest : { ...rest, first_name, last_name } }));
       setSaved(true);
     } catch (err) {
       if (err instanceof ApiError && err.data && typeof err.data === "object") {
@@ -117,12 +120,18 @@ export default function ProfilePage() {
       <Card as="section">
         <form onSubmit={save} className="space-y-4">
           {text("display_name", "Name people see")}
-          {text("first_name", "First name", { autoComplete: "given-name" })}
-          {text("last_name", "Last name", { autoComplete: "family-name" })}
+          {nameLocked ? (
+            <LockedRow label="Real name" value={`${me.first_name} ${me.last_name}`.trim() || "Not set"} hint="Changes need a leader's approval. Use Request a name change below." />
+          ) : (
+            <>
+              {text("first_name", "First name", { autoComplete: "given-name" })}
+              {text("last_name", "Last name", { autoComplete: "family-name" })}
+            </>
+          )}
           <Field label="About me" error={errors.bio} hint="Up to 300 characters.">
             {(id, desc) => <textarea id={id} aria-describedby={desc} rows={3} maxLength={300} className={`${inputClass} py-3`} value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} />}
           </Field>
-          {text("email", "Email (optional)", { type: "email", autoComplete: "email" })}
+          <LockedRow label="Email" value={me.email || "Not set"} hint="Change it below. We'll send a code to the new and the current address." />
           <label className="flex items-start gap-3">
             <input type="checkbox" className="mt-1 size-5 accent-orange" checked={form.privacy_show_phone} onChange={(e) => setForm({ ...form, privacy_show_phone: e.target.checked })} />
             <span className="text-sm text-slate">Let event organisers see my phone number</span>
@@ -153,6 +162,8 @@ export default function ProfilePage() {
       </Card>
 
       <ChangePhone onChanged={setMe} />
+      <ChangeEmail current={me.email} onChanged={setMe} />
+      {nameLocked && <NameChange me={me} onChanged={setMe} />}
       <WardTransfer />
       <MemberConversion />
 
@@ -478,6 +489,166 @@ function ChangePhone({ onChanged }: { onChanged: (me: Me) => void }) {
         <div className="flex gap-2">
           <Button type="button" variant="ghost" full onClick={() => { setOpen(false); setSentTo(""); setCode(""); setErrors({}); }}>Cancel</Button>
           <Button type="submit" full busy={busy}>{sentTo ? "Confirm" : "Send code"}</Button>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+function LockedRow({ label, value, hint }: { label: string; value: string; hint: string }) {
+  return (
+    <div>
+      <p className="text-sm font-semibold">{label}</p>
+      <p className="mt-1 flex min-h-11 items-center gap-2 rounded-xl bg-mist px-4 text-ink">
+        <Lock className="size-4 shrink-0 text-slate" aria-hidden /><span className="truncate">{value}</span>
+      </p>
+      <p className="mt-1 text-xs text-slate">{hint}</p>
+    </div>
+  );
+}
+
+function ChangeEmail({ current, onChanged }: { current: string | null; onChanged: (me: Me) => void }) {
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState("");
+  const [sent, setSent] = useState<{ sent_to: string; old_sent_to: string | null } | null>(null);
+  const [code, setCode] = useState("");
+  const [oldCode, setOldCode] = useState("");
+  const [errors, setErrors] = useState<{ email?: string; code?: string; old_code?: string; detail?: string }>({});
+  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  function reset() {
+    setOpen(false); setSent(null); setCode(""); setOldCode(""); setErrors({});
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setErrors({});
+    try {
+      if (!sent) {
+        setSent(await api<{ sent_to: string; old_sent_to: string | null }>("/api/me/email/", { body: { email } }));
+      } else {
+        onChanged(await api<Me>("/api/me/email/", { body: { email, code, ...(sent.old_sent_to ? { old_code: oldCode } : {}) } }));
+        reset();
+        setDone(true);
+      }
+    } catch (err) {
+      if (err instanceof ApiError) {
+        const f = { email: err.field("email"), code: err.field("code"), old_code: err.field("old_code") };
+        setErrors({ ...f, detail: f.email || f.code || f.old_code ? undefined : err.message });
+      } else setErrors({ detail: "That didn't work." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const codeInput = (label: string, value: string, set: (v: string) => void, error?: string) => (
+    <Field label={label} error={error}>
+      {(id, desc) => (
+        <input id={id} aria-describedby={desc} aria-invalid={!!error} className={inputClass} inputMode="numeric"
+          autoComplete="one-time-code" maxLength={6} pattern="\d{6}" required value={value} onChange={(e) => set(e.target.value)} />
+      )}
+    </Field>
+  );
+
+  if (!open) {
+    return (
+      <>
+        {done && <Notice>Email changed.</Notice>}
+        <Button variant="ghost" full onClick={() => { setOpen(true); setDone(false); }}>{current ? "Change email" : "Add an email"}</Button>
+      </>
+    );
+  }
+  return (
+    <Card as="section">
+      <form onSubmit={submit} className="space-y-3">
+        <h2 className="font-display text-lg font-bold">{current ? "Change email" : "Add an email"}</h2>
+        <Field label="New email" error={errors.email}>
+          {(id, desc) => (
+            <input id={id} aria-describedby={desc} aria-invalid={!!errors.email} className={inputClass} type="email"
+              autoComplete="email" required disabled={!!sent} value={email} onChange={(e) => setEmail(e.target.value)} />
+          )}
+        </Field>
+        {sent && codeInput(`Code sent to ${sent.sent_to}`, code, setCode, errors.code)}
+        {sent?.old_sent_to && codeInput(`Code sent to your current email, ${sent.old_sent_to}`, oldCode, setOldCode, errors.old_code)}
+        {errors.detail && <Notice tone="warn">{errors.detail}</Notice>}
+        <div className="flex gap-2">
+          <Button type="button" variant="ghost" full onClick={reset}>Cancel</Button>
+          <Button type="submit" full busy={busy}>{sent ? "Confirm" : "Send codes"}</Button>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+type NameRequest = { first_name: string; last_name: string; status: "pending" | "approved" | "rejected" | "cancelled"; reason: string };
+
+function NameChange({ me, onChanged }: { me: Me; onChanged: (me: Me) => void }) {
+  const mine = useLoad<{ request: NameRequest | null; next_allowed_at: string | null }>("my-name-change", () => api("/api/me/name-change/"));
+  const [open, setOpen] = useState(false);
+  const [first, setFirst] = useState(me.first_name);
+  const [last, setLast] = useState(me.last_name);
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const req = mine.data?.request;
+  const nextAt = mine.data?.next_allowed_at;
+
+  async function run(work: () => Promise<unknown>) {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await work();
+      setOpen(false);
+      mine.reload();
+      onChanged(await api<Me>("/api/me/"));
+    } catch (err) {
+      setError(err instanceof ApiError ? (err.field("first_name") ?? err.field("last_name") ?? err.message) : "That didn't work.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (req?.status === "pending") {
+    return (
+      <Card as="section" className="space-y-3">
+        <p className="text-sm"><span className="font-semibold">Name change waiting for a leader:</span> {req.first_name} {req.last_name}</p>
+        <Button variant="ghost" size="sm" busy={busy} onClick={() => run(() => api("/api/me/name-change/", { method: "DELETE" }))}>Withdraw request</Button>
+        {error && <Notice tone="warn">{error}</Notice>}
+      </Card>
+    );
+  }
+  if (!open) {
+    return (
+      <>
+        {req?.status === "rejected" && <Notice tone="warn">Your name change wasn&apos;t approved{req.reason ? `: ${req.reason}` : "."}</Notice>}
+        {nextAt ? (
+          <p className="text-center text-sm text-slate">You can ask for another name change from {new Date(nextAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}.</p>
+        ) : (
+          <Button variant="ghost" full onClick={() => setOpen(true)}>Request a name change</Button>
+        )}
+      </>
+    );
+  }
+  return (
+    <Card as="section">
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(() => api("/api/me/name-change/", { body: { first_name: first, last_name: last, note } })); }}>
+        <h2 className="font-display text-lg font-bold">Request a name change</h2>
+        <p className="text-sm text-slate">A leader checks it before it changes. You can change your name once every 60 days.</p>
+        <Field label="First name">
+          {(id) => <input id={id} className={inputClass} required maxLength={60} autoComplete="given-name" value={first} onChange={(e) => setFirst(e.target.value)} />}
+        </Field>
+        <Field label="Last name">
+          {(id) => <input id={id} className={inputClass} required maxLength={60} autoComplete="family-name" value={last} onChange={(e) => setLast(e.target.value)} />}
+        </Field>
+        <Field label="Why? (optional)" hint="For example: I got married.">
+          {(id, desc) => <input id={id} aria-describedby={desc} className={inputClass} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />}
+        </Field>
+        {error && <Notice tone="warn">{error}</Notice>}
+        <div className="flex gap-2">
+          <Button type="button" variant="ghost" full onClick={() => setOpen(false)}>Cancel</Button>
+          <Button type="submit" full busy={busy}>Send to a leader</Button>
         </div>
       </form>
     </Card>

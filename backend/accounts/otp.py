@@ -91,7 +91,39 @@ def request_phone_change(user, new_phone: str) -> str:
     return _send(new_phone, user.email if settings.OTP_CHANNEL == "email" else "")
 
 
-def _send(phone: str, dest: str, *, include_debug_code: bool = False):
+def email_change_key(user, which: str) -> str:
+    """OTP key for an email-change code: "n"/"o" + the phone digits. Never collides with an E.164 login key ("+...")."""
+    return which + user.phone.lstrip("+")
+
+
+def request_email_change(user, new_email: str) -> dict:
+    """Codes for moving user to new_email: one to the new address (it works), one to the current address (owner agrees)."""
+    if User.objects.filter(email__iexact=new_email).exclude(pk=user.pk).exists():
+        raise NeedEmail("This email is already used by another account.")
+    sent = {"sent_to": _send(email_change_key(user, "n"), new_email), "old_sent_to": None}
+    if user.email:
+        sent["old_sent_to"] = _send(
+            email_change_key(user, "o"), user.email,
+            note=f"Someone asked to change your Mingle Bible email to {mask_email(new_email)}. "
+                 "Only use this code if it was you. If it wasn't, tell a leader.",
+        )
+    return sent
+
+
+def verify_email_change(user, new_email: str, code: str, old_code: str | None):
+    """Both codes must match, and each must have gone to the right address."""
+    rec = verify_code(email_change_key(user, "n"), code)
+    if rec.email.lower() != new_email.lower():
+        raise OTPError("That code was for a different email. Request a new one.")
+    if user.email:
+        if not old_code:
+            raise NeedEmail(f"Enter the code sent to {mask_email(user.email)}.")
+        old = verify_code(email_change_key(user, "o"), old_code)
+        if old.email.lower() != user.email.lower():
+            raise OTPError("That code was for a different email. Request a new one.")
+
+
+def _send(phone: str, dest: str, *, include_debug_code: bool = False, note: str = ""):
     now = timezone.now()
     recent = OTPCode.objects.filter(phone=phone, created_at__gte=now - timedelta(hours=1)).count()
     local_delivery = settings.DEBUG and (
@@ -114,8 +146,8 @@ def _send(phone: str, dest: str, *, include_debug_code: bool = False):
             raise SendFailed("Text message delivery is not configured. Try again later.")
         return (phone, code) if include_debug_code and local_delivery else phone
     try:
-        send_mail("Your Mingle Bible code", text + "\n\nIf you didn't ask for it, ignore this email.", None, [dest],
-                  html_message=render_to_string("email/otp.html", {"code": code}))
+        send_mail("Your Mingle Bible code", text + "\n\n" + (note or "If you didn't ask for it, ignore this email."), None, [dest],
+                  html_message=render_to_string("email/otp.html", {"code": code, "note": note}))
     except Exception:
         log.exception("OTP email to %s failed", mask_email(dest))
         raise SendFailed("We couldn't send the email. Try again in a minute.")

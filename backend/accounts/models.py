@@ -189,3 +189,27 @@ class MemberConversion(TimeStamped):
                 fields=["user"], condition=Q(status="pending"), name="one_pending_member_conversion_per_user"
             )
         ]
+
+
+class NameChange(TimeStamped):
+    """A member's request to change their real (first/last) name; a leader approves it (decision 063)."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending"
+        APPROVED = "approved"
+        REJECTED = "rejected"
+        CANCELLED = "cancelled"
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="name_changes")
+    first_name = models.CharField(max_length=60)
+    last_name = models.CharField(max_length=60)
+    note = models.CharField(max_length=300, blank=True, help_text="Why the member is changing it")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    reviewer = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="reviewed_name_changes")
+    reason = models.TextField(blank=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user"], condition=Q(status="pending"), name="one_pending_name_change_per_user")
+        ]

@@ -1,3 +1,4 @@
+from datetime import timedelta
 from urllib.parse import urlsplit
 
 from django.conf import settings
@@ -21,8 +22,8 @@ from notifications import triggers
 from . import otp, qr
 from .deletion import delete_account
 from .export import export_data
-from .models import Interest, MemberApproval, MemberConversion, User, WardChange
-from .permissions import IsOnboarded, approvable_wards
+from .models import Interest, MemberApproval, MemberConversion, NameChange, User, WardChange
+from .permissions import APPROVER_ROLES, IsOnboarded, approvable_wards, scoped_places
 from .serializers import (
     DecisionSerializer,
     InterestSerializer,
@@ -35,6 +36,10 @@ from .serializers import (
     PhoneSerializer,
     PhotoSerializer,
     VerifySerializer,
+    EmailChangeSerializer,
+    NameChangeCreateSerializer,
+    NameChangeReviewSerializer,
+    NameChangeSerializer,
     WardChangeCreateSerializer,
     WardChangeReviewSerializer,
     WardChangeSerializer,
@@ -196,6 +201,118 @@ class MePhoneView(APIView):
             return Response({"phone": ["This phone number is already used by another account."]}, status=status.HTTP_400_BAD_REQUEST)
         audit(request, "phone_changed", user, old=old, new=phone)
         return Response(MeSerializer(user, context={"request": request}).data)
+
+
+class MeEmailView(APIView):
+    """POST {email}: codes go to the new address and the current one. POST {email, code, old_code}: switch to it."""
+
+    throttle_scope = "otp"
+
+    def post(self, request):
+        s = EmailChangeSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        user, email = request.user, s.validated_data["email"].strip()
+        if user.email and email.lower() == user.email.lower():
+            return Response({"email": ["This is already your email."]}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            if "code" not in s.validated_data:
+                return Response(otp.request_email_change(user, email), status=status.HTTP_202_ACCEPTED)
+            otp.verify_email_change(user, email, s.validated_data["code"].strip(), (s.validated_data.get("old_code") or "").strip())
+        except otp.NeedEmail as e:
+            return Response({"old_code" if "code" in s.validated_data else "email": [str(e)]}, status=e.status)
+        except otp.OTPError as e:
+            return Response({"code" if "code" in s.validated_data else "detail": [str(e)]}, status=status.HTTP_400_BAD_REQUEST)
+        old = user.email or ""
+        with transaction.atomic():
+            locked = User.objects.select_for_update().get(pk=user.pk)
+            if User.objects.filter(email__iexact=email).exclude(pk=user.pk).exists():
+                return Response({"email": ["This email is already used by another account."]}, status=status.HTTP_400_BAD_REQUEST)
+            locked.email = email
+            locked.save(update_fields=["email", "updated_at"])
+        audit(request, "email_changed", locked, old=otp.mask_email(old) if old else "", new=otp.mask_email(email))
+        return Response(MeSerializer(locked, context={"request": request}).data)
+
+
+NAME_CHANGE_EVERY = timedelta(days=60)
+
+
+class MyNameChangeView(APIView):
+    """A member's real name is locked once approved; changes are requests a leader approves, at most one per 60 days."""
+
+    def get(self, request):
+        change = NameChange.objects.filter(user=request.user).order_by("-created_at").first()
+        return Response({"request": NameChangeSerializer(change).data if change else None, "next_allowed_at": _next_name_change(request.user)})
+
+    def post(self, request):
+        s = NameChangeCreateSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        with transaction.atomic():
+            user = User.objects.select_for_update().get(pk=request.user.pk)
+            if user.status not in (User.Status.ACTIVE, User.Status.LIMITED):
+                return Response({"detail": "You can edit your name directly until your membership is approved."}, status=status.HTTP_403_FORBIDDEN)
+            if (s.validated_data["first_name"], s.validated_data["last_name"]) == (user.first_name, user.last_name):
+                return Response({"first_name": ["That's already your name."]}, status=status.HTTP_400_BAD_REQUEST)
+            if NameChange.objects.filter(user=user, status=NameChange.Status.PENDING).exists():
+                return Response({"detail": "You already have a name change waiting for review."}, status=status.HTTP_409_CONFLICT)
+            next_at = _next_name_change(user)
+            if next_at:
+                return Response({"detail": f"You can ask for another name change from {next_at.day} {next_at:%b %Y}."}, status=status.HTTP_409_CONFLICT)
+            change = NameChange.objects.create(user=user, **s.validated_data)
+            audit(request, "name_change_requested", change)
+        return Response(NameChangeSerializer(change).data, status=status.HTTP_201_CREATED)
+
+    def delete(self, request):
+        with transaction.atomic():
+            change = NameChange.objects.select_for_update().filter(user=request.user, status=NameChange.Status.PENDING).first()
+            if change:
+                change.status = NameChange.Status.CANCELLED
+                change.decided_at = timezone.now()
+                change.save(update_fields=["status", "decided_at", "updated_at"])
+                audit(request, "name_change_cancelled", change)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def _next_name_change(user):
+    """When the member may ask again, or None. Only approved changes use up the allowance."""
+    last = NameChange.objects.filter(user=user, status=NameChange.Status.APPROVED).order_by("-decided_at").values_list("decided_at", flat=True).first()
+    return last + NAME_CHANGE_EVERY if last and last + NAME_CHANGE_EVERY > timezone.now() else None
+
+
+def name_changes_for(leader):
+    """Requests from people in the leader's wards or gathering places, leaders included (so theirs reach someone), never their own."""
+    places = scoped_places(leader, APPROVER_ROLES)
+    return NameChange.objects.filter(
+        Q(user__ward__in=places["ward"]) | Q(user__home_gathering_place__in=places["gathering_place"]),
+        status=NameChange.Status.PENDING,
+    ).exclude(user=leader).distinct()
+
+
+class NameChangeQueue(APIView):
+    def get(self, request):
+        return Response(NameChangeReviewSerializer(name_changes_for(request.user).select_related("user").order_by("created_at"), many=True).data)
+
+    def post(self, request, change_id):
+        s = DecisionSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        with transaction.atomic():
+            # 404 outside the leader's scope, so other people's requests are not revealed.
+            initial = get_object_or_404(name_changes_for(request.user), pk=change_id)
+            user = User.objects.select_for_update().get(pk=initial.user_id)
+            change = get_object_or_404(NameChange.objects.select_for_update(), pk=change_id, status=NameChange.Status.PENDING)
+            old = f"{user.first_name} {user.last_name}".strip()
+            change.reviewer = request.user
+            change.reason = s.validated_data["reason"].strip()
+            change.decided_at = timezone.now()
+            if s.validated_data["decision"] == MemberApproval.Decision.APPROVED:
+                user.first_name, user.last_name = change.first_name, change.last_name
+                user.save(update_fields=["first_name", "last_name", "updated_at"])
+                change.status = NameChange.Status.APPROVED
+            else:
+                change.status = NameChange.Status.REJECTED
+            change.save(update_fields=["reviewer", "reason", "decided_at", "status", "updated_at"])
+            audit(request, f"name_change_{change.status}", change, user=str(user.pk), old=old)
+            triggers.name_change_decided(change)
+        return Response(NameChangeSerializer(change).data)
 
 
 class MeExportView(APIView):
