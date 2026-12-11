@@ -79,7 +79,8 @@ def _hash(phone: str, code: str) -> str:
 def request_code(phone: str, email: str | None = None, *, include_debug_code: bool = False):
     """Send a login code; returns where it went (phone, or masked email)."""
     dest = _email_for(phone, email) if settings.OTP_CHANNEL == "email" else ""
-    return _send(phone, dest, include_debug_code=include_debug_code)
+    show = settings.OTP_SHOW_CODE and not User.objects.filter(phone=phone, is_staff=True).exists()
+    return _send(phone, dest, include_debug_code=include_debug_code, show_code=show)
 
 
 def request_phone_change(user, new_phone: str) -> str:
@@ -123,7 +124,7 @@ def verify_email_change(user, new_email: str, code: str, old_code: str | None):
             raise OTPError("That code was for a different email. Request a new one.")
 
 
-def _send(phone: str, dest: str, *, include_debug_code: bool = False, note: str = ""):
+def _send(phone: str, dest: str, *, include_debug_code: bool = False, note: str = "", show_code: bool = False):
     now = timezone.now()
     recent = OTPCode.objects.filter(phone=phone, created_at__gte=now - timedelta(hours=1)).count()
     local_delivery = settings.DEBUG and (
@@ -136,6 +137,8 @@ def _send(phone: str, dest: str, *, include_debug_code: bool = False, note: str 
     OTPCode.objects.create(
         phone=phone, email=dest, code_hash=_hash(phone, code), expires_at=now + timedelta(seconds=settings.OTP_TTL_SECONDS)
     )
+    if show_code:  # shortcut: pilot-only on-screen code, nothing is sent; turn OTP_SHOW_CODE off once email delivery works
+        return (mask_email(dest) if dest else phone), code
     text = f"Your Mingle Bible code is {code}. It expires in 5 minutes."
     if not dest:
         try:

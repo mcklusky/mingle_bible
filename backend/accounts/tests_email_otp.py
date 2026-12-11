@@ -2,6 +2,7 @@ import re
 from unittest import mock
 
 from django.core import mail
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 
 from .models import User
@@ -11,6 +12,9 @@ PHONE = "+233241234567"
 
 @override_settings(OTP_CHANNEL="email", EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
 class EmailOTPTests(TestCase):
+    def setUp(self):
+        cache.clear()  # login endpoints are rate-limited per IP; other tests share the counter
+
     def ask(self, **body):
         return self.client.post("/api/auth/otp/request/", {"phone": PHONE, **body})
 
@@ -45,6 +49,18 @@ class EmailOTPTests(TestCase):
     def test_email_taken_by_other_account(self):
         User.objects.create_user("+233200000001", email="Taken@example.com")
         self.assertEqual(self.ask(email="taken@example.com").status_code, 400)
+
+    @override_settings(OTP_SHOW_CODE=True)
+    def test_show_code_returns_code_without_sending_except_staff(self):
+        r = self.ask(email="ama@example.com")
+        self.assertEqual(r.status_code, 202)
+        self.assertEqual(mail.outbox, [])
+        r = self.client.post("/api/auth/otp/verify/", {"phone": PHONE, "code": r.json()["debug_code"]})
+        self.assertEqual(r.status_code, 200)
+        User.objects.create_user("+233200000009", email="boss@example.com", is_staff=True)
+        r = self.client.post("/api/auth/otp/request/", {"phone": "+233200000009"})
+        self.assertNotIn("debug_code", r.json())
+        self.assertEqual(mail.outbox[-1].to, ["boss@example.com"])
 
     def test_send_failure_is_503(self):
         with mock.patch("accounts.otp.send_mail", side_effect=OSError("smtp down")):

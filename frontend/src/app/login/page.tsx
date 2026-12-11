@@ -146,7 +146,7 @@ export default function LoginPage() {
                   />
                 )}
               </Field>
-              {debugCode && <p className="rounded-xl bg-orange/12 px-3 py-2 text-center text-sm font-semibold text-ink" role="status">Local test code: {debugCode}</p>}
+              {debugCode && <p className="rounded-xl bg-orange/12 px-3 py-2 text-center text-sm font-semibold text-ink" role="status">Test code: {debugCode}</p>}
               <Button type="submit" variant="accent" full busy={busy} disabled={code.length !== 6}>Sign in</Button>
               <div className="text-center text-sm" aria-live="polite">
                 {resendIn > 0 ? <p className="text-slate">You can request another code in {resendIn}s.</p> : (

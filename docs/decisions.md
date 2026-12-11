@@ -405,3 +405,7 @@ This replaces the colours in decisions 043–048 and the sidebar icons in 059–
 - **Real name** (first/last) is free to edit while the account is pending; once approved it changes only through `POST /api/me/name-change/`, which a leader approves in `/leader/approvals` (`/api/name-changes/`). Scope: leaders whose roles cover the person's ward or home gathering place — leaders included, never their own request. At most one *approved* change per 60 days; rejections don't count. Display name stays free.
 - **Date of birth** is set once at onboarding and is not on the profile API; only staff can correct it in Django admin.
 - Everything is audited (`email_changed`, `name_change_*`).
+
+## 064 — On-screen login codes for pilot testing (2026-12-11)
+
+`OTP_SHOW_CODE=1` returns the login code in the request response (the login page already fills in `debug_code`) and sends nothing. It exists so testers can sign up while email delivery from the pilot server is blocked by Brevo's IP allow-list. Staff accounts never get an on-screen code; theirs is still emailed. Trade-off accepted for a closed test only: anyone who knows a member's phone number can sign in as them. Off by default; turn it off before inviting anyone beyond the test group.
