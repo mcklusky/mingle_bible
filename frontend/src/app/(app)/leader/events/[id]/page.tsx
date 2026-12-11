@@ -77,6 +77,7 @@ export default function ManageEventPage() {
     if (confirm(`Cancel ${e.title}? Everyone registered will be told.`)) run("cancel", () => api(`/api/events/${id}/cancel/`, { method: "POST" }), "Event cancelled.");
   };
   const exportCsv = () => run("csv", () => download(`/api/events/${id}/export/`, `attendance-${e.starts_at.slice(0, 10)}.csv`));
+  const exportXlsx = () => run("xlsx", () => download(`/api/events/${id}/export-xlsx/`, `attendance-${e.starts_at.slice(0, 10)}.xlsx`));
   const editable = e.status === "draft" || e.status === "published";
 
   return (
@@ -185,6 +186,7 @@ export default function ManageEventPage() {
       </section>
 
       <div className="grid gap-2">
+        <Button variant="ghost" busy={busy === "xlsx"} onClick={exportXlsx}><Download className="size-4" aria-hidden /> Download branded Excel</Button>
         <Button variant="ghost" busy={busy === "csv"} onClick={exportCsv}><Download className="size-4" aria-hidden /> Download attendance (CSV)</Button>
         {editable && <LinkButton variant="ghost" href={`/leader/events/${id}/edit`}><Pencil className="size-4" aria-hidden /> Edit event</LinkButton>}
         {editable && <Button variant="danger" busy={busy === "cancel"} onClick={cancel}>Cancel event</Button>}

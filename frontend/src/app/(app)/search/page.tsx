@@ -73,7 +73,7 @@ export default function SearchPage() {
         <div aria-live="polite" className="space-y-2">
           {!!res.people.length && (
             <Section title="People" Icon={UserRound}>
-              {res.people.map((p) => <Row key={p.id} href={`/messages/${p.id}`}><Avatar name={p.display_name} photo={p.photo} size={36} /><span className="font-semibold">{p.display_name}</span></Row>)}
+              {res.people.map((p) => <Row key={p.id} href={`/people/${p.id}`}><Avatar name={p.display_name} photo={p.photo} size={36} /><span className="font-semibold">{p.display_name}</span></Row>)}
             </Section>
           )}
           {!!res.events.length && (

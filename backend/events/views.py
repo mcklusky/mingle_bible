@@ -1,4 +1,5 @@
 from datetime import datetime, time, timedelta
+from io import BytesIO
 
 from django.db import transaction
 from django.db.models import BooleanField, Case, Count, OuterRef, Q, Subquery, Value, When
@@ -363,6 +364,28 @@ class EventViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.Re
         response.write("﻿")  # BOM so Excel opens UTF-8 names correctly
         rows = reports.write_attendance_csv(event, response)
         audit(request, "attendance_exported", event, rows=rows)  # personal data left the system
+        return response
+
+    @action(detail=True, methods=["get"], url_path="export-xlsx")
+    def export_xlsx(self, request, pk=None):
+        event = self.managed_event()
+        output = BytesIO()
+        try:
+            rows = reports.write_attendance_xlsx(event, output)
+        except ModuleNotFoundError as error:
+            if error.name != "openpyxl":
+                raise
+            return Response(
+                {"detail": "Branded Excel export is not installed on this server yet. The CSV download is still available."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        response = HttpResponse(
+            output.getvalue(),
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        filename = f"attendance-{slugify(event.title)[:40] or 'event'}-{timezone.localtime(event.starts_at):%Y-%m-%d}.xlsx"
+        response["Content-Disposition"] = f'attachment; filename="{filename}"'
+        audit(request, "attendance_exported", event, rows=rows, format="xlsx")
         return response
 
 

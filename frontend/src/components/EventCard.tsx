@@ -1,6 +1,7 @@
 import { MapPin } from "lucide-react";
 import Link from "next/link";
 
+import { CoverImage } from "@/components/CoverImage";
 import { dayBadge, eventWhen, KIND_LABEL } from "@/lib/format";
 import type { Event, RegistrationStatus } from "@/lib/types";
 
@@ -70,10 +71,7 @@ export function EventCard({ event }: { event: Event }) {
   return (
     <li>
       <Link href={`/events/${event.id}`} className="surface-card group flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] transition-shadow hover:shadow-md">
-        {event.cover_image && (
-          // eslint-disable-next-line @next/next/no-img-element -- event covers are optimized WebP uploads
-          <img src={event.cover_image} alt="" loading="lazy" className="aspect-[2.4/1] w-full object-cover" />
-        )}
+        <CoverImage src={event.cover_image} label="Event image coming soon" />
         <div className="flex flex-1">
           <DateStub iso={event.starts_at} />
           <span className="tear" aria-hidden />

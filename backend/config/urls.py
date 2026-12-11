@@ -88,6 +88,7 @@ urlpatterns = [
     path("api/reports/events/", EventReportList.as_view()),
     path("api/people/suggestions/", PeopleYouMayKnow.as_view()),
     path("api/people/suggestions/<uuid:user_id>/dismiss/", DismissSuggestion.as_view()),
+    path("api/people/<uuid:user_id>/profile/", messaging.PersonProfile.as_view()),
     path("api/people/", messaging.People.as_view()),
     path("api/connections/", messaging.Connections.as_view()),
     path("api/connections/<uuid:pk>/", messaging.ConnectionDetail.as_view()),

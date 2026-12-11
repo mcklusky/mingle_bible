@@ -224,6 +224,47 @@ class CourseViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.R
         cert = getattr(e, "certificate", None) if e else None
         return Response({**rules.progress(request.user, course), "status": e.status if e else None, "certificate": cert.code if cert else None})
 
+    @action(detail=True, methods=["get"], url_path="learner-progress")
+    def learner_progress(self, request, pk=None):
+        """Managers get a lightweight progress and quiz summary for each active learner."""
+        course = self.managed()
+        enrollments = list(
+            course.enrollments.filter(status__in=Enrollment.ACTIVE)
+            .select_related("user").order_by("user__display_name")
+        )
+        user_ids = [enrollment.user_id for enrollment in enrollments]
+        lessons_total = course.lessons.count()
+        done_by_user = {
+            row["user_id"]: row["done"]
+            for row in LessonProgress.objects.filter(lesson__course=course, user_id__in=user_ids)
+            .values("user_id").annotate(done=Count("lesson_id", distinct=True))
+        }
+        quizzes = list(course.quizzes.filter(is_published=True).values("id", "title", "pass_mark"))
+        quiz_results = {}
+        attempts = Attempt.objects.filter(
+            quiz__course=course, quiz__is_published=True, user_id__in=user_ids,
+        ).select_related("quiz").order_by("created_at", "pk")
+        for attempt in attempts:
+            key = (attempt.user_id, attempt.quiz_id)
+            result = quiz_results.setdefault(key, {"best_score": attempt.score, "latest_score": attempt.score, "passed": False})
+            result["best_score"] = max(result["best_score"], attempt.score)
+            result["latest_score"] = attempt.score
+            result["passed"] = result["passed"] or attempt.passed
+
+        return Response([
+            {
+                "user": {"id": str(enrollment.user_id), "display_name": enrollment.user.display_name, "photo": request.build_absolute_uri(enrollment.user.photo.url) if enrollment.user.photo else None},
+                "status": enrollment.status,
+                "lessons_done": done_by_user.get(enrollment.user_id, 0),
+                "lessons_total": lessons_total,
+                "quizzes": [
+                    {"id": str(quiz["id"]), "title": quiz["title"], **quiz_results.get((enrollment.user_id, quiz["id"]), {"best_score": None, "latest_score": None, "passed": False})}
+                    for quiz in quizzes
+                ],
+            }
+            for enrollment in enrollments
+        ])
+
 
 class LessonDetail(mixins.UpdateModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet):
     """GET/PATCH/DELETE /api/lessons/<id>/ (edit: managers) · POST /api/lessons/<id>/done/ (learners)"""

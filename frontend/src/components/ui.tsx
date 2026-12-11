@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useId } from "react";
 
 import type { ApiError } from "@/lib/api";
-import { initials } from "@/lib/format";
 
 /*
  * The shared kit (decisions 061, 062). Scale, used everywhere:
@@ -128,14 +127,28 @@ export function EmptyState({ icon, title, body, action }: {
 }
 
 export function Avatar({ name, photo, size = 40 }: { name: string; photo: string | null; size?: number }) {
-  return photo ? (
-    // eslint-disable-next-line @next/next/no-img-element -- user uploads are already resized WebP
-    <img src={photo} alt="" width={size} height={size} loading="lazy" className="shrink-0 rounded-full object-cover ring-1 ring-line" style={{ width: size, height: size }} />
-  ) : (
-    <span aria-hidden className="grid shrink-0 place-items-center rounded-full bg-navy font-semibold text-white" style={{ width: size, height: size, fontSize: size * 0.38 }}>
-      {initials(name)}
+  return (
+    <span aria-hidden className="block shrink-0 overflow-hidden rounded-full ring-1 ring-line" style={{ width: size, height: size }}>
+      {photo && (
+        // eslint-disable-next-line @next/next/no-img-element -- user uploads are already resized WebP
+        <img src={photo} alt="" width={size} height={size} loading="lazy" onError={(event) => {
+          event.currentTarget.classList.add("hidden");
+          event.currentTarget.nextElementSibling?.classList.remove("hidden");
+        }} className="size-full rounded-full object-cover" />
+      )}
+      <svg viewBox="0 0 64 64" width={size} height={size} role="presentation" className={photo ? "hidden" : ""}>
+        <circle cx="32" cy="32" r="32" fill={avatarColor(name)} />
+        <path d="M6 64c1-14 10-23 26-23s25 9 26 23H6Z" fill="#F2DDC8" />
+        <circle cx="32" cy="23" r="12" fill="#F2DDC8" />
+      </svg>
     </span>
   );
+}
+
+function avatarColor(name: string) {
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return hash % 2 === 0 ? "#4E8D5B" : "#D95B00";
 }
 
 export function Chip({ active, children, onClick }: { active?: boolean; children: React.ReactNode; onClick?: () => void }) {

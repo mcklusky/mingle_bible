@@ -174,6 +174,12 @@ export type AudienceOption = { audience: Event["audience_scope"]; id: UUID; name
 export type CourseCategory = "institute" | "come_follow_me" | "pathway" | "skills";
 export type EnrollmentStatus = "pending" | "enrolled" | "completed" | "dropped" | "rejected";
 export type Person = { id: UUID; display_name: string; photo: string | null };
+export type PersonProfile = Person & {
+  bio: string;
+  connection: "connected" | "requested" | "incoming" | "declined" | null;
+  can_request: boolean;
+  recent_posts: { id: UUID; title: string; text: string; created_at: string }[];
+};
 
 export type Course = {
   id: UUID;
@@ -212,6 +218,10 @@ export type Quiz = {
 };
 
 export type EnrollmentRow = { id: UUID; user: Person; status: EnrollmentStatus; created_at: string; completed_at: string | null; certificate: string | null };
+export type LearnerProgressRow = {
+  user: Person; status: "enrolled" | "completed"; lessons_done: number; lessons_total: number;
+  quizzes: { id: UUID; title: string; best_score: number | null; latest_score: number | null; passed: boolean }[];
+};
 export type CourseProgress = {
   lessons_done: number; lessons_total: number; sessions_attended: number; sessions_held: number;
   quizzes_passed: number; quizzes_total: number; status: EnrollmentStatus | null; certificate: string | null;

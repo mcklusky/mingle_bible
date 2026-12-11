@@ -4,6 +4,7 @@ import { Award, BookOpen, CalendarClock, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
+import { CoverImage } from "@/components/CoverImage";
 import { useAuth } from "@/components/Providers";
 import { Card, Chip, EmptyState, ErrorState, LinkButton, PageTitle, Spinner, StaleNotice } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -63,7 +64,9 @@ export default function LearnPage() {
         <ul className="grid gap-3 md:grid-cols-2">
           {list.data.map((c) => (
             <li key={c.id}>
-              <Link href={`/learn/${c.id}`} className="block h-full space-y-1 rounded-[var(--radius-card)] bg-surface p-4 shadow-card hover:ring-2 hover:ring-navy/10">
+              <Link href={`/learn/${c.id}`} className="block h-full overflow-hidden rounded-[var(--radius-card)] bg-surface shadow-card hover:ring-2 hover:ring-navy/10">
+                <CoverImage label={`${CATEGORY[c.category]} image coming soon`} />
+                <div className="space-y-1 p-4">
                 <p className="text-xs font-bold text-orange-deep">{CATEGORY[c.category]}{!c.is_published && " · Draft"}</p>
                 <p className="font-semibold">{c.title}</p>
                 <p className="text-sm text-slate">
@@ -71,6 +74,7 @@ export default function LearnPage() {
                 </p>
                 {c.teacher_name && <p className="text-sm text-slate">Teacher: {c.teacher_name}</p>}
                 {c.my_enrollment && ENROLLMENT[c.my_enrollment] && <p className="text-sm font-semibold text-orange-deep">{ENROLLMENT[c.my_enrollment]}</p>}
+                </div>
               </Link>
             </li>
           ))}

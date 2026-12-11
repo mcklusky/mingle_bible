@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { AgendaView } from "@/components/Agenda";
 import { EventPhotos } from "@/components/EventPhotos";
+import { CoverImage } from "@/components/CoverImage";
 import { useAuth } from "@/components/Providers";
 import { DateStub, KIND_BAND } from "@/components/EventCard";
 import { BackLink, Button, Card, ErrorState, inputClass, LinkButton, Notice, Spinner, StaleNotice } from "@/components/ui";
@@ -110,10 +111,7 @@ export default function EventPage() {
       <StaleNotice show={ev.stale} />
 
       <section className="surface-card overflow-hidden rounded-[var(--radius-card)]">
-        {e.cover_image && (
-          // eslint-disable-next-line @next/next/no-img-element -- resized WebP from the API
-          <img src={e.cover_image} alt="" className="aspect-[2.2/1] w-full object-cover" />
-        )}
+        <CoverImage src={e.cover_image} label="Event image coming soon" />
         <div className="flex">
           <DateStub iso={e.starts_at} className="w-[84px] sm:w-[110px]" />
           <span className="tear" aria-hidden />

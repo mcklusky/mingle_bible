@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronLeft, Flag } from "lucide-react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -65,7 +66,7 @@ export default function PostPage() {
             <Card as="li" key={c.id} className="flex gap-3">
               <Avatar name={c.author.display_name} photo={c.author.photo} size={32} />
               <div className="min-w-0 flex-1">
-                <p className="text-sm"><span className="font-semibold">{c.author.display_name}</span> <span className="text-slate">· {timeAgo(c.created_at)}</span></p>
+                <p className="text-sm"><Link href={`/people/${c.author.id}`} className="font-semibold hover:underline">{c.author.display_name}</Link> <span className="text-slate">· {timeAgo(c.created_at)}</span></p>
                 <p className="whitespace-pre-line break-words">{c.text}</p>
                 {reporting === c.id && <ReportForm targetType="comment" targetId={c.id} onClose={() => setReporting(null)} />}
               </div>

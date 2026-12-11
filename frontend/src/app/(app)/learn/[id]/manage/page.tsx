@@ -9,7 +9,7 @@ import { CourseForm, TeacherPicker } from "@/components/CourseForm";
 import { Avatar, Button, Card, Chip, ErrorState, Field, inputClass, Notice, PageTitle, Spinner } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { eventWhen, fromLocalInput } from "@/lib/format";
-import type { ClassSession, Course, EnrollmentRow, Lesson, Person, Quiz, QuizQuestion } from "@/lib/types";
+import type { ClassSession, Course, EnrollmentRow, LearnerProgressRow, Lesson, Person, Quiz, QuizQuestion } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 
 const TABS = ["Details", "Lessons", "Sessions", "Learners", "Quizzes"] as const;
@@ -245,7 +245,6 @@ function Learners({ courseId }: { courseId: string }) {
   const [error, setError] = useState<string>();
   if (list.loading && !list.data) return <Spinner />;
   if (list.error) return <ErrorState error={list.error} onRetry={list.reload} />;
-  if (!list.data!.length) return <p className="text-slate">No one has joined yet.</p>;
 
   async function act(e: EnrollmentRow, action: "approve" | "reject" | "complete") {
     if (action === "complete" && !confirm(`Mark ${e.user.display_name} as finished and issue a certificate?`)) return;
@@ -259,8 +258,12 @@ function Learners({ courseId }: { courseId: string }) {
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-5">
+      <LearningProgress courseId={courseId} />
+      <section aria-labelledby="enrollment-requests" className="space-y-2">
+      <h2 id="enrollment-requests" className="font-display text-lg font-bold">Enrollment</h2>
       {error && <Notice tone="warn">{error}</Notice>}
+      {!list.data!.length && <p className="text-slate">No one has joined yet.</p>}
       <ul className="space-y-2">
         {list.data!.map((e) => (
           <Card as="li" key={e.id} className="flex flex-wrap items-center gap-3">
@@ -281,8 +284,59 @@ function Learners({ courseId }: { courseId: string }) {
           </Card>
         ))}
       </ul>
+      </section>
     </div>
   );
+}
+
+function LearningProgress({ courseId }: { courseId: string }) {
+  const report = useLoad<LearnerProgressRow[]>(`m-progress-${courseId}`, () => api(`/api/courses/${courseId}/learner-progress/`));
+  if (report.loading && !report.data) return <section aria-label="Learner progress"><Spinner /></section>;
+  if (report.error) return <section aria-label="Learner progress"><ErrorState error={report.error} onRetry={report.reload} /></section>;
+  const learners = report.data ?? [];
+  return (
+    <section aria-labelledby="learner-progress" className="space-y-2">
+      <h2 id="learner-progress" className="font-display text-lg font-bold">Learning progress</h2>
+      {!learners.length ? <p className="text-slate">Progress will appear when learners join the class.</p> : (
+        <ul className="space-y-2">
+          {learners.map((learner) => {
+            const passed = learner.quizzes.filter((quiz) => quiz.passed).length;
+            return <Card as="li" key={learner.user.id} className="space-y-3">
+              <div className="flex items-center gap-3">
+                <Avatar name={learner.user.display_name} photo={learner.user.photo} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">{learner.user.display_name}</p>
+                  <p className="text-sm capitalize text-slate">{learner.status}</p>
+                </div>
+              </div>
+              <ProgressBar label="Lessons read" done={learner.lessons_done} total={learner.lessons_total} />
+              {!!learner.quizzes.length && <div className="space-y-1">
+                <p className="text-sm font-semibold">Quizzes passed: {passed} of {learner.quizzes.length}</p>
+                <ul className="space-y-1">
+                  {learner.quizzes.map((quiz) => (
+                    <li key={quiz.id} className="flex flex-wrap justify-between gap-x-3 text-sm">
+                      <span>{quiz.title}</span>
+                      <span className="text-slate">{quiz.passed ? "Passed" : quiz.latest_score === null ? "Not attempted" : "Keep practicing"}{quiz.latest_score !== null && ` · Latest ${quiz.latest_score}% · Best ${quiz.best_score}%`}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>}
+            </Card>;
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function ProgressBar({ label, done, total }: { label: string; done: number; total: number }) {
+  const percent = total ? Math.round(100 * done / total) : 0;
+  return <div>
+    <div className="flex justify-between gap-3 text-sm"><span>{label}</span><span>{done} of {total}</span></div>
+    <div className="mt-1 h-2 overflow-hidden rounded-full bg-mist" role="progressbar" aria-label={label} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+      <div className="h-full bg-orange" style={{ width: `${percent}%` }} />
+    </div>
+  </div>;
 }
 
 // ---------- Quizzes ----------

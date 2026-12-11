@@ -1,11 +1,12 @@
 "use client";
 
-import { CheckCircle2, ChevronLeft, Circle, GraduationCap, MapPin, PartyPopper, Share2, Users, Video, type LucideIcon } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronLeft, Circle, GraduationCap, MapPin, PartyPopper, Share2, Users, Video, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 
 import { Feed } from "@/components/Feed";
+import { CoverImage } from "@/components/CoverImage";
 import { Button, Card, ErrorState, LinkButton, Notice, Spinner, StaleNotice } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { eventWhen } from "@/lib/format";
@@ -60,6 +61,19 @@ export default function CoursePage() {
 
   const p = progress.data;
   const upcoming = (sessions.data ?? []).filter((s) => new Date(s.starts_at).getTime() > now - 3 * 3600_000);
+  const lessonRows = lessons.data ?? [];
+  const quizRows = open ? quizzes.data ?? [] : [];
+  const learningPath = lessonRows.flatMap((lesson) => [
+    { kind: "lesson" as const, id: lesson.id, title: lesson.title, done: lesson.done, href: `/learn/lessons/${lesson.id}`, meta: lesson.scriptures || "Lesson" },
+    ...quizRows.filter((quiz) => quiz.lesson === lesson.id).map((quiz) => ({
+      kind: "quiz" as const, id: quiz.id, title: quiz.title, done: quiz.passed, href: `/learn/quizzes/${quiz.id}`,
+      meta: quiz.passed ? `Passed · ${quiz.best_score}%` : quiz.best_score !== null ? `Best ${quiz.best_score}% · try again anytime` : `${quiz.questions.length} questions · untimed`,
+    })),
+  ]).concat(quizRows.filter((quiz) => !quiz.lesson || !lessonRows.some((lesson) => lesson.id === quiz.lesson)).map((quiz) => ({
+    kind: "quiz" as const, id: quiz.id, title: quiz.title, done: quiz.passed, href: `/learn/quizzes/${quiz.id}`,
+    meta: quiz.passed ? `Passed · ${quiz.best_score}%` : quiz.best_score !== null ? `Best ${quiz.best_score}% · try again anytime` : `${quiz.questions.length} questions · untimed`,
+  })));
+  const nextItem = learningPath.find((item) => !item.done);
 
   return (
     <div className="space-y-4">
@@ -68,8 +82,9 @@ export default function CoursePage() {
       </Link>
       <StaleNotice show={course.stale} />
       <header>
-        <div className="h-28 overflow-hidden rounded-[var(--radius-card)] bg-navy p-4 text-white sm:h-32">
-          <p className="inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-bold">{CATEGORY[c.category]}{!c.is_published && " · Draft"}</p>
+        <div className="relative overflow-hidden rounded-[var(--radius-card)]">
+          <CoverImage label={`${CATEGORY[c.category]} image coming soon`} />
+          <p className="absolute left-4 top-4 inline-flex rounded-full bg-navy px-3 py-1 text-xs font-bold text-white">{CATEGORY[c.category]}{!c.is_published && " · Draft"}</p>
         </div>
         <div className="surface-card relative mx-3 -mt-10 flex items-center gap-3 rounded-2xl p-3.5 sm:mx-6">
           <div className="min-w-0 flex-1 text-sm">
@@ -149,26 +164,31 @@ export default function CoursePage() {
         </Card>
       )}
 
-      <section aria-labelledby="lessons" className="space-y-2">
-        <h2 id="lessons" className="font-display text-lg font-bold">Lessons</h2>
-        {!lessons.data?.length ? (
-          <p className="text-slate">No lessons yet.</p>
-        ) : (
-          <ul className="space-y-2">
-            {lessons.data.map((l) => (
-              <li key={l.id}>
-                {open ? (
-                  <Link href={`/learn/lessons/${l.id}`} className="flex min-h-12 items-center gap-3 rounded-2xl bg-surface px-4 py-3 hover:ring-2 hover:ring-navy/10">
-                    {l.done ? <CheckCircle2 className="size-5 text-emerald-300" aria-label="Read" /> : <Circle className="size-5 text-slate" aria-label="Not read yet" />}
-                    <span className="font-semibold">{l.title}</span>
-                    {l.scriptures && <span className="truncate text-sm text-slate">· {l.scriptures}</span>}
-                  </Link>
-                ) : (
-                  <div className="flex min-h-12 items-center gap-3 rounded-2xl bg-surface px-4 py-3 text-slate">{l.title}</div>
-                )}
-              </li>
-            ))}
-          </ul>
+      <section aria-labelledby="learning-path" className="space-y-2">
+        <h2 id="learning-path" className="font-display text-lg font-bold">{inClass ? "Your learning path" : "Course outline"}</h2>
+        {inClass && nextItem && (
+          <Link href={nextItem.href} className="flex min-h-12 items-center justify-between gap-3 rounded-2xl bg-navy px-4 py-3 font-semibold text-white">
+            <span><span className="block text-xs font-medium text-white/75">{p?.lessons_done || p?.quizzes_passed ? "Continue where you left off" : "Start learning"}</span>{nextItem.title}</span>
+            <ArrowRight className="size-5 shrink-0" aria-hidden />
+          </Link>
+        )}
+        {!learningPath.length ? <p className="text-slate">No lessons or quizzes yet.</p> : (
+          <ol className="space-y-2">
+            {learningPath.map((item, index) => {
+              const content = <>
+                {item.done ? <CheckCircle2 className="size-5 shrink-0 text-emerald-700" aria-hidden /> : <Circle className="size-5 shrink-0 text-slate" aria-hidden />}
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">{index + 1}. {item.title}</span>
+                  <span className="block truncate text-sm text-slate">{item.meta}</span>
+                </span>
+                {item.kind === "quiz" && <span className="shrink-0 rounded-full bg-mist px-2.5 py-1 text-xs font-semibold">Quiz</span>}
+              </>;
+              return <li key={item.kind + "-" + item.id}>
+                {open ? <Link href={item.href} className="flex min-h-12 items-center gap-3 rounded-2xl bg-surface px-4 py-3 hover:ring-2 hover:ring-navy/10">{content}</Link>
+                  : <div className="flex min-h-12 items-center gap-3 rounded-2xl bg-surface px-4 py-3 text-slate">{content}</div>}
+              </li>;
+            })}
+          </ol>
         )}
       </section>
 
@@ -180,22 +200,6 @@ export default function CoursePage() {
               <li key={s.id} className="rounded-2xl bg-surface px-4 py-3">
                 <p className="font-semibold">{eventWhen(s.starts_at)}</p>
                 <p className="text-sm text-slate">{[s.lesson_title, s.teacher_name && `Teacher: ${s.teacher_name}`, s.note].filter(Boolean).join(" · ")}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {open && !!quizzes.data?.length && (
-        <section aria-labelledby="quizzes" className="space-y-2">
-          <h2 id="quizzes" className="font-display text-lg font-bold">Quizzes</h2>
-          <ul className="space-y-2">
-            {quizzes.data.map((q) => (
-              <li key={q.id}>
-                <Link href={`/learn/quizzes/${q.id}`} className="flex min-h-12 items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3 hover:ring-2 hover:ring-navy/10">
-                  <span className="font-semibold">{q.title}{!q.is_published && " (draft)"}</span>
-                  <span className="text-sm text-slate">{q.passed ? `Passed · ${q.best_score}%` : q.best_score !== null ? `Best ${q.best_score}%` : `${q.questions.length} questions`}</span>
-                </Link>
               </li>
             ))}
           </ul>

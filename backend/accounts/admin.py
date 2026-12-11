@@ -1,8 +1,34 @@
 from django.contrib import admin
+from django import forms
+from django.core.exceptions import ValidationError
 
 from moderation.models import audit
 
 from .models import Interest, MemberApproval, MemberConversion, NameChange, RoleAssignment, User, WardChange
+
+
+def _mask_email(value):
+    if not value:
+        return ""
+    local, _, domain = value.partition("@")
+    return f"{local[:1]}***@{domain}" if domain else "***"
+
+
+class UserAdminForm(forms.ModelForm):
+    email = forms.EmailField(
+        required=False,
+        help_text="For a member who has lost access to their old inbox, set the verified replacement address here. This is recorded in the audit log.",
+    )
+
+    class Meta:
+        model = User
+        fields = "__all__"
+
+    def clean_email(self):
+        email = (self.cleaned_data.get("email") or "").strip()
+        if email and User.objects.filter(email__iexact=email).exclude(pk=self.instance.pk).exists():
+            raise ValidationError("This email is already used by another account.")
+        return email or None
 
 
 class RoleInline(admin.TabularInline):
@@ -14,17 +40,24 @@ class RoleInline(admin.TabularInline):
 
 @admin.register(User)
 class UserAdmin(admin.ModelAdmin):
-    list_display = ["phone", "display_name", "membership_type", "status", "ward", "home_gathering_place"]
+    form = UserAdminForm
+    list_display = ["phone", "display_name", "email", "membership_type", "status", "ward", "home_gathering_place"]
     list_filter = ["status", "membership_type", "home_gathering_place"]
-    search_fields = ["phone", "first_name", "last_name", "display_name"]
+    search_fields = ["phone", "email", "first_name", "last_name", "display_name"]
     exclude = ["password", "user_permissions", "groups"]
     readonly_fields = ["last_login", "last_seen_at", "terms_accepted_at"]
     filter_horizontal = ["interests"]
     inlines = [RoleInline]
 
     def save_model(self, request, obj, form, change):
+        old_email = User.objects.filter(pk=obj.pk).values_list("email", flat=True).first() if change else None
         super().save_model(request, obj, form, change)
         audit(request, "user_admin_changed" if change else "user_admin_added", obj, fields=form.changed_data)
+        if change and old_email != obj.email:
+            audit(
+                request, "user_email_admin_recovered", obj,
+                old=_mask_email(old_email), new=_mask_email(obj.email),
+            )
 
     def save_formset(self, request, form, formset, change):
         super().save_formset(request, form, formset, change)

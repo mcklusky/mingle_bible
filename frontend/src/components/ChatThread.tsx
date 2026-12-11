@@ -90,7 +90,7 @@ export function ChatThread(props: Props) {
 
   const header = dock ? (
     <div className="flex items-center gap-2 border-b border-line px-2 py-1.5">
-      <Link href={`/messages/${userId}`} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1 hover:bg-mist">
+      <Link href={`/people/${userId}`} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1 hover:bg-mist">
         {t && <Avatar name={name} photo={t.user.photo} size={32} />}
         <h2 className="truncate text-sm font-bold">{name}</h2>
       </Link>

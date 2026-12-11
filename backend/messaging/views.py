@@ -9,6 +9,8 @@ from rest_framework.views import APIView
 
 from accounts.models import User
 from accounts.permissions import MODERATOR_ROLES, IsOnboarded, scoped_places
+from community import rules as community_rules
+from community.models import ContentStatus
 from moderation.models import Report, audit
 
 from . import rules
@@ -60,6 +62,40 @@ class People(APIView):
             elif c.status == C.PENDING:
                 state[other] = "requested" if c.requester_id == me.pk else "incoming"
         return Response([{**person(u, request), "connection": state.get(u.pk)} for u in people])
+
+
+class PersonProfile(APIView):
+    """A safe member preview plus only posts the viewer is already allowed to read."""
+
+    permission_classes = PERMS
+
+    def get(self, request, user_id):
+        other = request.user if str(request.user.pk) == str(user_id) else other_user(request.user, user_id)
+        if other is None:
+            return Response({"detail": "This profile isn't available."}, status=status.HTTP_404_NOT_FOUND)
+        connection = rules.connection_between(request.user, other) if other.pk != request.user.pk else None
+        state = None
+        if connection:
+            if connection.status == C.ACCEPTED:
+                state = "connected"
+            elif connection.status == C.PENDING:
+                state = "requested" if connection.requester_id == request.user.pk else "incoming"
+            elif connection.requester_id == request.user.pk:
+                state = "declined"
+
+        recent_posts = community_rules.visible_posts(request.user).filter(
+            author=other, status=ContentStatus.VISIBLE,
+        ).order_by("-created_at")[:10]
+        return Response({
+            **person(other, request),
+            "bio": other.bio,
+            "connection": state,
+            "can_request": other.pk != request.user.pk and rules.can_start_requests(request.user) and state is None,
+            "recent_posts": [
+                {"id": str(post.pk), "title": post.title, "text": post.text, "created_at": post.created_at}
+                for post in recent_posts
+            ],
+        })
 
 
 class Connections(APIView):

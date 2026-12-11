@@ -153,8 +153,10 @@ function People({ canRequest, onChange }: { canRequest: boolean; onChange: () =>
           {!term && <li className="text-sm text-slate">People at your gathering place</li>}
           {list.data?.map((p) => (
             <Card as="li" key={p.id} className="flex items-center gap-3">
-              <Avatar name={p.display_name} photo={p.photo} />
-              <span className="flex-1 font-semibold">{p.display_name}</span>
+              <Link href={`/people/${p.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-1">
+                <Avatar name={p.display_name} photo={p.photo} />
+                <span className="truncate font-semibold">{p.display_name}</span>
+              </Link>
               {p.connection === "connected" ? (
                 <Link href={`/messages/${p.id}`} className="min-h-11 content-center font-semibold text-orange-deep underline">Message</Link>
               ) : p.connection === "requested" ? (

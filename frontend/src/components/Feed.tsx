@@ -218,9 +218,11 @@ export function PostCard({ post, onRemoved, full }: { post: Post; onRemoved?: ()
   return (
     <Card as="li" className={p.is_announcement ? "ring-2 ring-orange/50" : ""}>
       <div className="flex items-center gap-3">
-        <Avatar name={p.author.display_name} photo={p.author.photo} />
+        <Link href={`/people/${p.author.id}`} aria-label={`View ${p.author.display_name}'s profile`} className="rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange">
+          <Avatar name={p.author.display_name} photo={p.author.photo} />
+        </Link>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold">{p.author.display_name}</p>
+          <Link href={`/people/${p.author.id}`} className="truncate font-semibold hover:underline">{p.author.display_name}</Link>
           <p className="text-xs text-slate">{timeAgo(p.created_at)}{p.topic && <> · {TOPIC_LABEL[p.topic]}</>}</p>
         </div>
         {p.is_pinned && <Pin className="size-4 text-orange-deep" aria-label="Pinned" />}
@@ -266,7 +268,7 @@ export function PostCard({ post, onRemoved, full }: { post: Post; onRemoved?: ()
                 <li key={c.id} className="flex items-start gap-2">
                   <Avatar name={c.author.display_name} photo={c.author.photo} size={28} />
                   <div className="min-w-0 rounded-2xl bg-mist px-3 py-2">
-                    <p className="text-sm font-semibold">{c.author.display_name}</p>
+                    <Link href={`/people/${c.author.id}`} className="text-sm font-semibold hover:underline">{c.author.display_name}</Link>
                     <p className="whitespace-pre-line break-words text-sm">{c.text}</p>
                   </div>
                 </li>
