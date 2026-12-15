@@ -50,9 +50,15 @@ export default function LoginPage() {
     } catch (err) {
       const emailMsg = err instanceof ApiError ? err.field("email") : undefined;
       if (emailMsg) {
-        setAskEmail(true);
-        // First ask is a prompt, not a mistake.
-        setEmailError(email ? emailMsg : undefined);
+        if (emailMsg.startsWith("This account has no email saved.")) {
+          // An address entered here can't help: existing accounts only receive codes at their saved email.
+          setAskEmail(false);
+          setError(emailMsg);
+        } else {
+          setAskEmail(true);
+          // First ask is a prompt, not a mistake.
+          setEmailError(email ? emailMsg : undefined);
+        }
       } else {
         setError(err instanceof ApiError ? (err.field("phone") ?? err.message) : String(err));
       }
