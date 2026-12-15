@@ -29,6 +29,7 @@ class ServiceHours(TimeStamped):
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
 
     class Meta:
+        verbose_name_plural = "service hours"
         ordering = ["-date", "-created_at"]
 
 

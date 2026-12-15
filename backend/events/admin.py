@@ -1,9 +1,11 @@
 from django.contrib import admin
+from common.admin_base import ModelAdmin
+from unfold.admin import TabularInline
 
 from .models import Event, Registration
 
 
-class RegistrationInline(admin.TabularInline):
+class RegistrationInline(TabularInline):
     model = Registration
     fk_name = "event"
     extra = 0
@@ -11,7 +13,7 @@ class RegistrationInline(admin.TabularInline):
 
 
 @admin.register(Event)
-class EventAdmin(admin.ModelAdmin):
+class EventAdmin(ModelAdmin):
     list_display = ["title", "starts_at", "gathering_place", "audience_scope", "status"]
     list_filter = ["status", "audience_scope", "gathering_place"]
     search_fields = ["title"]

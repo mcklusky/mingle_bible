@@ -34,6 +34,7 @@ class Opportunity(TimeStamped):
     created_by = models.ForeignKey(USER, on_delete=models.SET_NULL, null=True, related_name="+")
 
     class Meta:
+        verbose_name_plural = "opportunities"
         ordering = ["-created_at"]
 
 
@@ -51,6 +52,7 @@ class Business(TimeStamped):
     status = models.CharField(max_length=10, choices=Review.choices, default=Review.PENDING)
 
     class Meta:
+        verbose_name_plural = "businesses"
         ordering = ["name"]
 
 
@@ -97,4 +99,5 @@ class Buddy(TimeStamped):
     assigned_by = models.ForeignKey(USER, on_delete=models.SET_NULL, null=True, related_name="+")
 
     class Meta:
+        verbose_name_plural = "buddies"
         constraints = [models.CheckConstraint(condition=~Q(newcomer=F("buddy")), name="no_self_buddy")]

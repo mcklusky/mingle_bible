@@ -409,3 +409,13 @@ This replaces the colours in decisions 043–048 and the sidebar icons in 059–
 ## 064 — On-screen login codes for pilot testing (2026-12-11)
 
 `OTP_SHOW_CODE=1` returns the login code in the request response (the login page already fills in `debug_code`) and sends nothing. It exists so testers can sign up while email delivery from the pilot server is blocked by Brevo's IP allow-list. Staff accounts never get an on-screen code; theirs is still emailed. Trade-off accepted for a closed test only: anyone who knows a member's phone number can sign in as them. Off by default; turn it off before inviting anyone beyond the test group.
+
+## 065 — Admin restyled with django-unfold (2026-12-15)
+
+The Django admin now uses the `django-unfold` theme (MIT, depends only on Django, no build step; fonts and charts are bundled, so the admin no longer loads Google Fonts). Chosen over hand-overriding Django's ~20 admin templates, which would have to be re-checked on every Django upgrade. Models, permissions and business logic are unchanged: admin classes now inherit `common.admin_base.ModelAdmin` (Unfold's, plus a coloured badge for every `status` column) and Unfold's inlines.
+
+- Sidebar sections, icons and the orange "waiting" counts are defined in `config/admin_ui.py` (`SECTIONS`, `QUEUES`); an entry only shows if the person may view that model.
+- The dashboard (`templates/admin/index.html`) shows only real data: review queues, member/event/post/feedback totals, weekly sign-ups (12 weeks), upcoming events, newest members and the audit log, each behind its view permission.
+- `LOGIN_REDIRECT_URL = "/admin/"` because Unfold's login form has no hidden `next` field.
+- Six models got proper plural names (service hours, buddies, businesses, opportunities, quizzes, feedback); the migrations change metadata only.
+- Test: `accounts/tests_admin_ui.py` opens every registered model's list, search, add and change pages.
