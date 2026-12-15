@@ -47,7 +47,7 @@ def _email_for(phone: str, email: str | None) -> str:
     user = User.objects.filter(phone=phone).first()
     if user:
         if not user.email:
-            raise NeedEmail("This account has no email yet. Ask a leader to add it.")
+            raise NeedEmail("This account has no email saved. Ask a leader to add one, then try again.")
         return user.email
     if not email:
         raise NeedEmail("Enter your email to get your code.")
