@@ -419,3 +419,13 @@ The Django admin now uses the `django-unfold` theme (MIT, depends only on Django
 - `LOGIN_REDIRECT_URL = "/admin/"` because Unfold's login form has no hidden `next` field.
 - Six models got proper plural names (service hours, buddies, businesses, opportunities, quizzes, feedback); the migrations change metadata only.
 - Test: `accounts/tests_admin_ui.py` opens every registered model's list, search, add and change pages.
+
+## 066 — Wards come from clerks' spreadsheets, not the Church website (2026-12-15)
+
+The Church's meetinghouse locator is the only complete list of Ghana's wards, branches and meetinghouses, but the churchofjesuschrist.org Terms of Use ("Code of Conduct") forbid robots or other automatic means to access or copy the site, and posting its material elsewhere without written permission. So the list is not scraped, with or without a member's login. Instead stake clerks (who can export their units from Leader and Clerk Resources) fill in a spreadsheet:
+
+- `manage.py load_wards --template wards.xlsx` writes the sheet with every active stake already listed, a stake drop-down and a ward/branch drop-down.
+- `manage.py load_wards wards.xlsx --dry-run` reports what would be added and which rows need fixing; without `--dry-run` it saves.
+- Matching on the stake name ignores case and spaces. A ward that already exists under its stake is skipped; nothing is deleted. Test: `org/tests_wards_import.py`.
+
+OpenStreetMap (ODbL, reusable with credit) may hold some meetinghouse locations, but not which wards meet there; it was not used.
