@@ -1,21 +1,14 @@
 import { TextPage } from "@/components/TextPage";
+import { GUIDELINES } from "@/lib/guidelines";
 
 export const metadata = { title: "Community guidelines" };
 
 export default function GuidelinesPage() {
   return (
     <TextPage title="Community guidelines">
-      <p>Mingle Bible is a place to connect, grow and belong. By using it you agree to:</p>
+      <p>Mingle Bible is a place to connect, grow and belong. Everyone who joins agrees that they will:</p>
       <ol>
-        <li>Treat others with kindness and respect.</li>
-        <li>Keep language, images and conduct clean and appropriate.</li>
-        <li>Not harass, bully, threaten or demean anyone.</li>
-        <li>Not use Mingle Bible for dating requests, romantic solicitation or explicit content.</li>
-        <li>Not post other people&apos;s personal information or photos without their consent.</li>
-        <li>Not sell, scam, spam or advertise without approval.</li>
-        <li>Not impersonate leaders, other users or the Church.</li>
-        <li>Not share false or harmful information.</li>
-        <li>Report anything that feels unsafe.</li>
+        {GUIDELINES.map((g) => <li key={g}>{g}</li>)}
       </ol>
       <h2>What happens when someone breaks them</h2>
       <p>

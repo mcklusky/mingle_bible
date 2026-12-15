@@ -107,6 +107,7 @@ class MeSerializer(serializers.ModelSerializer):
 class OnboardingSerializer(serializers.Serializer):
     date_of_birth = serializers.DateField()
     accept_terms = serializers.BooleanField()
+    accept_guidelines = serializers.BooleanField()
     membership_type = serializers.ChoiceField(choices=User.Membership.choices)
     ward = serializers.PrimaryKeyRelatedField(queryset=Ward.objects.filter(is_active=True), required=False)
     # A member whose ward isn't listed names it instead (decision 067).
@@ -129,6 +130,11 @@ class OnboardingSerializer(serializers.Serializer):
         if not is_adult(dob, today):
             raise serializers.ValidationError("Mingle Bible is for young adults aged 18 and over.")
         return dob
+
+    def validate_accept_guidelines(self, value):
+        if not value:
+            raise serializers.ValidationError("Please agree to the community guidelines to join.")
+        return value
 
     def validate_accept_terms(self, value):
         if not value:
@@ -168,7 +174,7 @@ class OnboardingSerializer(serializers.Serializer):
     def save(self, user):
         d = self.validated_data
         user.date_of_birth = d["date_of_birth"]
-        user.terms_accepted_at = timezone.now()
+        user.terms_accepted_at = user.guidelines_accepted_at = timezone.now()
         user.membership_type = d["membership_type"]
         ward = d.get("ward")
         if ward is not None and ward._state.adding:

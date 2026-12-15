@@ -8,6 +8,7 @@ import { CallingSelect } from "@/components/CallingSelect";
 import { useAuth } from "@/components/Providers";
 import { Button, Field, inputClass, Spinner } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
+import { GUIDELINES } from "@/lib/guidelines";
 import type { GatheringPlace, Me, Named } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 
@@ -20,6 +21,7 @@ export default function OnboardingPage() {
   const [step, setStep] = useState(0);
   const [dob, setDob] = useState("");
   const [terms, setTerms] = useState(false);
+  const [agree, setAgree] = useState(false);
   const [kind, setKind] = useState<Kind | null>(null);
   const [region, setRegion] = useState("");
   const [stake, setStake] = useState("");
@@ -65,7 +67,7 @@ export default function OnboardingPage() {
     try {
       const updated = await api<Me>("/api/onboarding/", {
         body: {
-          date_of_birth: dob, accept_terms: terms, membership_type: kind,
+          date_of_birth: dob, accept_terms: terms, accept_guidelines: agree, membership_type: kind,
           ...(kind === "member" && ward === NEW_WARD
             ? { stake, new_ward_name: newWard, new_ward_type: newWardType }
             : { ward: kind === "member" ? ward : undefined }),
@@ -80,7 +82,7 @@ export default function OnboardingPage() {
         const errs = Object.fromEntries(Object.entries(e.data).map(([k, v]) => [k, Array.isArray(v) ? String(v[0]) : String(v)]));
         setErrors(errs);
         // send them back to the step with the problem
-        if (errs.date_of_birth || errs.accept_terms) setStep(0);
+        if (errs.date_of_birth || errs.accept_terms || errs.accept_guidelines) setStep(0);
         else if (errs.ward || errs.new_ward_name || errs.stake || errs.home_gathering_place || errs.calling) setStep(2);
       } else {
         setErrors({ detail: e instanceof ApiError ? e.message : "Something went wrong." });
@@ -107,16 +109,28 @@ export default function OnboardingPage() {
       <Field label="Date of birth" error={errors.date_of_birth} hint="Only used to confirm you are 18 or over. Never shown to anyone.">
         {(id, desc) => <input id={id} aria-describedby={desc} type="date" className={inputClass} value={dob} onChange={(e) => setDob(e.target.value)} max={new Date().toISOString().slice(0, 10)} />}
       </Field>
+      <div className="space-y-3 rounded-2xl bg-surface p-4 ring-1 ring-line">
+        <h2 className="font-semibold">Our community agreement</h2>
+        <p className="text-sm text-slate">To keep Mingle Bible safe and welcoming, I will:</p>
+        <ol className="list-decimal space-y-1.5 pl-5 text-sm text-ink">
+          {GUIDELINES.map((g) => <li key={g}>{g}</li>)}
+        </ol>
+        <p className="text-xs text-slate">Moderators can hide posts and limit or suspend accounts that break this agreement.</p>
+        <label className="flex items-start gap-3 border-t border-line pt-3">
+          <input type="checkbox" className="mt-1 size-5 accent-orange" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+          <span className="text-sm font-semibold">I agree to keep this community agreement.</span>
+        </label>
+      </div>
+      {errors.accept_guidelines && <p role="alert" className="text-sm font-medium text-red-300">{errors.accept_guidelines}</p>}
       <label className="flex items-start gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line">
         <input type="checkbox" className="mt-1 size-5 accent-orange" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
         <span className="text-sm text-slate">
-          I accept the <a className="font-semibold text-orange-deep underline" href="/terms" target="_blank">terms</a>,{" "}
-          <a className="font-semibold text-orange-deep underline" href="/privacy" target="_blank">privacy policy</a> and{" "}
-          <a className="font-semibold text-orange-deep underline" href="/guidelines" target="_blank">community guidelines</a>.
+          I accept the <a className="font-semibold text-orange-deep underline" href="/terms" target="_blank">terms</a> and{" "}
+          <a className="font-semibold text-orange-deep underline" href="/privacy" target="_blank">privacy policy</a>.
         </span>
       </label>
       {errors.accept_terms && <p role="alert" className="text-sm font-medium text-red-300">{errors.accept_terms}</p>}
-      <Button full disabled={!dob || !terms} onClick={() => setStep(1)}>Continue</Button>
+      <Button full disabled={!dob || !agree || !terms} onClick={() => setStep(1)}>Continue</Button>
     </section>,
 
     <section key="kind" className="space-y-4">
