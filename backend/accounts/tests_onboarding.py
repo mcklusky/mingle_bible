@@ -75,6 +75,32 @@ class OnboardingTests(OrgFixture):
         self.assertIsNotNone(self.user.terms_accepted_at)
         self.assertTrue(r.json()["onboarded"])
 
+    def test_member_adds_a_missing_ward(self):
+        body = self.payload(ward=None, stake=str(self.stake_a.id), new_ward_name="  Burma   Hills ", new_ward_type="branch")
+        r = self.c.post("/api/onboarding/", body, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.user.refresh_from_db()
+        ward = self.user.ward
+        self.assertEqual((ward.name, ward.type, ward.stake, ward.is_active), ("Burma Hills", "branch", self.stake_a, True))
+        self.assertTrue(AuditLog.objects.filter(action="ward_added_by_member", object_id=ward.id).exists())
+        self.assertEqual(self.user.status, "pending")  # a leader still approves them
+
+    def test_typed_ward_that_exists_is_reused(self):
+        body = self.payload(ward=None, stake=str(self.stake_a.id), new_ward_name="osu")
+        r = self.c.post("/api/onboarding/", body, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.ward, self.a1)
+        self.assertEqual(self.stake_a.wards.count(), 2)  # no duplicate
+
+    def test_missing_ward_needs_stake_and_a_real_name(self):
+        for field, extra in {"stake": {"new_ward_name": "Burma Hills"},
+                             "new_ward_name": {"stake": str(self.stake_a.id), "new_ward_name": "x"}}.items():
+            r = self.c.post("/api/onboarding/", self.payload(ward=None, **extra), format="json")
+            self.assertEqual(r.status_code, 400, field)
+            self.assertIn(field, r.json())
+        self.assertFalse(Ward.objects.filter(name="Burma Hills").exists())
+
     def test_friend_gets_limited_and_no_ward(self):
         r = self.c.post("/api/onboarding/", self.payload(membership_type="friend", wants_to_learn_more=True), format="json")
         self.assertEqual(r.status_code, 200, r.content)

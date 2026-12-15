@@ -11,6 +11,7 @@ import type { GatheringPlace, Me, Named } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 
 type Kind = "member" | "friend";
+const NEW_WARD = "new"; // picker value for "my ward or branch isn't listed"
 
 export default function OnboardingPage() {
   const { me, ready, setMe } = useAuth();
@@ -22,6 +23,8 @@ export default function OnboardingPage() {
   const [region, setRegion] = useState("");
   const [stake, setStake] = useState("");
   const [ward, setWard] = useState("");
+  const [newWard, setNewWard] = useState("");
+  const [newWardType, setNewWardType] = useState<"ward" | "branch">("ward");
   const [place, setPlace] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -60,7 +63,10 @@ export default function OnboardingPage() {
     try {
       const updated = await api<Me>("/api/onboarding/", {
         body: {
-          date_of_birth: dob, accept_terms: terms, membership_type: kind, ward: kind === "member" ? ward : undefined,
+          date_of_birth: dob, accept_terms: terms, membership_type: kind,
+          ...(kind === "member" && ward === NEW_WARD
+            ? { stake, new_ward_name: newWard, new_ward_type: newWardType }
+            : { ward: kind === "member" ? ward : undefined }),
           home_gathering_place: place, first_name: firstName, last_name: lastName, interests,
           wants_to_learn_more: kind === "friend" && learnMore, invite_code: invite || undefined,
         },
@@ -73,7 +79,7 @@ export default function OnboardingPage() {
         setErrors(errs);
         // send them back to the step with the problem
         if (errs.date_of_birth || errs.accept_terms) setStep(0);
-        else if (errs.ward || errs.home_gathering_place) setStep(2);
+        else if (errs.ward || errs.new_ward_name || errs.stake || errs.home_gathering_place) setStep(2);
       } else {
         setErrors({ detail: e instanceof ApiError ? e.message : "Something went wrong." });
       }
@@ -131,7 +137,24 @@ export default function OnboardingPage() {
         <>
           {select("Region", region, (v) => { setRegion(v); setStake(""); setWard(""); }, regions.data, regions.loading)}
           {region && select("Stake", stake, (v) => { setStake(v); setWard(""); setPlace(""); }, stakes.data, stakes.loading)}
-          {stake && select("Ward", ward, setWard, wards.data, wards.loading, errors.ward)}
+          {stake && select("Ward or branch", ward, setWard,
+            wards.data && [...wards.data, { id: NEW_WARD, name: "My ward or branch isn't listed" }], wards.loading, errors.ward)}
+          {stake && ward === NEW_WARD && (
+            <div className="space-y-3 rounded-2xl bg-surface p-4 ring-1 ring-line">
+              <Field label="Name of your ward or branch" error={errors.new_ward_name} hint="A leader will check it when they approve you.">
+                {(id, desc) => <input id={id} aria-describedby={desc} className={inputClass} maxLength={100} placeholder="e.g. Burma Hills Ward" value={newWard} onChange={(e) => setNewWard(e.target.value)} />}
+              </Field>
+              <fieldset className="flex gap-2">
+                <legend className="sr-only">Ward or branch</legend>
+                {(["ward", "branch"] as const).map((t) => (
+                  <button key={t} type="button" aria-pressed={newWardType === t} onClick={() => setNewWardType(t)}
+                    className={`min-h-11 flex-1 rounded-full text-sm font-semibold capitalize ${newWardType === t ? "bg-navy text-white" : "bg-surface text-slate ring-1 ring-line hover:bg-mist hover:text-ink"}`}>
+                    {t}
+                  </button>
+                ))}
+              </fieldset>
+            </div>
+          )}
         </>
       )}
       {(kind === "friend" || stake) && select("Gathering place", place, setPlace, places.data, places.loading, errors.home_gathering_place)}
@@ -141,7 +164,7 @@ export default function OnboardingPage() {
           <span className="text-sm text-slate">I&apos;d like to learn more about the Church (optional)</span>
         </label>
       )}
-      <Button full disabled={!place || (kind === "member" && !ward)} onClick={() => setStep(3)}>Continue</Button>
+      <Button full disabled={!place || (kind === "member" && (!ward || (ward === NEW_WARD && newWard.trim().length < 2)))} onClick={() => setStep(3)}>Continue</Button>
     </section>,
 
     <section key="profile" className="space-y-4">

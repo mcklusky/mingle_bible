@@ -429,3 +429,7 @@ The Church's meetinghouse locator is the only complete list of Ghana's wards, br
 - Matching on the stake name ignores case and spaces. A ward that already exists under its stake is skipped; nothing is deleted. Test: `org/tests_wards_import.py`.
 
 OpenStreetMap (ODbL, reusable with credit) may hold some meetinghouse locations, but not which wards meet there; it was not used.
+
+## 067 — Members can add a missing ward or branch at sign-up
+
+Most stakes have only a few wards loaded. At sign-up a member who can't find theirs picks "My ward or branch isn't listed" and types its name. The ward is created under the chosen stake (or an existing one with the same name is reused), the action is audit-logged, and a leader checks it when approving the member. Leaders fix or merge wrong names in Admin.

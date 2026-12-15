@@ -1,8 +1,10 @@
+from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 
 from common.images import ImageUploadField
-from org.models import GatheringPlace, Ward
+from moderation.models import audit
+from org.models import GatheringPlace, Stake, Ward
 
 from . import otp
 from .models import Interest, MemberApproval, MemberConversion, NameChange, User, WardChange
@@ -101,6 +103,10 @@ class OnboardingSerializer(serializers.Serializer):
     accept_terms = serializers.BooleanField()
     membership_type = serializers.ChoiceField(choices=User.Membership.choices)
     ward = serializers.PrimaryKeyRelatedField(queryset=Ward.objects.filter(is_active=True), required=False)
+    # A member whose ward isn't listed names it instead (decision 067).
+    stake = serializers.PrimaryKeyRelatedField(queryset=Stake.objects.filter(is_active=True), required=False)
+    new_ward_name = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    new_ward_type = serializers.ChoiceField(choices=Ward.Type.choices, default=Ward.Type.WARD)
     home_gathering_place = serializers.PrimaryKeyRelatedField(queryset=GatheringPlace.objects.filter(is_active=True))
     invite_code = serializers.UUIDField(required=False)
     wants_to_learn_more = serializers.BooleanField(default=False)
@@ -130,6 +136,16 @@ class OnboardingSerializer(serializers.Serializer):
 
     def validate(self, data):
         member = data["membership_type"] == User.Membership.MEMBER
+        new_name = " ".join(data.pop("new_ward_name", "").split())
+        if member and not data.get("ward") and new_name:
+            if len(new_name) < 2:
+                raise serializers.ValidationError({"new_ward_name": "Type the name of your ward or branch."})
+            if not data.get("stake"):
+                raise serializers.ValidationError({"stake": "Choose your stake."})
+            existing = data["stake"].wards.filter(name__iexact=new_name).first()
+            if existing and not existing.is_active:
+                raise serializers.ValidationError({"new_ward_name": "That ward or branch is closed. Please choose another."})
+            data["ward"] = existing or Ward(stake=data["stake"], name=new_name, type=data["new_ward_type"])
         if member and not data.get("ward"):
             raise serializers.ValidationError({"ward": "Choose your ward."})
         if not member:
@@ -138,12 +154,17 @@ class OnboardingSerializer(serializers.Serializer):
             data["wants_to_learn_more"] = False
         return data
 
+    @transaction.atomic
     def save(self, user):
         d = self.validated_data
         user.date_of_birth = d["date_of_birth"]
         user.terms_accepted_at = timezone.now()
         user.membership_type = d["membership_type"]
-        user.ward = d.get("ward")
+        ward = d.get("ward")
+        if ward is not None and ward._state.adding:
+            ward.save()
+            audit(self.context["request"], "ward_added_by_member", ward, stake=str(ward.stake_id), name=ward.name)
+        user.ward = ward
         user.home_gathering_place = d["home_gathering_place"]
         user.invited_by = d.get("invite_code")
         user.wants_to_learn_more = d["wants_to_learn_more"]
