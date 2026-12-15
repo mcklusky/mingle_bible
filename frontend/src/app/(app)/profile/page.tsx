@@ -4,6 +4,7 @@ import { Camera, Download, Lock, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { CallingSelect } from "@/components/CallingSelect";
 import { BuddyToggle } from "@/components/Pathway";
 import { ThemePicker } from "@/components/ThemePicker";
 import { useAuth } from "@/components/Providers";
@@ -32,6 +33,7 @@ export default function ProfilePage() {
     bio: me?.bio ?? "", privacy_show_phone: me?.privacy_show_phone ?? false,
     celebrate_birthday: me?.celebrate_birthday ?? false,
     sms_event_updates: me?.sms_event_updates ?? false,
+    calling: me?.calling ?? "",
   }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState(false);
@@ -131,6 +133,7 @@ export default function ProfilePage() {
           <Field label="About me" error={errors.bio} hint="Up to 300 characters.">
             {(id, desc) => <textarea id={id} aria-describedby={desc} rows={3} maxLength={300} className={`${inputClass} py-3`} value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} />}
           </Field>
+          {me.membership_type === "member" && <CallingSelect value={form.calling} onChange={(calling) => setForm({ ...form, calling })} error={errors.calling} />}
           <LockedRow label="Email" value={me.email || "Not set"} hint="Change it below. We'll send a code to the new and the current address." />
           <label className="flex items-start gap-3">
             <input type="checkbox" className="mt-1 size-5 accent-orange" checked={form.privacy_show_phone} onChange={(e) => setForm({ ...form, privacy_show_phone: e.target.checked })} />

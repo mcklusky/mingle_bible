@@ -48,7 +48,7 @@ class RoleInline(TabularInline):
 class UserAdmin(ModelAdmin):
     form = UserAdminForm
     list_display = ["phone", "display_name", "email", "membership_type", "status", "ward", "home_gathering_place"]
-    list_filter = ["status", "membership_type", "home_gathering_place"]
+    list_filter = ["status", "membership_type", "calling", "home_gathering_place"]
     search_fields = ["phone", "email", "first_name", "last_name", "display_name"]
     exclude = ["password", "user_permissions", "groups"]
     readonly_fields = ["last_login", "last_seen_at", "terms_accepted_at"]

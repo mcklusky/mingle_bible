@@ -60,6 +60,7 @@ urlpatterns = [
     path("api/me/qr/", accounts.MeQRView.as_view()),
     path("api/onboarding/", accounts.OnboardingView.as_view()),
     path("api/interests/", accounts.InterestList.as_view()),
+    path("api/callings/", accounts.calling_list),
     path("api/approvals/", accounts.ApprovalQueue.as_view()),
     path("api/approvals/<uuid:user_id>/", accounts.ApprovalDecision.as_view()),
     path("api/ward-changes/", accounts.WardChangeQueue.as_view()),

@@ -21,6 +21,7 @@ export type Me = {
   wants_to_learn_more: boolean;
   language: "en" | "tw" | "gaa";
   membership_type: "" | "member" | "friend";
+  calling: string;
   ward: UUID | null;
   stake: UUID | null;
   home_gathering_place: UUID | null;

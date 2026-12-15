@@ -4,6 +4,8 @@ from django.db.models import Q
 
 from org.models import GatheringPlace, TimeStamped, Ward
 
+from . import callings
+
 
 class UserManager(BaseUserManager):
     def create_user(self, phone, password=None, **extra):
@@ -19,7 +21,6 @@ class UserManager(BaseUserManager):
         extra.update(is_staff=True, is_superuser=True, status=User.Status.ACTIVE)
         return self.create_user(phone, password, **extra)
 
-
 class Interest(TimeStamped):
     name = models.CharField(max_length=60, unique=True)
 
@@ -28,7 +29,6 @@ class Interest(TimeStamped):
 
     def __str__(self):
         return self.name
-
 
 class User(AbstractBaseUser, PermissionsMixin, TimeStamped):
     class Membership(models.TextChoices):
@@ -52,6 +52,7 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStamped):
     date_of_birth = models.DateField(null=True, blank=True, help_text="Confirms 18+; day and month shown only if celebrate_birthday")
     terms_accepted_at = models.DateTimeField(null=True, blank=True)
     membership_type = models.CharField(max_length=10, choices=Membership.choices, blank=True)
+    calling = models.CharField(max_length=30, choices=callings.CHOICES, blank=True, help_text="Members only; empty = not answered")
     ward = models.ForeignKey(Ward, on_delete=models.PROTECT, null=True, blank=True, related_name="users")
     home_gathering_place = models.ForeignKey(
         GatheringPlace, on_delete=models.PROTECT, null=True, blank=True, related_name="users"
@@ -90,7 +91,6 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStamped):
     def __str__(self):
         return self.display_name or self.phone
 
-
 class OTPCode(TimeStamped):
     phone = models.CharField(max_length=16, db_index=True)
     email = models.EmailField(blank=True)  # where the code went when OTP_CHANNEL is "email"
@@ -98,7 +98,6 @@ class OTPCode(TimeStamped):
     expires_at = models.DateTimeField()
     attempts = models.PositiveSmallIntegerField(default=0)
     used_at = models.DateTimeField(null=True, blank=True)
-
 
 class RoleAssignment(TimeStamped):
     class Role(models.TextChoices):
@@ -131,7 +130,6 @@ class RoleAssignment(TimeStamped):
     def __str__(self):
         return f"{self.user} — {self.get_role_display()} ({self.scope_type})"
 
-
 class MemberApproval(TimeStamped):
     class Decision(models.TextChoices):
         APPLIED = "applied", "Applied"
@@ -143,7 +141,6 @@ class MemberApproval(TimeStamped):
     decision = models.CharField(max_length=10, choices=Decision.choices)
     reason = models.TextField(blank=True)
     decided_at = models.DateTimeField(auto_now_add=True)
-
 
 class WardChange(TimeStamped):
     class Status(models.TextChoices):
@@ -167,7 +164,6 @@ class WardChange(TimeStamped):
             )
         ]
 
-
 class MemberConversion(TimeStamped):
     class Status(models.TextChoices):
         PENDING = "pending"
@@ -189,7 +185,6 @@ class MemberConversion(TimeStamped):
                 fields=["user"], condition=Q(status="pending"), name="one_pending_member_conversion_per_user"
             )
         ]
-
 
 class NameChange(TimeStamped):
     """A member's request to change their real (first/last) name; a leader approves it (decision 063)."""

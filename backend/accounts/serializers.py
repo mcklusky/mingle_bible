@@ -3,6 +3,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from common.images import ImageUploadField
+from accounts import callings
 from moderation.models import audit
 from org.models import GatheringPlace, Stake, Ward
 
@@ -56,7 +57,7 @@ class MeSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             "id", "phone", "email", "first_name", "last_name", "display_name", "bio", "photo",
-            "interests", "privacy_show_phone", "celebrate_birthday", "sms_event_updates", "wants_to_learn_more", "language",
+            "interests", "calling", "privacy_show_phone", "celebrate_birthday", "sms_event_updates", "wants_to_learn_more", "language",
             "membership_type", "ward", "stake", "home_gathering_place", "status", "suspended_until", "onboarded", "approval", "roles",
         ]
         # Email changes go through /api/me/email/ (two codes); real names through /api/me/name-change/ once approved.
@@ -92,6 +93,11 @@ class MeSerializer(serializers.ModelSerializer):
     def validate_last_name(self, value):
         return self._locked_name("last_name", value)
 
+    def validate_calling(self, value):
+        if value and self.instance.membership_type != User.Membership.MEMBER:
+            raise serializers.ValidationError("Only members can choose a calling.")
+        return value
+
     def validate_wants_to_learn_more(self, value):
         if value and self.instance.membership_type != User.Membership.FRIEND:
             raise serializers.ValidationError("Only for friends of the Church.")
@@ -114,6 +120,7 @@ class OnboardingSerializer(serializers.Serializer):
     last_name = serializers.CharField(max_length=60, required=False, allow_blank=True)
     display_name = serializers.CharField(max_length=60, required=False, allow_blank=True)
     interests = serializers.PrimaryKeyRelatedField(many=True, queryset=Interest.objects.all(), required=False)
+    calling = serializers.ChoiceField(choices=callings.CHOICES, required=False, allow_blank=True)
 
     def validate_date_of_birth(self, dob):
         today = timezone.localdate()
@@ -148,8 +155,11 @@ class OnboardingSerializer(serializers.Serializer):
             data["ward"] = existing or Ward(stake=data["stake"], name=new_name, type=data["new_ward_type"])
         if member and not data.get("ward"):
             raise serializers.ValidationError({"ward": "Choose your ward."})
+        if member and not data.get("calling"):
+            raise serializers.ValidationError({"calling": "Choose your calling, or \u201cNo calling right now\u201d."})
         if not member:
             data.pop("ward", None)  # friends are not placed in a ward
+            data["calling"] = ""
         else:
             data["wants_to_learn_more"] = False
         return data
@@ -168,6 +178,7 @@ class OnboardingSerializer(serializers.Serializer):
         user.home_gathering_place = d["home_gathering_place"]
         user.invited_by = d.get("invite_code")
         user.wants_to_learn_more = d["wants_to_learn_more"]
+        user.calling = d.get("calling", "")
         user.first_name = d["first_name"].strip()
         user.last_name = d.get("last_name", "").strip()
         user.display_name = d.get("display_name", "").strip() or user.first_name

@@ -433,3 +433,7 @@ OpenStreetMap (ODbL, reusable with credit) may hold some meetinghouse locations,
 ## 067 — Members can add a missing ward or branch at sign-up
 
 Most stakes have only a few wards loaded. At sign-up a member who can't find theirs picks "My ward or branch isn't listed" and types its name. The ward is created under the chosen stake (or an existing one with the same name is reused), the action is audit-logged, and a leader checks it when approving the member. Leaders fix or merge wrong names in Admin.
+
+## 068 — Members choose their Church calling
+
+Members pick a calling at sign-up (required; "No calling right now" is the first choice) and can change it on their profile. The list lives in `backend/accounts/callings.py`, grouped for the picker and served at `/api/callings/`; it is our own list of common callings, not copied from Church sites. Friends of the Church have no calling. It is shown only to the member and to admins (Admin → Users can filter by calling).

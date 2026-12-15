@@ -7,6 +7,7 @@ from django.db.models import OuterRef, Q, Subquery
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
+from rest_framework.decorators import api_view
 from rest_framework.generics import ListAPIView
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny
@@ -19,7 +20,7 @@ from common.images import replace_image
 from moderation.models import audit
 from notifications import triggers
 
-from . import otp, qr
+from . import callings, otp, qr
 from .deletion import delete_account
 from .export import export_data
 from .models import Interest, MemberApproval, MemberConversion, NameChange, User, WardChange
@@ -364,6 +365,12 @@ class OnboardingView(APIView):
         s.is_valid(raise_exception=True)
         user = s.save(request.user)
         return Response(MeSerializer(user, context={"request": request}).data)
+
+
+@api_view(["GET"])
+def calling_list(request):
+    """The calling picker, grouped (decision 068)."""
+    return Response([{"group": g, "items": [{"id": k, "name": n} for k, n in items]} for g, items in callings.GROUPS])
 
 
 class InterestList(ListAPIView):

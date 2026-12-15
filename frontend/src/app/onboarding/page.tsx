@@ -4,6 +4,7 @@ import { ChevronLeft, Church, HandHeart } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { CallingSelect } from "@/components/CallingSelect";
 import { useAuth } from "@/components/Providers";
 import { Button, Field, inputClass, Spinner } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -26,6 +27,7 @@ export default function OnboardingPage() {
   const [newWard, setNewWard] = useState("");
   const [newWardType, setNewWardType] = useState<"ward" | "branch">("ward");
   const [place, setPlace] = useState("");
+  const [calling, setCalling] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [interests, setInterests] = useState<string[]>([]);
@@ -67,7 +69,7 @@ export default function OnboardingPage() {
           ...(kind === "member" && ward === NEW_WARD
             ? { stake, new_ward_name: newWard, new_ward_type: newWardType }
             : { ward: kind === "member" ? ward : undefined }),
-          home_gathering_place: place, first_name: firstName, last_name: lastName, interests,
+          home_gathering_place: place, calling: kind === "member" ? calling : "", first_name: firstName, last_name: lastName, interests,
           wants_to_learn_more: kind === "friend" && learnMore, invite_code: invite || undefined,
         },
       });
@@ -79,7 +81,7 @@ export default function OnboardingPage() {
         setErrors(errs);
         // send them back to the step with the problem
         if (errs.date_of_birth || errs.accept_terms) setStep(0);
-        else if (errs.ward || errs.new_ward_name || errs.stake || errs.home_gathering_place) setStep(2);
+        else if (errs.ward || errs.new_ward_name || errs.stake || errs.home_gathering_place || errs.calling) setStep(2);
       } else {
         setErrors({ detail: e instanceof ApiError ? e.message : "Something went wrong." });
       }
@@ -158,13 +160,14 @@ export default function OnboardingPage() {
         </>
       )}
       {(kind === "friend" || stake) && select("Gathering place", place, setPlace, places.data, places.loading, errors.home_gathering_place)}
+      {kind === "member" && stake && <CallingSelect value={calling} onChange={setCalling} error={errors.calling} />}
       {kind === "friend" && (
         <label className="flex items-start gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line">
           <input type="checkbox" className="mt-1 size-5 accent-orange" checked={learnMore} onChange={(e) => setLearnMore(e.target.checked)} />
           <span className="text-sm text-slate">I&apos;d like to learn more about the Church (optional)</span>
         </label>
       )}
-      <Button full disabled={!place || (kind === "member" && (!ward || (ward === NEW_WARD && newWard.trim().length < 2)))} onClick={() => setStep(3)}>Continue</Button>
+      <Button full disabled={!place || (kind === "member" && (!ward || !calling || (ward === NEW_WARD && newWard.trim().length < 2)))} onClick={() => setStep(3)}>Continue</Button>
     </section>,
 
     <section key="profile" className="space-y-4">

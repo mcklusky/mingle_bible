@@ -56,6 +56,7 @@ class OnboardingTests(OrgFixture):
         data = {
             "date_of_birth": "2000-05-01", "accept_terms": True, "membership_type": "member",
             "ward": str(self.a1.id), "home_gathering_place": str(self.gp.id), "first_name": " Ama ",
+            "calling": "ysa_rep",
         }
         data.update(kw)
         return {k: v for k, v in data.items() if v is not None}
@@ -74,6 +75,28 @@ class OnboardingTests(OrgFixture):
         self.assertEqual(self.user.display_name, "Ama")
         self.assertIsNotNone(self.user.terms_accepted_at)
         self.assertTrue(r.json()["onboarded"])
+
+    def test_calling_saved_for_members_and_required(self):
+        r = self.c.post("/api/onboarding/", self.payload(calling=None), format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("calling", r.json())
+        r = self.c.post("/api/onboarding/", self.payload(calling="none"), format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["calling"], "none")
+        r = self.c.patch("/api/me/", {"calling": "bishop"}, format="json")
+        self.assertEqual(r.json()["calling"], "bishop")
+        self.assertEqual(self.c.patch("/api/me/", {"calling": "pope"}, format="json").status_code, 400)
+
+    def test_friends_have_no_calling(self):
+        body = self.payload(membership_type="friend", ward=None, calling="bishop")
+        r = self.c.post("/api/onboarding/", body, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["calling"], "")
+        self.assertEqual(self.c.patch("/api/me/", {"calling": "bishop"}, format="json").status_code, 400)
+
+    def test_calling_list(self):
+        groups = self.c.get("/api/callings/").json()
+        self.assertEqual(groups[0]["items"][0], {"id": "none", "name": "No calling right now"})
 
     def test_member_adds_a_missing_ward(self):
         body = self.payload(ward=None, stake=str(self.stake_a.id), new_ward_name="  Burma   Hills ", new_ward_type="branch")
