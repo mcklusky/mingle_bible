@@ -8,6 +8,7 @@ import { useAuth } from "@/components/Providers";
 import { Button, Field, inputClass } from "@/components/ui";
 import { api, ApiError, type Tokens } from "@/lib/api";
 import type { Me } from "@/lib/types";
+import styles from "./login.module.css";
 
 export default function LoginPage() {
   const { me, ready, signIn } = useAuth();
@@ -99,21 +100,25 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-dvh bg-canvas text-ink lg:grid lg:grid-cols-[1.1fr_1fr]">
-      <section className="relative overflow-hidden bg-bar px-6 pb-10 pt-8 text-white sm:px-10 lg:flex lg:min-h-dvh lg:flex-col lg:justify-between lg:p-14">
-        <Bloom className="pointer-events-none absolute -right-24 -top-20 size-[300px] text-orange sm:size-[380px] lg:-bottom-40 lg:-right-40 lg:top-auto lg:size-[640px]" />
-        <Logo onDark width={150} height={66} priority className="relative lg:!w-[180px]" />
-        <div className="relative mt-10 max-w-lg lg:mt-0">
-          <p className="font-display text-[2.6rem] font-extrabold leading-[1] tracking-[-0.03em] sm:text-6xl lg:text-7xl">Connect.<br />Grow.<br />Belong.</p>
-          <p className="mt-5 max-w-sm text-base leading-relaxed text-white/80 lg:text-lg">Find your people, plan what comes next, and stay close to your community.</p>
+    <main className={styles.page}>
+      <section className={styles.brandPanel}>
+        <div className={styles.brandGlow} aria-hidden="true" />
+        <Bloom className={styles.bloom} />
+        <Logo onDark width={150} height={66} priority className={`relative z-10 lg:!w-[180px] ${styles.logo}`} />
+        <div className={styles.brandCopy}>
+          <p className={styles.brandHeadline}>Connect.<br />Grow.<br />Belong.</p>
+          <p className={styles.brandDescription}>Find your people, plan what comes next, and stay close to your community.</p>
         </div>
         <p className="relative mt-8 hidden text-sm font-semibold text-white/70 lg:block">Young Single Adults · Ghana</p>
       </section>
 
-      <section className="flex px-5 py-10 sm:px-10 lg:min-h-dvh lg:items-center">
+      <section className={styles.formPanel}>
+        <div className={styles.glassCard}>
+          <div className={styles.cardShine} aria-hidden="true" />
+          <div className={styles.formContent}>
           <div className="mx-auto w-full max-w-sm">
-            <h1 className="font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.02em]">Sign in to Mingle Bible</h1>
-            <p className="mt-2 text-[15px] leading-relaxed text-slate">Akwaaba! Use your phone number. No password needed.</p>
+            <h1 className="font-display text-[1.8rem] font-extrabold leading-tight tracking-[-0.03em]">Welcome back</h1>
+            <p className="mt-2 text-[15px] leading-relaxed text-slate">Sign in to Mingle Bible with your phone number. No password needed.</p>
 
         <div className="mt-7">
           {sentTo === null ? (
@@ -128,7 +133,7 @@ export default function LoginPage() {
                 )}
               </Field>
               {askEmail && (
-                <Field label="Email" error={emailError} hint="New here? For now we email your code. You'll use the same email next time.">
+                <Field label="Email" error={emailError} hint="New here? Enter the email where you’d like to receive your sign-in code.">
                   {(id, desc) => (
                     <input
                       id={id} aria-describedby={desc} aria-invalid={!!emailError}
@@ -167,6 +172,8 @@ export default function LoginPage() {
         </div>
         <p className="mt-8 text-sm text-slate">For young single adults aged 18 and over.</p>
           </div>
+          </div>
+        </div>
       </section>
     </main>
   );
