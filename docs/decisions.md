@@ -437,3 +437,7 @@ Most stakes have only a few wards loaded. At sign-up a member who can't find the
 ## 068 — Members choose their Church calling
 
 Members pick a calling at sign-up (required; "No calling right now" is the first choice) and can change it on their profile. The list lives in `backend/accounts/callings.py`, grouped for the picker and served at `/api/callings/`; it is our own list of common callings, not copied from Church sites. Friends of the Church have no calling. It is shown only to the member and to admins (Admin → Users can filter by calling).
+
+## 069 — The community guidelines are an agreement at sign-up
+
+The first sign-up screen shows the guidelines in full as "Our community agreement", with its own "I agree" box, separate from the terms and privacy box. The server refuses sign-up without it and records `guidelines_accepted_at`. The list lives in `frontend/src/lib/guidelines.ts` and is also what /guidelines shows, so the two never drift apart.

@@ -54,7 +54,7 @@ class OnboardingTests(OrgFixture):
 
     def payload(self, **kw):
         data = {
-            "date_of_birth": "2000-05-01", "accept_terms": True, "membership_type": "member",
+            "date_of_birth": "2000-05-01", "accept_terms": True, "accept_guidelines": True, "membership_type": "member",
             "ward": str(self.a1.id), "home_gathering_place": str(self.gp.id), "first_name": " Ama ",
             "calling": "ysa_rep",
         }
@@ -74,6 +74,7 @@ class OnboardingTests(OrgFixture):
         self.assertEqual(self.user.ward, self.a1)
         self.assertEqual(self.user.display_name, "Ama")
         self.assertIsNotNone(self.user.terms_accepted_at)
+        self.assertEqual(self.user.guidelines_accepted_at, self.user.terms_accepted_at)
         self.assertTrue(r.json()["onboarded"])
 
     def test_calling_saved_for_members_and_required(self):
@@ -136,6 +137,7 @@ class OnboardingTests(OrgFixture):
         cases = {
             "date_of_birth": self.payload(date_of_birth=minor),
             "accept_terms": self.payload(accept_terms=False),
+            "accept_guidelines": self.payload(accept_guidelines=False),
             "ward": self.payload(ward=None),
             "invite_code": self.payload(invite_code=str(self.user.id)),
         }

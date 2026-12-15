@@ -51,7 +51,7 @@ class UserAdmin(ModelAdmin):
     list_filter = ["status", "membership_type", "calling", "home_gathering_place"]
     search_fields = ["phone", "email", "first_name", "last_name", "display_name"]
     exclude = ["password", "user_permissions", "groups"]
-    readonly_fields = ["last_login", "last_seen_at", "terms_accepted_at"]
+    readonly_fields = ["last_login", "last_seen_at", "terms_accepted_at", "guidelines_accepted_at"]
     filter_horizontal = ["interests"]
     inlines = [RoleInline]
 

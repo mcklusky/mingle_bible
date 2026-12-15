@@ -51,6 +51,7 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStamped):
     bio = models.TextField(blank=True)
     date_of_birth = models.DateField(null=True, blank=True, help_text="Confirms 18+; day and month shown only if celebrate_birthday")
     terms_accepted_at = models.DateTimeField(null=True, blank=True)
+    guidelines_accepted_at = models.DateTimeField(null=True, blank=True, help_text="When they agreed to the community guidelines at sign-up")
     membership_type = models.CharField(max_length=10, choices=Membership.choices, blank=True)
     calling = models.CharField(max_length=30, choices=callings.CHOICES, blank=True, help_text="Members only; empty = not answered")
     ward = models.ForeignKey(Ward, on_delete=models.PROTECT, null=True, blank=True, related_name="users")

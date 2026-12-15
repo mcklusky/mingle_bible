@@ -29,6 +29,7 @@ def export_data(user):
         "photo": user.photo.url if user.photo else None,
         "date_of_birth": user.date_of_birth,
         "terms_accepted_at": user.terms_accepted_at,
+        "guidelines_accepted_at": user.guidelines_accepted_at,
         "membership_type": user.membership_type,
         "ward": user.ward.name if user.ward else None,
         "home_gathering_place": user.home_gathering_place.name if user.home_gathering_place else None,
