@@ -119,6 +119,7 @@ class Quiz(TimeStamped):
     is_published = models.BooleanField(default=False)
 
     class Meta:
+        verbose_name_plural = "quizzes"
         ordering = ["created_at"]
 
 

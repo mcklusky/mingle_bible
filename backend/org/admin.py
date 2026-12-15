@@ -1,12 +1,14 @@
 from django.contrib import admin
+from common.admin_base import ModelAdmin
+from unfold.admin import TabularInline
 
 from .models import Country, GatheringPlace, Region, Stake, Ward
 
-admin.site.register(Country)
-admin.site.register(Region, list_display=["name", "country"])
+admin.site.register(Country, ModelAdmin)
+admin.site.register(Region, ModelAdmin, list_display=["name", "country"])
 
 
-class WardInline(admin.TabularInline):
+class WardInline(TabularInline):
     """Type a stake's wards and branches straight onto the stake's page."""
 
     model = Ward
@@ -15,7 +17,7 @@ class WardInline(admin.TabularInline):
 
 
 @admin.register(Stake)
-class StakeAdmin(admin.ModelAdmin):
+class StakeAdmin(ModelAdmin):
     list_display = ["name", "type", "region", "ward_count", "is_active"]
     list_filter = ["region", "type"]
     search_fields = ["name"]
@@ -26,5 +28,5 @@ class StakeAdmin(admin.ModelAdmin):
         return stake.wards.filter(is_active=True).count()
 
 
-admin.site.register(Ward, list_display=["name", "type", "stake", "is_active"], list_filter=["stake"])
-admin.site.register(GatheringPlace, list_display=["name", "is_active"], filter_horizontal=["stakes"])
+admin.site.register(Ward, ModelAdmin, list_display=["name", "type", "stake", "is_active"], list_filter=["stake"])
+admin.site.register(GatheringPlace, ModelAdmin, list_display=["name", "is_active"], filter_horizontal=["stakes"])

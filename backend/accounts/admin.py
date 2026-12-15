@@ -1,4 +1,9 @@
 from django.contrib import admin
+from django.contrib.auth.admin import GroupAdmin as BaseGroupAdmin
+from django.contrib.auth.models import Group
+from common.admin_base import ModelAdmin
+from unfold.admin import TabularInline
+from unfold.widgets import UnfoldAdminEmailInputWidget
 from django import forms
 from django.core.exceptions import ValidationError
 
@@ -17,6 +22,7 @@ def _mask_email(value):
 class UserAdminForm(forms.ModelForm):
     email = forms.EmailField(
         required=False,
+        widget=UnfoldAdminEmailInputWidget,
         help_text="For a member who has lost access to their old inbox, set the verified replacement address here. This is recorded in the audit log.",
     )
 
@@ -31,7 +37,7 @@ class UserAdminForm(forms.ModelForm):
         return email or None
 
 
-class RoleInline(admin.TabularInline):
+class RoleInline(TabularInline):
     model = RoleAssignment
     fk_name = "user"
     extra = 0
@@ -39,7 +45,7 @@ class RoleInline(admin.TabularInline):
 
 
 @admin.register(User)
-class UserAdmin(admin.ModelAdmin):
+class UserAdmin(ModelAdmin):
     form = UserAdminForm
     list_display = ["phone", "display_name", "email", "membership_type", "status", "ward", "home_gathering_place"]
     list_filter = ["status", "membership_type", "home_gathering_place"]
@@ -89,7 +95,7 @@ class UserAdmin(admin.ModelAdmin):
 
 
 @admin.register(RoleAssignment)
-class RoleAssignmentAdmin(admin.ModelAdmin):
+class RoleAssignmentAdmin(ModelAdmin):
     list_display = ["user", "role", "scope_type", "scope_id", "active"]
     list_filter = ["role", "scope_type", "active"]
 
@@ -126,18 +132,18 @@ class RoleAssignmentAdmin(admin.ModelAdmin):
         super().delete_queryset(request, queryset)
 
 
-admin.site.register(Interest)
+admin.site.register(Interest, ModelAdmin)
 
 
 @admin.register(MemberApproval)
-class MemberApprovalAdmin(admin.ModelAdmin):
+class MemberApprovalAdmin(ModelAdmin):
     list_display = ["user", "decision", "reviewer", "decided_at"]
     list_filter = ["decision", "decided_at"]
     search_fields = ["user__phone", "user__display_name", "user__first_name", "user__last_name"]
     raw_id_fields = ["user", "reviewer"]
 
 
-class RequestRecordAdmin(admin.ModelAdmin):
+class RequestRecordAdmin(ModelAdmin):
     list_filter = ["status", "created_at"]
     readonly_fields = ["user", "target_ward", "target_gathering_place", "status", "reviewer", "reason", "decided_at", "created_at", "updated_at"]
     raw_id_fields = ["user", "reviewer"]
@@ -170,3 +176,12 @@ class NameChangeAdmin(RequestRecordAdmin):
 class MemberConversionAdmin(RequestRecordAdmin):
     list_display = ["user", "target_ward", "target_gathering_place", "status", "created_at"]
     search_fields = ["user__phone", "user__display_name", "target_ward__name"]
+
+
+# Django's permission groups, restyled to match the rest of the admin.
+admin.site.unregister(Group)
+
+
+@admin.register(Group)
+class GroupAdmin(BaseGroupAdmin, ModelAdmin):
+    pass

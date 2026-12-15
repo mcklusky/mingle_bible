@@ -84,6 +84,7 @@ class Feedback(TimeStamped):
     user_agent = models.CharField(max_length=300, blank=True)
 
     class Meta:
+        verbose_name_plural = "feedback"
         ordering = ["-created_at"]
 
     def __str__(self):

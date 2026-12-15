@@ -1,46 +1,124 @@
-{% extends "admin/base_site.html" %}
-{% load i18n dashboard %}
+{% extends "admin/base.html" %}
+{% load i18n unfold %}
+{# Dashboard. Data comes from config.admin_ui.dashboard and respects each model's view permission. #}
+
+{% block title %}{% translate "Dashboard" %} | {{ site_title }}{% endblock %}
+{% block branding %}{% include "unfold/helpers/site_branding.html" %}{% endblock %}
 
 {% block content %}
-<div id="content-main">
-  {% dashboard_counts as counts %}
-  <section aria-label="Mingle Bible overview" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:24px">
-    {% if counts.pending_users != None %}<a href="{% url 'admin:accounts_user_changelist' %}?status__exact=pending" style="display:block;padding:16px;background:var(--body-bg);border:1px solid var(--hairline-color);border-radius:8px;text-decoration:none">
-      <strong>{% trans "Pending members" %}</strong><div style="font-size:1.8em">{{ counts.pending_users }}</div>
-    </a>{% endif %}
-    {% if counts.ward_changes != None %}<a href="{% url 'admin:accounts_wardchange_changelist' %}?status__exact=pending" style="display:block;padding:16px;background:var(--body-bg);border:1px solid var(--hairline-color);border-radius:8px;text-decoration:none">
-      <strong>{% trans "Ward changes" %}</strong><div style="font-size:1.8em">{{ counts.ward_changes }}</div>
-    </a>{% endif %}
-    {% if counts.member_conversions != None %}<a href="{% url 'admin:accounts_memberconversion_changelist' %}?status__exact=pending" style="display:block;padding:16px;background:var(--body-bg);border:1px solid var(--hairline-color);border-radius:8px;text-decoration:none">
-      <strong>{% trans "Member conversions" %}</strong><div style="font-size:1.8em">{{ counts.member_conversions }}</div>
-    </a>{% endif %}
-    {% if counts.open_reports != None %}<a href="{% url 'admin:moderation_report_changelist' %}?status__exact=open" style="display:block;padding:16px;background:var(--body-bg);border:1px solid var(--hairline-color);border-radius:8px;text-decoration:none">
-      <strong>{% trans "Open reports" %}</strong><div style="font-size:1.8em">{{ counts.open_reports }}</div>
-    </a>{% endif %}
-    {% if counts.feedback != None %}<a href="{% url 'admin:moderation_feedback_changelist' %}" style="display:block;padding:16px;background:var(--body-bg);border:1px solid var(--hairline-color);border-radius:8px;text-decoration:none">
-      <strong>{% trans "Pilot feedback" %}</strong><div style="font-size:1.8em">{{ counts.feedback }}</div>
-    </a>{% endif %}
-    {% if counts.upcoming_events != None %}<a href="{% url 'admin:events_event_changelist' %}?status__exact=published" style="display:block;padding:16px;background:var(--body-bg);border:1px solid var(--hairline-color);border-radius:8px;text-decoration:none">
-      <strong>{% trans "Upcoming published events" %}</strong><div style="font-size:1.8em">{{ counts.upcoming_events }}</div>
-    </a>{% endif %}
-  </section>
-  {% if app_list %}
-    {% for app in app_list %}
-      <div class="app-{{ app.app_label }} module">
-        <table>
-          <caption><a href="{{ app.app_url }}" class="section">{{ app.name }}</a></caption>
-          {% for model in app.models %}
-            <tr class="model-{{ model.object_name|lower }}">
-              {% if model.admin_url %}<th scope="row"><a href="{{ model.admin_url }}">{{ model.name }}</a></th>{% else %}<th scope="row">{{ model.name }}</th>{% endif %}
-              {% if model.add_url %}<td><a href="{{ model.add_url }}" class="addlink">{% translate "Add" %}</a></td>{% else %}<td></td>{% endif %}
-              {% if model.admin_url %}<td><a href="{{ model.admin_url }}" class="changelink">{% translate "Change" %}</a></td>{% else %}<td></td>{% endif %}
-            </tr>
-          {% endfor %}
-        </table>
+<div class="mb-dash">
+  <header class="mb-hero">
+    <div>
+      <p class="mb-eyebrow">{{ today|date:"l, j F Y" }}</p>
+      <h1 class="mb-hero__title">{% if greeting_name %}Welcome back, {{ greeting_name }}{% else %}Welcome back{% endif %}</h1>
+      <p class="mb-muted">
+        {% if queue_total %}{{ queue_total }} item{{ queue_total|pluralize }} waiting for review.{% else %}Everything is up to date.{% endif %}
+      </p>
+    </div>
+    {% if quick_actions %}
+      <nav class="mb-actions" aria-label="Quick actions">
+        {% for a in quick_actions %}
+          {% component "unfold/components/button.html" with href=a.link icon=a.icon variant=forloop.first|yesno:"primary,default" %}{{ a.title }}{% endcomponent %}
+        {% endfor %}
+      </nav>
+    {% endif %}
+  </header>
+
+  {% if queues %}
+    <section aria-labelledby="mb-queues">
+      <h2 id="mb-queues" class="mb-section">Needs attention</h2>
+      <div class="mb-grid mb-grid--queues">
+        {% for q in queues %}
+          <a href="{{ q.link }}" class="mb-tile{% if q.count %} mb-tile--hot{% endif %}">
+            <span class="mb-tile__label">{{ q.title }}</span>
+            <span class="mb-tile__value">{{ q.count }}</span>
+            <span class="mb-tile__hint">{% if q.count %}Review now{% else %}Clear{% endif %} <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></span>
+          </a>
+        {% endfor %}
       </div>
-    {% endfor %}
-  {% else %}
-    <p>{% translate "You don't have permission to view or edit anything." %}</p>
+    </section>
+  {% endif %}
+
+  {% if stats %}
+    <section aria-labelledby="mb-overview">
+      <h2 id="mb-overview" class="mb-section">Overview</h2>
+      <div class="mb-grid mb-grid--stats">
+        {% for s in stats %}
+          {% component "unfold/components/card.html" with href=s.link %}
+            <div class="mb-stat">
+              <span class="mb-stat__icon material-symbols-outlined" aria-hidden="true">{{ s.icon }}</span>
+              <div>
+                <p class="mb-muted">{{ s.title }}</p>
+                <p class="mb-stat__value">{{ s.value }}</p>
+              </div>
+            </div>
+          {% endcomponent %}
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  <div class="mb-split">
+    {% if signup_chart %}
+      {% component "unfold/components/card.html" with title="New members" description="Sign-ups per week, last 12 weeks" %}
+        {% component "unfold/components/chart/bar.html" with data=signup_chart height=240 %}{% endcomponent %}
+      {% endcomponent %}
+    {% endif %}
+
+    {% if upcoming_events or signup_chart %}
+      {% component "unfold/components/card.html" with title="Upcoming events" description="Next published events" %}
+        {% if upcoming_events %}
+          <ul class="mb-list">
+            {% for e in upcoming_events %}
+              <li>
+                <a href="{% url 'admin:events_event_change' e.pk %}" class="mb-list__row">
+                  <span class="mb-date"><b>{{ e.starts_at|date:"j" }}</b>{{ e.starts_at|date:"M" }}</span>
+                  <span class="mb-list__main"><span class="mb-list__title">{{ e.title }}</span><span class="mb-muted">{{ e.gathering_place }} · {{ e.starts_at|date:"D H:i" }}</span></span>
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="mb-empty"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span><p>No upcoming published events.</p></div>
+        {% endif %}
+      {% endcomponent %}
+    {% endif %}
+  </div>
+
+  <div class="mb-split">
+    {% if recent_members %}
+      {% component "unfold/components/card.html" with title="Newest members" %}
+        <ul class="mb-list">
+          {% for m in recent_members %}
+            <li>
+              <a href="{% url 'admin:accounts_user_change' m.pk %}" class="mb-list__row">
+                {% firstof m.display_name m.first_name "?" as initial_source %}
+                <span class="mb-avatar" aria-hidden="true">{{ initial_source|slice:":1"|upper }}</span>
+                <span class="mb-list__main"><span class="mb-list__title">{{ m }}</span><span class="mb-muted">Joined {{ m.created_at|timesince }} ago</span></span>
+                {% if m.status == "active" %}{% include "unfold/helpers/label.html" with text=m.get_status_display variant="success" %}
+                {% elif m.status == "pending" %}{% include "unfold/helpers/label.html" with text=m.get_status_display variant="warning" %}
+                {% elif m.status == "suspended" or m.status == "deleted" %}{% include "unfold/helpers/label.html" with text=m.get_status_display variant="danger" %}
+                {% else %}{% include "unfold/helpers/label.html" with text=m.get_status_display %}{% endif %}
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endcomponent %}
+    {% endif %}
+
+    {% if activity %}
+      {% component "unfold/components/card.html" with title="Recent activity" description="Approvals, moderation and role changes" %}
+        <ol class="mb-feed">
+          {% for a in activity %}
+            <li><span class="mb-feed__dot" aria-hidden="true"></span><span><b>{{ a.who }}</b> · {{ a.what }} <span class="mb-muted">{{ a.kind }} · {{ a.when|timesince }} ago</span></span></li>
+          {% endfor %}
+        </ol>
+      {% endcomponent %}
+    {% endif %}
+  </div>
+
+  {% if not queues and not stats %}
+    <div class="mb-empty"><span class="material-symbols-outlined" aria-hidden="true">lock</span><p>{% translate "You don't have permission to view or edit anything." %}</p></div>
   {% endif %}
 </div>
 {% endblock %}

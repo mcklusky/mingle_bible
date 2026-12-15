@@ -12,6 +12,7 @@ if not SECRET_KEY:
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
 
 INSTALLED_APPS = [
+    "unfold",  # admin theme; must load before django.contrib.admin (decision 065)
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -168,6 +169,34 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_HSTS_SECONDS = 31536000
+
+# Unfold's login form has no hidden "next" field, so a direct visit to /admin/login/ would land on Django's default.
+LOGIN_REDIRECT_URL = "/admin/"
+
+# Admin theme (django-unfold). Sidebar, dashboard and badges live in config/admin_ui.py.
+UNFOLD = {
+    "SITE_TITLE": "Mingle Bible admin",
+    "SITE_HEADER": "Mingle Bible",
+    "SITE_SUBHEADER": "Admin",
+    "SITE_URL": "/",
+    "SITE_LOGO": {"light": "config.admin_ui.logo_light", "dark": "config.admin_ui.logo_dark"},
+    "SITE_SYMBOL": "volunteer_activism",
+    "SITE_FAVICONS": "config.admin_ui.favicons",
+    "SHOW_VIEW_ON_SITE": False,
+    "ENVIRONMENT": "config.admin_ui.environment",
+    "DASHBOARD_CALLBACK": "config.admin_ui.dashboard",
+    "STYLES": ["config.admin_ui.styles"],
+    # Brand navy (08-Brand-Guidelines); 600 is the button/active colour, 400-500 serve dark mode.
+    "COLORS": {
+        "primary": {
+            "50": "#f0f4fb", "100": "#e0e7f7", "200": "#c0cdee", "300": "#8ea3d9", "400": "#6a86d2",
+            "500": "#3f5fb3", "600": "#0a2463", "700": "#081d50", "800": "#061640", "900": "#04102f",
+            "950": "#020a1f",
+        },
+    },
+    "SIDEBAR": {"show_search": True, "show_all_applications": False, "navigation": "config.admin_ui.navigation"},
+    "COMMAND": {"search_models": True},
+}
 
 # AI study helper (Claude). Leave the key empty to keep the helper switched off.
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
