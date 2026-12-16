@@ -137,15 +137,6 @@ export default function LoginPage() {
         <div className="mt-7">
           {sentTo === null ? (
             <form onSubmit={requestCode} className="space-y-4" noValidate>
-              <div role="tablist" aria-label="Sign in or create an account" className="grid grid-cols-2 gap-1 rounded-2xl border border-line bg-mist p-1">
-                {[false, true].map((mode) => (
-                  <button key={String(mode)} type="button" role="tab" aria-selected={signUp === mode}
-                    onClick={() => { setSignUp(mode); setAskEmail(false); setError(undefined); setEmailError(undefined); }}
-                    className={`min-h-11 rounded-xl text-sm font-bold ${signUp === mode ? "bg-orange text-on-accent shadow-sm" : "text-slate hover:text-ink"}`}>
-                    {mode ? "Create account" : "Sign in"}
-                  </button>
-                ))}
-              </div>
               <Field label="Phone number" error={error} hint="We'll send you a 6-digit code.">
                 {(id, desc) => (
                   <IconInput icon={<Phone />}>
