@@ -3,7 +3,7 @@ from django.contrib.auth.admin import GroupAdmin as BaseGroupAdmin
 from django.contrib.auth.models import Group
 from common.admin_base import ModelAdmin
 from unfold.admin import TabularInline
-from unfold.widgets import UnfoldAdminEmailInputWidget
+from unfold.widgets import UnfoldAdminEmailInputWidget, UnfoldAdminSelect2Widget
 from django import forms
 from django.core.exceptions import ValidationError
 
@@ -37,11 +37,59 @@ class UserAdminForm(forms.ModelForm):
         return email or None
 
 
+def scope_choices():
+    """Every place a role can apply to, grouped, as "type:uuid" values (searchable in the admin)."""
+    from community.models import Group as InterestGroup
+    from org.models import Country, GatheringPlace, Region, Stake, Ward
+
+    S = RoleAssignment.Scope
+    sources = [
+        ("Gathering places", S.GATHERING_PLACE, GatheringPlace.objects.order_by("name")),
+        ("Wards and branches", S.WARD, Ward.objects.select_related("stake").order_by("name")),
+        ("Stakes", S.STAKE, Stake.objects.order_by("name")),
+        ("Interest groups", S.GROUP, InterestGroup.objects.order_by("name")),
+        ("Regions", S.REGION, Region.objects.order_by("name")),
+        ("Countries", S.COUNTRY, Country.objects.order_by("name")),
+    ]
+    return [("", "Choose where this role applies…")] + [
+        (label, [(f"{scope}:{obj.pk}", str(obj)) for obj in qs]) for label, scope, qs in sources
+    ]
+
+
+class RoleAssignmentForm(forms.ModelForm):
+    """Pick the place from a list instead of typing its ID (scope_type + scope_id are set from it)."""
+
+    place = forms.ChoiceField(label="Where", widget=UnfoldAdminSelect2Widget,
+                              help_text="The ward, stake, gathering place or group this role covers.")
+
+    class Meta:
+        model = RoleAssignment
+        exclude = ["scope_type", "scope_id", "assigned_by"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["place"].choices = scope_choices()
+        if self.instance.pk:
+            self.initial["place"] = f"{self.instance.scope_type}:{self.instance.scope_id}"
+
+    def clean_place(self):
+        value = self.cleaned_data["place"]
+        scope, _, pk = value.partition(":")
+        if scope not in RoleAssignment.Scope.values or not pk:
+            raise ValidationError("Choose a place from the list.")
+        return value
+
+    def save(self, commit=True):
+        scope, _, pk = self.cleaned_data["place"].partition(":")
+        self.instance.scope_type, self.instance.scope_id = scope, pk
+        return super().save(commit)
+
+
 class RoleInline(TabularInline):
     model = RoleAssignment
+    form = RoleAssignmentForm
     fk_name = "user"
     extra = 0
-    exclude = ["assigned_by"]
 
 
 @admin.register(User)
@@ -96,7 +144,20 @@ class UserAdmin(ModelAdmin):
 
 @admin.register(RoleAssignment)
 class RoleAssignmentAdmin(ModelAdmin):
-    list_display = ["user", "role", "scope_type", "scope_id", "active"]
+    form = RoleAssignmentForm
+    list_display = ["user", "role", "scope_type", "where", "active"]
+    autocomplete_fields = ["user"]
+
+    @admin.display(description="Where")
+    def where(self, obj):
+        from community.models import Group as InterestGroup
+        from org.models import Country, GatheringPlace, Region, Stake, Ward
+
+        S = RoleAssignment.Scope
+        model = {S.GATHERING_PLACE: GatheringPlace, S.WARD: Ward, S.STAKE: Stake, S.GROUP: InterestGroup,
+                 S.REGION: Region, S.COUNTRY: Country}.get(obj.scope_type)
+        place = model.objects.filter(pk=obj.scope_id).first() if model else None
+        return str(place) if place else obj.scope_id
     list_filter = ["role", "scope_type", "active"]
 
     def save_model(self, request, obj, form, change):

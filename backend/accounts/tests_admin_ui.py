@@ -65,3 +65,21 @@ class AdminUITests(OrgFixture):
         request = self.client.get(reverse("admin:index")).wsgi_request
         request.user = self.boss
         return request
+
+
+class RolePickerTests(OrgFixture):
+    def test_place_picker_sets_scope(self):
+        from org.models import Country, GatheringPlace
+
+        from .admin import RoleAssignmentForm
+
+        gp = GatheringPlace.objects.create(name="Christiansborg")
+        user = User.objects.create_user("+233241000555")
+        form = RoleAssignmentForm(data={"user": user.pk, "role": "gp_admin", "place": f"gathering_place:{gp.pk}", "active": True})
+        self.assertTrue(form.is_valid(), form.errors)
+        role = form.save()
+        self.assertEqual((role.scope_type, str(role.scope_id)), ("gathering_place", str(gp.pk)))
+        self.assertEqual(RoleAssignmentForm(instance=role).initial["place"], f"gathering_place:{gp.pk}")
+        bad = RoleAssignmentForm(data={"user": user.pk, "role": "gp_admin", "place": "not-a-place", "active": True})
+        self.assertFalse(bad.is_valid())
+        self.assertTrue(any(c[0] == "Countries" for c in RoleAssignmentForm().fields["place"].choices) or not Country.objects.exists())
