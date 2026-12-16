@@ -101,24 +101,17 @@ export default function LoginPage() {
 
   return (
     <main className={styles.page}>
-      <section className={styles.brandPanel}>
-        <div className={styles.brandGlow} aria-hidden="true" />
-        <Bloom className={styles.bloom} />
-        <Logo onDark width={150} height={66} priority className={`relative z-10 lg:!w-[180px] ${styles.logo}`} />
-        <div className={styles.brandCopy}>
-          <p className={styles.brandHeadline}>Connect.<br />Grow.<br />Belong.</p>
-          <p className={styles.brandDescription}>Find your people, plan what comes next, and stay close to your community.</p>
+      <div className={styles.orbit} aria-hidden="true" />
+      <Bloom className={styles.bloom} />
+      <div className={styles.column}>
+        <div className="flex flex-col items-center text-center">
+          <Logo onDark width={150} height={66} priority />
+          <p className={styles.tagline}>Connect · Grow · <b>Belong</b></p>
         </div>
-        <p className="relative mt-8 hidden text-sm font-semibold text-white/70 lg:block">Young Single Adults · Ghana</p>
-      </section>
 
-      <section className={styles.formPanel}>
-        <div className={styles.glassCard}>
-          <div className={styles.cardShine} aria-hidden="true" />
-          <div className={styles.formContent}>
-          <div className="mx-auto w-full max-w-sm">
+        <section className={styles.card}>
             <h1 className="font-display text-[1.8rem] font-extrabold leading-tight tracking-[-0.03em]">Welcome back</h1>
-            <p className="mt-2 text-[15px] leading-relaxed text-slate">Sign in to Mingle Bible with your phone number. No password needed.</p>
+            <p className="mt-2 text-[15px] leading-relaxed text-slate">Sign in with your phone number. No password needed.</p>
 
         <div className="mt-7">
           {sentTo === null ? (
@@ -170,11 +163,9 @@ export default function LoginPage() {
             </form>
           )}
         </div>
-        <p className="mt-8 text-sm text-slate">For young single adults aged 18 and over.</p>
-          </div>
-          </div>
-        </div>
-      </section>
+        </section>
+        <p className={styles.footnote}>For young single adults aged 18 and over · Ghana</p>
+      </div>
     </main>
   );
 }
