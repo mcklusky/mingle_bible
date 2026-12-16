@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, BookOpen, CalendarDays, Home, MessageCircle, QrCode, Search, ShieldCheck, User, Users } from "lucide-react";
+import { ArrowLeft, Bell, BookOpen, CalendarDays, Home, MessageCircle, QrCode, Search, ShieldCheck, User, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -50,6 +50,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
+  // Every page below a main tab gets a back arrow; with no history (opened from a link) it goes up one level.
+  const showBack = !TABS.some((tab) => tab.href === path);
+  const goBack = () => (window.history.length > 1 ? router.back() : router.push(path.replace(/\/[^/]+\/?$/, "") || "/"));
+
   const side: typeof TABS = [
     TABS[0],
     TABS[1],
@@ -66,8 +70,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-dvh">
       <header className="sticky top-0 z-40 bg-bar text-white">
         <div className="mx-auto flex h-14 max-w-[1680px] items-center justify-between gap-2 px-3 sm:px-5 md:h-16">
-          <div className="flex items-center md:w-60 md:shrink-0">
-            <Link href="/" aria-label="Mingle Bible home" className="rounded-lg"><Logo onDark width={112} height={49} priority className="max-[380px]:!w-[92px] md:!w-[128px]" /></Link>
+          <div className="flex items-center gap-1 md:w-60 md:shrink-0">
+            {showBack && <button type="button" onClick={goBack} className={BAR_ICON + " -ml-1"} aria-label="Go back"><ArrowLeft className="size-5" aria-hidden /></button>}
+            <Link href="/" aria-label="Mingle Bible home" className="rounded-lg"><Logo onDark width={112} height={49} priority className={`${showBack ? "!w-[88px]" : "max-[380px]:!w-[92px]"} md:!w-[128px]`} /></Link>
           </div>
           <form action="/search" role="search" className="relative hidden max-w-xl flex-1 md:block">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-white/70" aria-hidden />
