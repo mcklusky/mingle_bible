@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { CallingSelect } from "@/components/CallingSelect";
+import { InstallApp } from "@/components/InstallApp";
 import { BuddyToggle } from "@/components/Pathway";
 import { ThemePicker } from "@/components/ThemePicker";
 import { useAuth } from "@/components/Providers";
@@ -151,6 +152,8 @@ export default function ProfilePage() {
           <Button type="submit" full busy={busy}>{t("saveChanges")}</Button>
         </form>
       </Card>
+
+      <InstallApp />
 
       <Card as="section">
         <Field label={t("language")} error={errors.language} hint="Twi and Ga cover the main menus for now; the rest stays in English.">

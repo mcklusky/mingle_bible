@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
+import "@/components/InstallApp"; // starts listening for the install prompt early
 import { api, ApiError, tokens, type Tokens } from "@/lib/api";
 import { applyTheme, readTheme } from "@/lib/theme";
 import type { Me } from "@/lib/types";

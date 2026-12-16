@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { DateStub, KIND_BAND, liveLabel } from "@/components/EventCard";
 import { FeaturedEvents } from "@/components/FeaturedEvents";
+import { InstallApp } from "@/components/InstallApp";
 import { Feed } from "@/components/Feed";
 import { Birthdays } from "@/components/Birthdays";
 import { PathwayCard } from "@/components/Pathway";
@@ -52,6 +53,7 @@ export default function HomePage() {
         </h1>
         <p className="mt-1 text-[15px] text-slate">{t("welcome")}</p>
       </header>
+      <InstallApp dismissable />
 
       {me.status === "pending" && (!me.approval || me.approval.decision === "applied") && (
         <Notice>Your membership is waiting for a leader to approve it. Meanwhile you can browse public events and read the feed.</Notice>

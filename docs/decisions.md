@@ -449,3 +449,7 @@ A Scriptures section (Learn → Scriptures, `/scriptures`) holds the standard wo
 ## 071 — Scriptures can be downloaded for offline use
 
 "Download for offline" on the Scriptures page fetches every verse once from `/api/scriptures/download/` (about 2 MB, gzipped, built once per server process) and keeps it in the browser's Cache Storage under `mb-scriptures`. From then on the page reads and searches that copy, so it uses no data and works without a connection; "Remove from this phone" deletes it. The library and reader are one page (`/scriptures?book=&chapter=`) that moves between chapters with `history.pushState`, so no server round trip is needed. The service worker precaches `/scriptures`, serves any saved copy of it offline, and never deletes `mb-scriptures` when it updates. The text is not personal, so it is kept after sign-out.
+
+## 072 — "Install the app" card
+
+The app was already installable (manifest + service worker) but only from the browser menu. A "Get the Mingle Bible app" card now shows on Home (people can hide it) and always on Profile. On Android Chrome, Edge and Samsung Internet the button opens the browser's own install prompt (`beforeinstallprompt`, caught as soon as the app loads). On iPhone and iPad, which have no prompt, it shows the three Safari "Add to Home Screen" steps. The card never shows once the app is installed or on browsers that can't install it. A Play Store listing would be a separate project.
