@@ -176,7 +176,7 @@ export default function EventPage() {
           )}
           {e.status !== "cancelled" && (
             <a href={e.whatsapp_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-surface px-4 text-[15px] font-semibold text-ink ring-1 ring-line transition-colors hover:bg-mist sm:flex-none">
-              <Share2 className="size-5" aria-hidden /> Share on WhatsApp
+              <Share2 className="size-5" aria-hidden /> Share<span className="sr-only sm:not-sr-only">&nbsp;on WhatsApp</span>
             </a>
           )}
         </div>

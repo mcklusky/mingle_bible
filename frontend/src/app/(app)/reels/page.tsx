@@ -64,11 +64,11 @@ export default function ReelsPage() {
         </button>
       )}
       {notice && <div className="absolute inset-x-3 top-16 z-20"><Notice>{notice}</Notice></div>}
-      <h1 className="sr-only">Reels</h1>
+      <h1 className={reels.length ? "sr-only" : "px-4 pt-5 font-display text-2xl font-extrabold sm:px-5 md:px-0"}>Reels</h1>
       {state === "loading" ? <div className="p-4"><Spinner /></div> : state === "error" ? (
         <div className="p-4"><ErrorState error={error!} onRetry={() => location.reload()} /></div>
       ) : reels.length === 0 ? (
-        <div className="p-4 pt-20">
+        <div className="p-4 sm:px-5 md:px-0">
           <EmptyState icon={<Clapperboard />} title="No reels yet" body="Share a short video from a devotional, service project or activity. Up to 30 seconds." />
         </div>
       ) : (
@@ -157,26 +157,26 @@ function ReelSlide({ reel, index, active, muted, mine, onVisible, onToggleMute, 
       <div className="absolute bottom-6 right-2 flex flex-col items-center gap-3">
         {reel.state === "ready" && (
           <button type="button" onClick={like} aria-pressed={reel.liked} aria-label={reel.liked ? "Unlike" : "Like"}
-            className="grid size-12 place-items-center rounded-full bg-black/35 backdrop-blur">
+            className="grid size-12 place-items-center rounded-full bg-black/55">
             <Heart className={`size-6 ${reel.liked ? "fill-orange text-orange" : ""}`} aria-hidden />
           </button>
         )}
         {reel.state === "ready" && <span className="-mt-2 text-xs font-semibold tabular-nums">{reel.like_count}</span>}
         {reel.state === "ready" && reel.status === "visible" && (
           <>
-            <button type="button" onClick={() => setCommenting(true)} aria-label={`Comments (${reel.comment_count})`} className="grid size-12 place-items-center rounded-full bg-black/35 backdrop-blur">
+            <button type="button" onClick={() => setCommenting(true)} aria-label={`Comments (${reel.comment_count})`} className="grid size-12 place-items-center rounded-full bg-black/55">
               <MessageCircle className="size-6" aria-hidden />
             </button>
             <span className="-mt-2 text-xs font-semibold tabular-nums" aria-hidden>{reel.comment_count}</span>
           </>
         )}
-        <button type="button" onClick={onToggleMute} aria-label={muted ? "Turn sound on" : "Mute"} className="grid size-12 place-items-center rounded-full bg-black/35 backdrop-blur">
+        <button type="button" onClick={onToggleMute} aria-label={muted ? "Turn sound on" : "Mute"} className="grid size-12 place-items-center rounded-full bg-black/55">
           {muted ? <VolumeX className="size-6" aria-hidden /> : <Volume2 className="size-6" aria-hidden />}
         </button>
         {mine ? (
-          <button type="button" onClick={remove} aria-label="Delete this reel" className="grid size-12 place-items-center rounded-full bg-black/35 backdrop-blur"><Trash2 className="size-5" aria-hidden /></button>
+          <button type="button" onClick={remove} aria-label="Delete this reel" className="grid size-12 place-items-center rounded-full bg-black/55"><Trash2 className="size-5" aria-hidden /></button>
         ) : (
-          <button type="button" onClick={() => setReporting(true)} aria-label="Report this reel" className="grid size-12 place-items-center rounded-full bg-black/35 backdrop-blur"><Flag className="size-5" aria-hidden /></button>
+          <button type="button" onClick={() => setReporting(true)} aria-label="Report this reel" className="grid size-12 place-items-center rounded-full bg-black/55"><Flag className="size-5" aria-hidden /></button>
         )}
       </div>
 

@@ -74,7 +74,7 @@ export function StatusBar() {
                 <span className="block rounded-full bg-canvas p-[2px]"><Avatar name={me.display_name || me.first_name} photo={me.photo} size={56} /></span>
               </button>
               <button type="button" onClick={() => setAdding(true)} aria-label="Add to your status"
-                className="absolute bottom-4 right-0 grid size-6 place-items-center rounded-full border-2 border-canvas bg-orange text-on-accent">
+                className="absolute bottom-4 right-0 grid size-6 place-items-center rounded-full border-2 border-canvas bg-orange text-on-accent before:absolute before:-inset-2 before:content-['']">
                 <Plus className="size-3.5" strokeWidth={3} aria-hidden />
               </button>
               <p className="mt-1 truncate text-center text-xs font-semibold text-ink">My status</p>

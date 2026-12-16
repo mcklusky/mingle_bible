@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { CallingSelect } from "@/components/CallingSelect";
 import { InstallApp } from "@/components/InstallApp";
+import { ShareApp } from "@/components/ShareApp";
 import { BuddyToggle } from "@/components/Pathway";
 import { ThemePicker } from "@/components/ThemePicker";
 import { useAuth } from "@/components/Providers";
@@ -154,6 +155,7 @@ export default function ProfilePage() {
       </Card>
 
       <InstallApp />
+      <ShareApp />
 
       <Card as="section">
         <Field label={t("language")} error={errors.language} hint="Twi and Ga cover the main menus for now; the rest stays in English.">

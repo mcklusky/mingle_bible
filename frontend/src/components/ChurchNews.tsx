@@ -40,7 +40,7 @@ export function ChurchNewsCard() {
   const [featured, ...stories] = data.slice(0, 3);
   return (
     <section aria-labelledby="church-news">
-      <SectionTitle id="church-news" action={<Link href="/news" className="text-sm font-semibold text-orange-deep hover:underline">See all</Link>}>Church news</SectionTitle>
+      <SectionTitle id="church-news" action={<Link href="/news" className="inline-flex min-h-11 items-center text-sm font-semibold text-orange-deep hover:underline">See all</Link>}>Church news</SectionTitle>
       <ul className="surface-card space-y-1.5 rounded-[var(--radius-card)] p-2 sm:p-2.5">
         <li>
           <a href={featured.link} target="_blank" rel="noopener noreferrer"

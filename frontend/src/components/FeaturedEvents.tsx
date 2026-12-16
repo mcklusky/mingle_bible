@@ -18,7 +18,7 @@ export function FeaturedEvents({ exclude, className = "" }: { exclude?: string; 
     <section aria-labelledby={id} className={className}>
       <div className="mb-3 flex min-h-8 items-center justify-between">
         <h2 id={id} className="font-display text-lg font-bold">Coming up</h2>
-        <Link href="/events" className="text-sm font-semibold text-orange-deep hover:underline">See all</Link>
+        <Link href="/events" className="inline-flex min-h-11 items-center text-sm font-semibold text-orange-deep hover:underline">See all</Link>
       </div>
       <ul className="surface-card divide-y divide-line overflow-hidden rounded-[var(--radius-card)]">
         {list.map((e) => <EventRow key={e.id} event={e} />)}

@@ -260,7 +260,7 @@ export function PostCard({ post, onRemoved, full }: { post: Post; onRemoved?: ()
       {!full && (
         <div className="mt-1 space-y-2">
           {comments.length > 0 && (
-            <Link href={`/posts/${p.id}`} className="block text-sm font-semibold text-slate hover:text-ink">
+            <Link href={`/posts/${p.id}`} className="flex min-h-11 items-center text-sm font-semibold text-slate hover:text-ink">
               {p.comment_count > comments.length ? `View all ${p.comment_count} comments` : "Reply or like comments"}
             </Link>
           )}

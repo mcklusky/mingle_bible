@@ -16,7 +16,7 @@ export function CoverImage({ src, label, className = "" }: {
         // eslint-disable-next-line @next/next/no-img-element -- uploaded cover images are resized WebP
         <img src={src} alt="" loading="lazy" onError={() => setFailedSrc(src)} className="absolute inset-0 size-full object-cover" />
       ) : (
-        <div role="img" aria-label={label} className="absolute inset-0 grid place-content-center justify-items-center gap-2 bg-gradient-to-br from-mist via-surface to-orange/10 text-slate">
+        <div role="img" aria-label={label} className="absolute inset-0 grid place-content-center justify-items-center gap-2 bg-mist text-slate">
           <span className="grid size-12 place-items-center rounded-2xl bg-white/80 text-orange-deep shadow-sm ring-1 ring-line">
             <ImageIcon className="size-6" aria-hidden />
           </span>

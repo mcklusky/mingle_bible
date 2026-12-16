@@ -78,7 +78,7 @@ function EventRow({ e, onChanged }: { e: Upcoming; onChanged: () => void }) {
       <div className="flex items-center gap-3">
         <span className={`h-9 w-1.5 shrink-0 rounded-full ${KIND_BAND[e.kind]}`} aria-label={KIND_LABEL[e.kind]} />
         <div className="min-w-0 flex-1">
-          <Link href={`/leader/events/${e.id}`} className="block truncate font-semibold hover:underline">{e.title}</Link>
+          <Link href={`/leader/events/${e.id}`} className="block truncate py-1.5 font-semibold hover:underline">{e.title}</Link>
           <p className="truncate text-sm text-slate">
             {eventWhen(e.starts_at)}{e.status === "draft" && <span className="ml-1.5 rounded-full bg-mist px-2 py-0.5 text-xs font-semibold">Draft</span>}
           </p>
@@ -109,7 +109,7 @@ function EventRow({ e, onChanged }: { e: Upcoming; onChanged: () => void }) {
       ) : (
         <div className="ml-[18px] mt-1.5 flex flex-wrap items-center gap-x-3 text-sm">
           {waiting && <span className="font-semibold text-orange-deep">{waiting}</span>}
-          <button type="button" className="min-h-8 font-semibold text-link hover:underline" onClick={() => setEditing(true)}>Change places</button>
+          <button type="button" className="min-h-11 font-semibold text-link hover:underline" onClick={() => setEditing(true)}>Change places</button>
           {e.status === "draft" && (
             <button type="button" disabled={!!busy} className="min-h-8 font-semibold text-link hover:underline disabled:opacity-50"
               onClick={() => run("pub", () => api(`/api/events/${e.id}/`, { method: "PATCH", body: { status: "published" } }))}>
