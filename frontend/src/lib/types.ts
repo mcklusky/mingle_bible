@@ -163,11 +163,12 @@ export type CheckInResult = {
 };
 
 export type ModTarget = { id: UUID; text: string; status: Post["status"]; author: { id: UUID; display_name: string }; image: string | null };
-export type ReportTarget = "post" | "comment" | "photo" | "status";
+export type ReportTarget = "post" | "comment" | "photo" | "status" | "reel";
 export type ModQueue = {
   reports: { id: UUID; target_type: ReportTarget; target_id: UUID; reason: string; text: string; created_at: string; target: ModTarget }[];
   pending_posts: ModTarget[];
   pending_statuses?: ModTarget[];
+  pending_reels?: ModTarget[];
 };
 
 export type AudienceOption = { audience: Event["audience_scope"]; id: UUID; name: string };

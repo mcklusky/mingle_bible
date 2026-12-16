@@ -15,6 +15,7 @@ const en = {
   myQr: "My QR",
   learn: "Learn",
   groups: "Groups",
+  reels: "Reels",
   messages: "Messages",
   notifications: "Notifications",
   me: "Me",

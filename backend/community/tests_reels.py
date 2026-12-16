@@ -1,0 +1,99 @@
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+from unittest import mock
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
+
+from messaging.models import Block
+
+from . import reel_video
+from .models import Reel
+from .tests import FeedFixture
+
+MEDIA = tempfile.mkdtemp()
+
+
+def clip(name="clip.mp4", size=2048, kind="video/mp4"):
+    return SimpleUploadedFile(name, b"\0" * size, content_type=kind)
+
+
+def fake_ffmpeg(seconds="12.4"):
+    """Stand-in for ffprobe/ffmpeg: report a duration, and write the output file ffmpeg was asked for."""
+    def run(args, **kw):
+        if args[0] == "ffprobe":
+            return subprocess.CompletedProcess(args, 0, stdout=f'{{"format": {{"duration": "{seconds}"}}}}'.encode())
+        Path(args[-1]).write_bytes(b"out")
+        return subprocess.CompletedProcess(args, 0, stdout=b"")
+    return mock.patch("community.reel_video.subprocess.run", side_effect=run)
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class ReelTests(FeedFixture):
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(MEDIA, ignore_errors=True)
+
+    def upload(self, user, **data):
+        return self.client_for(user).post("/api/reels/", {"upload": clip(), "text": "Sunday vibes", **data})
+
+    def ids(self, user):
+        return [r["id"] for r in self.client_for(user).get("/api/reels/").json()["results"]]
+
+    def test_upload_compress_and_show(self):
+        r = self.upload(self.m_a1)
+        self.assertEqual((r.status_code, r.json()["state"]), (201, "processing"))
+        rid = r.json()["id"]
+        self.assertEqual(self.ids(self.m_a2), [])  # not shown to others until compressed
+        self.assertEqual(self.ids(self.m_a1), [rid])  # the author sees it processing
+        with fake_ffmpeg():
+            self.assertEqual(reel_video.process_pending(), 1)
+        reel = Reel.objects.get(pk=rid)
+        self.assertEqual((reel.state, reel.duration, bool(reel.source)), ("ready", 12.4, False))
+        self.assertTrue(reel.video.name.endswith(".mp4") and reel.poster.name.endswith(".jpg"))
+        self.assertEqual(self.ids(self.m_a2), [rid])
+        Block.objects.create(blocker=self.m_a2, blocked=self.m_a1)
+        self.assertEqual(self.ids(self.m_a2), [])
+
+    def test_too_long_or_not_a_video_fails_with_a_reason(self):
+        rid = self.upload(self.m_a1).json()["id"]
+        with fake_ffmpeg(seconds="45"):
+            reel_video.process_pending()
+        reel = Reel.objects.get(pk=rid)
+        self.assertEqual(reel.state, "failed")
+        self.assertIn("30 seconds", reel.fail_reason)
+        self.assertEqual(self.upload(self.m_a1, upload=clip("notes.txt", kind="text/plain")).status_code, 400)
+        with mock.patch("community.reels.MAX_BYTES", 1000):
+            self.assertEqual(self.upload(self.m_a1).status_code, 400)
+
+    def test_like_delete_and_rules(self):
+        rid = self.upload(self.m_a1).json()["id"]
+        with fake_ffmpeg():
+            reel_video.process_pending()
+        like = self.client_for(self.m_a2).put(f"/api/reels/{rid}/like/")
+        self.assertEqual(like.status_code, 204)
+        self.client_for(self.m_a2).put(f"/api/reels/{rid}/like/")  # twice is still one like
+        row = self.client_for(self.m_a2).get("/api/reels/").json()["results"][0]
+        self.assertEqual((row["like_count"], row["liked"]), (1, True))
+        self.assertEqual(self.client_for(self.m_a2).delete(f"/api/reels/{rid}/").status_code, 404)
+        self.assertEqual(self.client_for(self.m_a1).delete(f"/api/reels/{rid}/").status_code, 204)
+        self.assertEqual(self.ids(self.m_a2), [])
+        pending = self.member("+233241000097", self.a1, "pending")
+        self.assertEqual(self.upload(pending).status_code, 403)
+
+    def test_friend_reel_waits_for_review_and_can_be_reported(self):
+        rid = self.upload(self.friend).json()["id"]
+        with fake_ffmpeg():
+            reel_video.process_pending()
+        self.assertEqual(self.ids(self.m_a1), [])
+        queue = self.client_for(self.moderator).get("/api/moderation/queue/").json()
+        self.assertEqual([r["id"] for r in queue["pending_reels"]], [rid])
+        self.client_for(self.moderator).post(f"/api/moderation/reel/{rid}/", {"action": "approve"}, format="json")
+        self.assertEqual(self.ids(self.m_a1), [rid])
+        rep = self.client_for(self.m_a1).post("/api/reports/", {"target_type": "reel", "target_id": rid, "reason": "spam"}, format="json")
+        self.assertEqual(rep.status_code, 201)
+        queue = self.client_for(self.moderator).get("/api/moderation/queue/").json()
+        self.assertEqual([x["target"]["id"] for x in queue["reports"]], [rid])

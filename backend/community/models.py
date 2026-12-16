@@ -159,3 +159,37 @@ class StatusUpdate(TimeStamped):
 
     class Meta:
         ordering = ["created_at"]
+
+
+class Reel(TimeStamped):
+    """A short video (up to 30 seconds). The upload is compressed by the worker (process_reels) before anyone sees it."""
+
+    MAX_SECONDS = 30
+
+    class State(models.TextChoices):
+        PROCESSING = "processing"
+        READY = "ready"
+        FAILED = "failed"
+
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reels")
+    gathering_place = models.ForeignKey(GatheringPlace, on_delete=models.SET_NULL, null=True, related_name="+")
+    text = models.CharField(max_length=300, blank=True)
+    source = models.FileField(upload_to="reels/uploads/", null=True, blank=True)  # deleted once compressed
+    video = models.FileField(upload_to="reels/", null=True, blank=True)
+    poster = models.ImageField(upload_to="reels/", null=True, blank=True)
+    duration = models.FloatField(null=True, blank=True)
+    state = models.CharField(max_length=12, choices=State.choices, default=State.PROCESSING, db_index=True)
+    fail_reason = models.CharField(max_length=200, blank=True)
+    status = models.CharField(max_length=20, choices=ContentStatus.choices, default=ContentStatus.VISIBLE)
+    likes = models.ManyToManyField(settings.AUTH_USER_MODEL, through="ReelLike", related_name="liked_reels")
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class ReelLike(TimeStamped):
+    reel = models.ForeignKey(Reel, on_delete=models.CASCADE)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["reel", "user"], name="one_like_per_reel_user")]

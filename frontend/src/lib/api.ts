@@ -116,3 +116,23 @@ export async function download(path: string, filename: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+/** POST a form with upload progress (fetch can't report it). Retries once after refreshing an expired login. */
+export function uploadWithProgress<T>(path: string, form: FormData, onProgress: (fraction: number) => void, retried = false): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", path);
+    if (tokens.access) xhr.setRequestHeader("Authorization", `Bearer ${tokens.access}`);
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+    xhr.onerror = () => reject(new ApiError(0, null));
+    xhr.onload = async () => {
+      let data: unknown = null;
+      try { data = JSON.parse(xhr.responseText); } catch {}
+      if (xhr.status === 401 && !retried && (await refreshTokens())) {
+        uploadWithProgress<T>(path, form, onProgress, true).then(resolve, reject);
+      } else if (xhr.status >= 200 && xhr.status < 300) resolve(data as T);
+      else reject(new ApiError(xhr.status, data));
+    };
+    xhr.send(form);
+  });
+}

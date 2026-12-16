@@ -9,6 +9,7 @@ from common.health import health
 
 from accounts import views as accounts
 from community.groups import GroupViewSet
+from community.reels import ReelDetail, ReelLikeView, ReelList
 from community.statuses import StatusDetail, StatusList
 from community.views import CommentDetail, PostViewSet
 from events.views import EventReportList, EventViewSet
@@ -80,6 +81,9 @@ urlpatterns = [
     path("api/health/", health),
     path("api/church-news/", church_news),
     path("api/statuses/", StatusList.as_view()),
+    path("api/reels/", ReelList.as_view()),
+    path("api/reels/<uuid:pk>/", ReelDetail.as_view()),
+    path("api/reels/<uuid:pk>/like/", ReelLikeView.as_view()),
     path("api/statuses/<uuid:pk>/", StatusDetail.as_view()),
     path("api/ussd/shared/<str:token>/", SharedUSSD.as_view()),
     path("api/sms/inbound/esms/", InboundSMS.as_view()),

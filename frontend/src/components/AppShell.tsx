@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Bell, BookOpen, CalendarDays, Home, MessageCircle, QrCode, Search, ShieldCheck, User, Users } from "lucide-react";
+import { ArrowLeft, Bell, BookOpen, CalendarDays, Clapperboard, Home, MessageCircle, QrCode, Search, ShieldCheck, User, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -18,6 +18,7 @@ import { Avatar, Spinner } from "./ui";
 const TABS: { href: string; label: Key; Icon: typeof Home }[] = [
   { href: "/", label: "home", Icon: Home },
   { href: "/events", label: "events", Icon: CalendarDays },
+  { href: "/reels", label: "reels", Icon: Clapperboard },
   { href: "/learn", label: "learn", Icon: BookOpen },
   { href: "/groups", label: "groups", Icon: Users },
 ];
@@ -125,7 +126,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
-        <ul className="mx-auto grid max-w-md grid-cols-4">
+        <ul className="mx-auto grid max-w-md grid-cols-5">
           {TABS.map(({ href, label, Icon }) => {
             const on = active(href);
             return (

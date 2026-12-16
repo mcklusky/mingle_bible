@@ -41,8 +41,8 @@ services:
 
   worker:
     <<: *api
-    # Sends event reminders and queued notifications every minute.
-    command: ["sh", "-c", "while true; do python manage.py notify_tick; sleep 60; done"]
+    # Every minute: event reminders and queued notifications, then compress any new reels.
+    command: ["sh", "-c", "while true; do python manage.py notify_tick; python manage.py process_reels; sleep 60; done"]
     healthcheck: {disable: true}
     depends_on:
       api: {condition: service_healthy}
