@@ -41,6 +41,15 @@ class ScriptureTests(TestCase):
         self.assertEqual(self.c.get("/api/scriptures/search/", {"q": "D&C 4"}).json()["go"]["book"], self.dc.id)
         self.assertEqual(self.c.get("/api/scriptures/search/", {"q": "go"}).json()["results"], [])
 
+    def test_download_has_every_verse(self):
+        import gzip, json
+        r = self.c.get("/api/scriptures/download/")
+        self.assertEqual(r["Content-Encoding"], "gzip")
+        pack = json.loads(gzip.decompress(r.content))
+        self.assertEqual(pack["version"], 3)
+        john = pack["volumes"][0]["books"][0]
+        self.assertEqual((john["id"], john["verses"][0]), (self.john.id, [3, 16, "For God so loved the world"]))
+
     def test_needs_sign_in(self):
         self.assertEqual(APIClient().get("/api/scriptures/").status_code, 401)
 

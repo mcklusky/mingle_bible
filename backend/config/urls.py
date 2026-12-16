@@ -124,6 +124,7 @@ urlpatterns = [
     path("api/study-helper/", StudyHelper.as_view()),
     path("api/scriptures/", scriptures.Library.as_view()),
     path("api/scriptures/search/", scriptures.Search.as_view()),
+    path("api/scriptures/download/", scriptures.Download.as_view()),
     path("api/scriptures/<int:book>/<int:chapter>/", scriptures.Chapter.as_view()),
     path("api/pathway/", belonging.MyPathway.as_view()),
     path("api/newcomers/", belonging.Newcomers.as_view()),

@@ -1,7 +1,7 @@
 /* Mingle Bible service worker: offline app shell, cached pages and images, web push.
    Never caches /api responses: personal data stays out of the cache (the QR payload is kept by the page itself). */
-const VERSION = "mb-v1";
-const SHELL = ["/", "/qr", "/events", "/offline.html", "/logo-white.webp", "/icon-192.png"];
+const VERSION = "mb-v2";
+const SHELL = ["/", "/qr", "/events", "/scriptures", "/offline.html", "/logo-white.webp", "/icon-192.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -11,7 +11,8 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      // Keep "mb-scriptures": the scriptures a member chose to download (managed by the Scriptures page).
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== "mb-scriptures").map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -44,7 +45,8 @@ self.addEventListener("fetch", (event) => {
           if (res.ok) caches.open(VERSION).then((c) => c.put(req, res.clone()));
           return res;
         })
-        .catch(() => caches.match(req).then((hit) => hit || caches.match("/offline.html"))),
+        // /scriptures?book=&chapter= is one page that reads the downloaded scriptures, so any saved copy will do.
+        .catch(() => caches.match(req, { ignoreSearch: url.pathname === "/scriptures" }).then((hit) => hit || caches.match("/offline.html"))),
     );
   }
 });

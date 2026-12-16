@@ -445,3 +445,7 @@ The first sign-up screen shows the guidelines in full as "Our community agreemen
 ## 070 — Scriptures in the app
 
 A Scriptures section (Learn → Scriptures, `/scriptures`) holds the standard works: the Bible (KJV), Book of Mormon, Doctrine and Covenants and Pearl of Great Price, 87 books and 41,995 verses. The verse text comes from the open bcbooks/scriptures-json data set, which leaves out footnotes, chapter summaries and introductions. It is packed in `backend/scriptures/data/standard_works.json.gz` and loaded with `manage.py load_scriptures` (safe to run again). Readers load one chapter at a time to keep data use low. Search takes a reference ("Alma 32:21", "D&C 4") or words, matching verses that contain all of them. The owner will seek the Church's approval for the text before public launch.
+
+## 071 — Scriptures can be downloaded for offline use
+
+"Download for offline" on the Scriptures page fetches every verse once from `/api/scriptures/download/` (about 2 MB, gzipped, built once per server process) and keeps it in the browser's Cache Storage under `mb-scriptures`. From then on the page reads and searches that copy, so it uses no data and works without a connection; "Remove from this phone" deletes it. The library and reader are one page (`/scriptures?book=&chapter=`) that moves between chapters with `history.pushState`, so no server round trip is needed. The service worker precaches `/scriptures`, serves any saved copy of it offline, and never deletes `mb-scriptures` when it updates. The text is not personal, so it is kept after sign-out.

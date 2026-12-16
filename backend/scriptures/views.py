@@ -1,5 +1,8 @@
+import gzip
+import json
 import re
 
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -64,3 +67,31 @@ class Search(APIView):
             {"book": v.book_id, "chapter": v.chapter, "verse": v.number, "reference": f"{v.book.name} {v.chapter}:{v.number}", "text": v.text}
             for v in hits
         ]})
+
+
+_pack = {"count": None, "gz": b""}
+
+
+def offline_pack():
+    """Every book and verse as one gzipped JSON file, built once per process (decision 071)."""
+    count = Verse.objects.count()
+    if _pack["count"] != count:
+        books = {b.id: {"id": b.id, "name": b.name, "chapters": b.chapters, "verses": []} for b in Book.objects.all()}
+        for book_id, c, n, t in Verse.objects.order_by("book__order", "chapter", "number").values_list("book_id", "chapter", "number", "text"):
+            books[book_id]["verses"].append([c, n, t])
+        volumes = []
+        for b in Book.objects.all():
+            if not volumes or volumes[-1]["slug"] != b.volume:
+                volumes.append({"slug": b.volume, "title": b.volume_title, "books": []})
+            volumes[-1]["books"].append(books[b.id])
+        raw = json.dumps({"version": count, "volumes": volumes}, ensure_ascii=False, separators=(",", ":")).encode()
+        _pack.update(count=count, gz=gzip.compress(raw, 6, mtime=0))
+    return _pack["gz"]
+
+
+class Download(APIView):
+    def get(self, request):
+        res = HttpResponse(offline_pack(), content_type="application/json")
+        res["Content-Encoding"] = "gzip"
+        res["Cache-Control"] = "private, max-age=86400"
+        return res
