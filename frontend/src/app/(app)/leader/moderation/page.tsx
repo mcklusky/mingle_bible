@@ -108,7 +108,7 @@ export default function ModerationPage() {
   return (
     <div className="space-y-4">
       <PageTitle>Review</PageTitle>
-      {queue.loading && !q ? <Spinner /> : queue.error ? <ErrorState error={queue.error} onRetry={queue.reload} /> : !q || (!q.reports.length && !q.pending_posts.length) ? (
+      {queue.loading && !q ? <Spinner /> : queue.error ? <ErrorState error={queue.error} onRetry={queue.reload} /> : !q || (!q.reports.length && !q.pending_posts.length && !q.pending_statuses?.length) ? (
         <EmptyState icon={<ShieldCheck className="size-8" />} title="Nothing to review" body="Reports and posts waiting for approval will show up here." />
       ) : (
         <>
@@ -129,6 +129,15 @@ export default function ModerationPage() {
               <p className="text-sm text-slate">Posts from friends and warned members wait here until approved.</p>
               <ul className="space-y-3">
                 {q.pending_posts.map((p) => <Item key={p.id} target={p} type="post" header="New post" onDone={queue.reload} />)}
+              </ul>
+            </section>
+          )}
+          {!!q.pending_statuses?.length && (
+            <section aria-labelledby="pending-status" className="space-y-3">
+              <h2 id="pending-status" className="font-display text-lg font-bold">Statuses waiting for approval</h2>
+              <p className="text-sm text-slate">They disappear 24 hours after posting, so check these soon.</p>
+              <ul className="space-y-3">
+                {q.pending_statuses.map((p) => <Item key={p.id} target={p} type="status" header="New status" onDone={queue.reload} />)}
               </ul>
             </section>
           )}

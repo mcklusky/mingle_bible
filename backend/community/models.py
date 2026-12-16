@@ -141,3 +141,21 @@ class BirthdayWish(TimeStamped):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["sender", "recipient", "year"], name="one_wish_a_year")]
+
+
+class StatusUpdate(TimeStamped):
+    """A photo or short text that disappears after 24 hours (like a WhatsApp status).
+    Seen by people at the author's gathering place and the author's connections."""
+
+    LIFETIME_HOURS = 24
+
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="status_updates")
+    gathering_place = models.ForeignKey(GatheringPlace, on_delete=models.CASCADE, null=True, related_name="+")
+    text = models.CharField(max_length=200, blank=True)
+    file = models.ImageField(upload_to="statuses/", null=True, blank=True)
+    background = models.CharField(max_length=7, default="#0a2463")
+    expires_at = models.DateTimeField(db_index=True)
+    status = models.CharField(max_length=20, choices=ContentStatus.choices, default=ContentStatus.VISIBLE)
+
+    class Meta:
+        ordering = ["created_at"]

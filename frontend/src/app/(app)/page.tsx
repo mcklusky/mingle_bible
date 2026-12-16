@@ -10,6 +10,7 @@ import { InstallApp } from "@/components/InstallApp";
 import { Feed } from "@/components/Feed";
 import { Birthdays } from "@/components/Birthdays";
 import { ChurchNewsCard } from "@/components/ChurchNews";
+import { StatusBar } from "@/components/StatusBar";
 import { PathwayCard } from "@/components/Pathway";
 import { PeopleYouMayKnow } from "@/components/PeopleYouMayKnow";
 import { useAuth } from "@/components/Providers";
@@ -54,6 +55,7 @@ export default function HomePage() {
         </h1>
         <p className="mt-1 text-[15px] text-slate">{t("welcome")}</p>
       </header>
+      <StatusBar />
       <InstallApp dismissable />
 
       {me.status === "pending" && (!me.approval || me.approval.decision === "applied") && (

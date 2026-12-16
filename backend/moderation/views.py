@@ -12,7 +12,8 @@ from rest_framework.views import APIView
 from accounts.models import User
 from accounts.permissions import MODERATOR_ROLES, SUSPENDER_ROLES, IsOnboarded, users_in_scope
 from community import rules as community
-from community.models import Comment, ContentStatus, Post
+from community.models import Comment, ContentStatus, Post, StatusUpdate
+from community.statuses import moderated_statuses, visible_statuses
 from events.models import EventPhoto
 from events.photos import moderated_photos, visible_photos
 
@@ -20,13 +21,15 @@ from notifications import triggers
 
 from .models import Feedback, Report, audit
 
-TARGETS = {Report.Target.POST: Post, Report.Target.COMMENT: Comment, Report.Target.PHOTO: EventPhoto}
+TARGETS = {Report.Target.POST: Post, Report.Target.COMMENT: Comment, Report.Target.PHOTO: EventPhoto, Report.Target.STATUS: StatusUpdate}
 
 
 def visible_target(user, target_type, target_id):
     """The post/comment/photo if the user can see it, else None."""
     if target_type == Report.Target.PHOTO:
         return visible_photos(user).filter(pk=target_id).first()
+    if target_type == Report.Target.STATUS:
+        return visible_statuses(user).filter(pk=target_id).first()
     posts = community.visible_posts(user)
     if target_type == Report.Target.POST:
         return posts.filter(pk=target_id).first()
@@ -36,6 +39,8 @@ def visible_target(user, target_type, target_id):
 def moderated_targets(user, target_type):
     if target_type == Report.Target.PHOTO:
         return moderated_photos(user)
+    if target_type == Report.Target.STATUS:
+        return moderated_statuses(user)
     if target_type == Report.Target.POST:
         return Post.objects.filter(community.moderated_q(user))
     return community.moderated_comments(user)
@@ -44,7 +49,7 @@ def moderated_targets(user, target_type):
 def target_summary(obj):
     return {"id": str(obj.pk), "text": obj.text[:500], "status": obj.status,
             "author": {"id": str(obj.author_id), "display_name": obj.author.display_name},
-            "image": obj.file.url if isinstance(obj, EventPhoto) else None}
+            "image": obj.file.url if isinstance(obj, (EventPhoto, StatusUpdate)) and obj.file else None}
 
 
 # ---------- Anyone: report ----------
@@ -89,16 +94,19 @@ class Queue(APIView):
         posts = moderated_targets(user, Report.Target.POST)
         comments = moderated_targets(user, Report.Target.COMMENT)
         photos = moderated_targets(user, Report.Target.PHOTO)
+        statuses = moderated_targets(user, Report.Target.STATUS).filter(expires_at__gt=timezone.now())
         reports = Report.objects.filter(
             Q(target_type=Report.Target.POST, target_id__in=posts.values("id"))
             | Q(target_type=Report.Target.COMMENT, target_id__in=comments.values("id"))
-            | Q(target_type=Report.Target.PHOTO, target_id__in=photos.values("id")),
+            | Q(target_type=Report.Target.PHOTO, target_id__in=photos.values("id"))
+            | Q(target_type=Report.Target.STATUS, target_id__in=statuses.values("id")),
             status=Report.Status.OPEN,
         ).order_by("created_at")
         targets = {
             Report.Target.POST: posts.select_related("author").in_bulk([r.target_id for r in reports if r.target_type == "post"]),
             Report.Target.COMMENT: comments.select_related("author").in_bulk([r.target_id for r in reports if r.target_type == "comment"]),
             Report.Target.PHOTO: photos.select_related("author").in_bulk([r.target_id for r in reports if r.target_type == "photo"]),
+            Report.Target.STATUS: statuses.select_related("author").in_bulk([r.target_id for r in reports if r.target_type == "status"]),
         }
         pending = posts.filter(status=ContentStatus.PENDING_REVIEW).select_related("author").order_by("created_at")
         return Response({
@@ -107,6 +115,7 @@ class Queue(APIView):
                 for r in reports
             ],
             "pending_posts": [target_summary(p) for p in pending],
+            "pending_statuses": [target_summary(st) for st in statuses.filter(status=ContentStatus.PENDING_REVIEW).select_related("author")],
         })
 
 

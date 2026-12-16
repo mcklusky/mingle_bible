@@ -9,6 +9,7 @@ from common.health import health
 
 from accounts import views as accounts
 from community.groups import GroupViewSet
+from community.statuses import StatusDetail, StatusList
 from community.views import CommentDetail, PostViewSet
 from events.views import EventReportList, EventViewSet
 from faith import family, views as faith
@@ -78,6 +79,8 @@ urlpatterns = [
     path("api/comments/<uuid:comment_id>/", CommentDetail.as_view()),
     path("api/health/", health),
     path("api/church-news/", church_news),
+    path("api/statuses/", StatusList.as_view()),
+    path("api/statuses/<uuid:pk>/", StatusDetail.as_view()),
     path("api/ussd/shared/<str:token>/", SharedUSSD.as_view()),
     path("api/sms/inbound/esms/", InboundSMS.as_view()),
     path("api/feedback/", moderation.FeedbackCreate.as_view()),
