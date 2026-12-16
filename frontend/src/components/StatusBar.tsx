@@ -1,8 +1,9 @@
 "use client";
 
-import { Flag, ImagePlus, Plus, Trash2, X } from "lucide-react";
+import { Flag, ImagePlus, MessageCircle, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { CommentsDrawer } from "@/components/CommentsDrawer";
 import { ReportForm } from "@/components/Feed";
 import { useAuth } from "@/components/Providers";
 import { Avatar, Button, Notice } from "@/components/ui";
@@ -91,6 +92,8 @@ function Viewer({ groups, start, myId, onClose, onChanged }: {
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [commenting, setCommenting] = useState(false);
+  const [counts, setCounts] = useState<Record<string, number>>({});
   const group = groups[g];
   const item: StatusItem | undefined = group?.items[i];
   const mine = group?.author.id === myId;
@@ -115,6 +118,7 @@ function Viewer({ groups, start, myId, onClose, onChanged }: {
   });
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (commenting) return; // typing in the comments box
       if (e.key === "Escape") onClose();
       if (e.key === "ArrowRight") next();
       if (e.key === "ArrowLeft") prev();
@@ -134,7 +138,7 @@ function Viewer({ groups, start, myId, onClose, onChanged }: {
 
   return (
     <div role="dialog" aria-modal="true" aria-label={`${group.author.display_name}'s status`} className="fixed inset-0 z-50 flex flex-col bg-black text-white">
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
+      <div className="relative mx-auto flex w-full max-w-md flex-1 flex-col">
         <div className="flex gap-1 px-3 pt-3" aria-hidden>
           {group.items.map((it, n) => (
             <span key={it.id} className="h-1 flex-1 overflow-hidden rounded-full bg-white/30">
@@ -157,7 +161,7 @@ function Viewer({ groups, start, myId, onClose, onChanged }: {
         </div>
 
         <div className="relative mx-3 mb-3 flex flex-1 items-center justify-center overflow-hidden rounded-2xl" style={{ background: item.image ? "#000" : item.background }}
-          onPointerDown={() => setPaused(true)} onPointerUp={() => setPaused(reporting)}>
+          onPointerDown={() => setPaused(true)} onPointerUp={() => setPaused(reporting || commenting)}>
           {item.image ? (
             // eslint-disable-next-line @next/next/no-img-element -- uploads are resized WebP
             <img src={item.image} alt={item.text || `Photo from ${group.author.display_name}`} className="max-h-full max-w-full object-contain" />
@@ -170,6 +174,20 @@ function Viewer({ groups, start, myId, onClose, onChanged }: {
           <button type="button" onClick={prev} aria-label="Previous" className="absolute inset-y-0 left-0 w-1/3" />
           <button type="button" onClick={next} aria-label="Next" className="absolute inset-y-0 right-0 w-2/3" />
         </div>
+        {item.status === "visible" && (
+          <button type="button" onClick={() => { setPaused(true); setCommenting(true); }}
+            className="mx-3 mb-3 flex min-h-12 items-center justify-center gap-2 rounded-full bg-white/12 text-sm font-semibold hover:bg-white/20">
+            <MessageCircle className="size-5" aria-hidden />
+            {(() => {
+              const n = counts[item.id] ?? item.comment_count ?? 0;
+              return n > 0 ? `${n} comment${n === 1 ? "" : "s"}` : mine ? "Comments" : "Reply";
+            })()}
+          </button>
+        )}
+        {commenting && (
+          <CommentsDrawer base={`/api/statuses/${item.id}/comments/`} item="statuses" reportTarget="status_cmt" labelId={`status-comments-${item.id}`}
+            onClose={() => { setCommenting(false); setPaused(false); }} onCount={(n) => setCounts((c) => ({ ...c, [item.id]: n }))} />
+        )}
         {reporting && (
           <div className="mx-3 mb-3 rounded-2xl bg-surface p-1 text-ink">
             <ReportForm targetType="status" targetId={item.id} onClose={() => { setReporting(false); setPaused(false); }} />

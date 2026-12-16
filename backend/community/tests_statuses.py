@@ -74,3 +74,26 @@ class StatusTests(FeedFixture):
         self.assertEqual(hide.status_code, 200)
         self.assertNotIn(str(self.m_a1.id), self.people(self.m_a2))
         self.assertEqual(Report.objects.get(target_id=sid).status, Report.Status.ACTIONED)
+
+    def test_comments_replies_likes_reports(self):
+        from notifications.models import Notification
+
+        sid = self.add(self.m_a1).json()["id"]
+        url = f"/api/statuses/{sid}/comments/"
+        top = self.client_for(self.m_a2).post(url, {"text": "Love this"}, format="json").json()["id"]
+        reply = self.client_for(self.m_a1).post(url, {"text": "Thanks!", "parent": top}, format="json").json()
+        self.assertEqual(reply["parent"], top)
+        self.assertTrue(Notification.objects.filter(user=self.m_a1, title__contains="commented on your status").exists())
+        self.assertTrue(Notification.objects.filter(user=self.m_a2, title__contains="replied to your comment").exists())
+        self.assertEqual(self.client_for(self.m_a2).put(f"/api/statuses/comments/{reply['id']}/like/").status_code, 204)
+        rows = {c["id"]: c for c in self.client_for(self.m_a2).get(url).json()}
+        self.assertEqual((rows[reply["id"]]["like_count"], rows[reply["id"]]["liked"]), (1, True))
+        group = self.client_for(self.m_a2).get("/api/statuses/").json()[0]
+        self.assertEqual(group["items"][0]["comment_count"], 2)
+
+        r = self.client_for(self.m_b1).post("/api/reports/", {"target_type": "status_cmt", "target_id": top, "reason": "spam"}, format="json")
+        self.assertIn(r.status_code, (201, 404))  # m_b1 may not see this gathering place's statuses
+        hide = self.client_for(self.moderator).post(f"/api/moderation/status_cmt/{top}/", {"action": "hide", "reason": "spam"}, format="json")
+        self.assertEqual(hide.status_code, 200)
+        self.assertEqual(self.client_for(self.m_a2).get(url).json(), [])  # its reply goes with it
+        self.assertEqual(self.client_for(self.m_a2).delete(f"/api/statuses/comments/{reply['id']}/").status_code, 404)  # not theirs

@@ -123,14 +123,20 @@ def new_reel_comment(comment):
         notify([target], T.COMMENT, f"{comment.author.display_name} {what}", comment.text[:140], "/reels")
 
 
+def new_status_comment(comment):
+    target, what = (comment.parent.author, "replied to your comment") if comment.parent else (comment.status_update.author, "commented on your status")
+    if target.pk != comment.author_id and target.status in REACHABLE:
+        notify([target], T.COMMENT, f"{comment.author.display_name} {what}", comment.text[:140], "/")
+
+
 def content_hidden(obj, reason, reporter_ids):
     kind = type(obj).__name__
     if hasattr(obj, "event_id"):  # an event photo
         link, what = f"/events/{obj.event_id}", "photo"
     elif kind in ("Reel", "ReelComment"):
         link, what = "/reels", "reel" if kind == "Reel" else "comment"
-    elif kind == "StatusUpdate":
-        link, what = "/", "status"
+    elif kind in ("StatusUpdate", "StatusComment"):
+        link, what = "/", "status" if kind == "StatusUpdate" else "comment"
     else:
         link, what = f"/posts/{getattr(obj, 'post_id', obj.pk)}", "post or comment"
     notify([obj.author], T.CONTENT_HIDDEN, f"Your {what} was hidden", reason, "/guidelines")

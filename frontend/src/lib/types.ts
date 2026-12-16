@@ -163,7 +163,7 @@ export type CheckInResult = {
 };
 
 export type ModTarget = { id: UUID; text: string; status: Post["status"]; author: { id: UUID; display_name: string }; image: string | null };
-export type ReportTarget = "post" | "comment" | "photo" | "status" | "reel" | "reel_cmt";
+export type ReportTarget = "post" | "comment" | "photo" | "status" | "reel" | "reel_cmt" | "status_cmt";
 export type ModQueue = {
   reports: { id: UUID; target_type: ReportTarget; target_id: UUID; reason: string; text: string; created_at: string; target: ModTarget }[];
   pending_posts: ModTarget[];
@@ -239,5 +239,5 @@ export type ChatMessage = { id: UUID; mine: boolean; text: string; hidden: boole
 export type ConversationRow = { user: Person; last: ChatMessage | null; unread: number; connected: boolean };
 export type ThreadData = { user: Person; connected: boolean; messages: ChatMessage[]; more: boolean };
 
-export type StatusItem = { id: UUID; author: { id: UUID; display_name: string; photo: string | null }; text: string; image: string | null; background: string; status: string; created_at: string; expires_at: string };
+export type StatusItem = { id: UUID; author: { id: UUID; display_name: string; photo: string | null }; text: string; image: string | null; background: string; status: string; comment_count?: number; created_at: string; expires_at: string };
 export type StatusGroup = { author: StatusItem["author"]; items: StatusItem[] };

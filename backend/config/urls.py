@@ -10,7 +10,7 @@ from common.health import health
 from accounts import views as accounts
 from community.groups import GroupViewSet
 from community.reels import ReelCommentDetail, ReelCommentLikeView, ReelComments, ReelDetail, ReelLikeView, ReelList
-from community.statuses import StatusDetail, StatusList
+from community.statuses import StatusCommentDetail, StatusCommentLikeView, StatusComments, StatusDetail, StatusList
 from community.views import CommentDetail, CommentLikeView, PostViewSet
 from events.views import EventReportList, EventViewSet
 from faith import family, views as faith
@@ -89,6 +89,9 @@ urlpatterns = [
     path("api/reels/comments/<uuid:pk>/", ReelCommentDetail.as_view()),
     path("api/reels/comments/<uuid:pk>/like/", ReelCommentLikeView.as_view()),
     path("api/statuses/<uuid:pk>/", StatusDetail.as_view()),
+    path("api/statuses/<uuid:pk>/comments/", StatusComments.as_view()),
+    path("api/statuses/comments/<uuid:pk>/", StatusCommentDetail.as_view()),
+    path("api/statuses/comments/<uuid:pk>/like/", StatusCommentLikeView.as_view()),
     path("api/ussd/shared/<str:token>/", SharedUSSD.as_view()),
     path("api/sms/inbound/esms/", InboundSMS.as_view()),
     path("api/feedback/", moderation.FeedbackCreate.as_view()),

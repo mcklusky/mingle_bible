@@ -41,6 +41,7 @@ class Report(TimeStamped):
         STATUS = "status"
         REEL = "reel"
         REEL_COMMENT = "reel_cmt", "Reel comment"
+        STATUS_COMMENT = "status_cmt", "Status comment"
 
     class Reason(models.TextChoices):
         INAPPROPRIATE = "inappropriate", "Inappropriate language or images"
