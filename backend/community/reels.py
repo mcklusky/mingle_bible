@@ -4,8 +4,9 @@ GET    /api/reels/?before=<iso>   20 at a time; my own processing/failed/pending
 POST   /api/reels/                {video, text?}   multipart, up to 100 MB; compressed before it shows
 DELETE /api/reels/<id>/           my own
 PUT    /api/reels/<id>/like/      DELETE to unlike
-GET    /api/reels/<id>/comments/  oldest first (50 at a time); POST {text} to comment
+GET    /api/reels/<id>/comments/  oldest first, flat (replies carry `parent`); POST {text, parent?}
 DELETE /api/reels/comments/<id>/  my own comment
+PUT    /api/reels/comments/<id>/like/   DELETE to unlike
 """
 import os
 
@@ -23,7 +24,7 @@ from messaging.rules import blocked_ids
 from . import rules
 from notifications import triggers
 
-from .models import ContentStatus, Reel, ReelComment, ReelLike
+from .models import ContentStatus, Reel, ReelComment, ReelCommentLike, ReelLike
 from .serializers import AuthorSerializer
 
 MAX_BYTES = 100 * 1024 * 1024
@@ -37,7 +38,8 @@ def visible_reels(user):
     return (Reel.objects.filter(others | mine).exclude(author_id__in=blocked_ids(user))
             .select_related("author")
             .annotate(like_count=Count("reellike", distinct=True),
-                      comment_count=Count("comments", filter=Q(comments__status=ContentStatus.VISIBLE), distinct=True),
+                      comment_count=Count("comments", distinct=True, filter=Q(comments__status=ContentStatus.VISIBLE) & (
+                          Q(comments__parent=None) | Q(comments__parent__status=ContentStatus.VISIBLE))),
                       liked=Exists(ReelLike.objects.filter(reel=OuterRef("pk"), user=user))))
 
 
@@ -132,10 +134,13 @@ class ReelLikeView(APIView):
 class ReelCommentSerializer(serializers.ModelSerializer):
     author = AuthorSerializer(read_only=True)
     text = serializers.CharField(max_length=500)
+    parent = serializers.UUIDField(source="parent_id", required=False, allow_null=True)
+    like_count = serializers.IntegerField(read_only=True, default=0)
+    liked = serializers.BooleanField(read_only=True, default=False)
 
     class Meta:
         model = ReelComment
-        fields = ["id", "author", "text", "created_at"]
+        fields = ["id", "author", "text", "parent", "like_count", "liked", "created_at"]
 
     def validate_text(self, value):
         if not value.strip():
@@ -148,7 +153,11 @@ class ReelComments(APIView):
 
     def get(self, request, pk):
         reel = get_object_or_404(visible_reels(request.user), pk=pk)
-        qs = visible_reel_comments(request.user).filter(reel=reel).select_related("author")[:50]
+        visible = visible_reel_comments(request.user).filter(reel=reel)
+        qs = (visible.filter(Q(parent=None) | Q(parent__in=visible.values("id")))  # replies only under a visible comment
+              .select_related("author")
+              .annotate(like_count=Count("likes", distinct=True),
+                        liked=Exists(ReelCommentLike.objects.filter(comment=OuterRef("pk"), user=request.user)))[:300])
         return Response(ReelCommentSerializer(qs, many=True).data)
 
     def post(self, request, pk):
@@ -160,8 +169,15 @@ class ReelComments(APIView):
             return Response({"detail": "Comments open once this reel is live."}, status=status.HTTP_400_BAD_REQUEST)
         s = ReelCommentSerializer(data=request.data)
         s.is_valid(raise_exception=True)
-        triggers.new_reel_comment(s.save(reel=reel, author=request.user))
-        return Response(s.data, status=status.HTTP_201_CREATED)
+        parent = None
+        if s.validated_data.get("parent_id"):
+            parent = visible_reel_comments(request.user).filter(reel=reel, pk=s.validated_data["parent_id"]).first()
+            if parent is None:
+                return Response({"parent": ["That comment isn't there any more."]}, status=status.HTTP_400_BAD_REQUEST)
+            parent = parent.parent or parent
+        comment = ReelComment.objects.create(reel=reel, author=request.user, text=s.validated_data["text"], parent=parent)
+        triggers.new_reel_comment(comment)
+        return Response(ReelCommentSerializer(comment).data, status=status.HTTP_201_CREATED)
 
 
 class ReelCommentDetail(APIView):
@@ -171,4 +187,20 @@ class ReelCommentDetail(APIView):
         c = get_object_or_404(ReelComment, pk=pk, author=request.user)
         c.status = ContentStatus.DELETED
         c.save(update_fields=["status", "updated_at"])
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ReelCommentLikeView(APIView):
+    permission_classes = [IsAuthenticated, IsOnboarded]
+
+    def put(self, request, pk):
+        from .views import require_interaction
+
+        require_interaction(request.user)
+        comment = get_object_or_404(visible_reel_comments(request.user), pk=pk)
+        ReelCommentLike.objects.get_or_create(comment=comment, user=request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    def delete(self, request, pk):
+        ReelCommentLike.objects.filter(comment_id=pk, user=request.user).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)

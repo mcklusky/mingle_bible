@@ -116,10 +116,10 @@ def new_comment(comment):
 
 
 def new_reel_comment(comment):
-    reel = comment.reel
-    if reel.author_id != comment.author_id and reel.author.status in REACHABLE:
-        notify([reel.author], T.COMMENT, f"{comment.author.display_name} commented on your reel",
-               comment.text[:140], "/reels")
+    """A reply tells the person replied to; a new comment tells the reel's author."""
+    target, what = (comment.parent.author, "replied to your comment") if comment.parent else (comment.reel.author, "commented on your reel")
+    if target.pk != comment.author_id and target.status in REACHABLE:
+        notify([target], T.COMMENT, f"{comment.author.display_name} {what}", comment.text[:140], "/reels")
 
 
 def content_hidden(obj, reason, reporter_ids):

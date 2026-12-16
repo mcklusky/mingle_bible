@@ -197,9 +197,19 @@ class ReelLike(TimeStamped):
 
 class ReelComment(TimeStamped):
     reel = models.ForeignKey(Reel, on_delete=models.CASCADE, related_name="comments")
+    # One level of replies: a reply to a reply hangs off the same top-level comment.
+    parent = models.ForeignKey("self", on_delete=models.CASCADE, null=True, blank=True, related_name="replies")
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reel_comments")
     text = models.TextField()
     status = models.CharField(max_length=20, choices=ContentStatus.choices, default=ContentStatus.VISIBLE)
 
     class Meta:
         ordering = ["created_at"]
+
+
+class ReelCommentLike(TimeStamped):
+    comment = models.ForeignKey(ReelComment, on_delete=models.CASCADE, related_name="likes")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["comment", "user"], name="one_like_per_reel_comment_user")]

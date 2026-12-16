@@ -15,7 +15,7 @@ type Reel = {
   state: "processing" | "ready" | "failed"; fail_reason: string; status: string;
   like_count: number; comment_count: number; liked: boolean; created_at: string;
 };
-type ReelComment = { id: UUID; author: Reel["author"]; text: string; created_at: string };
+type ReelComment = { id: UUID; author: Reel["author"]; text: string; parent: UUID | null; like_count: number; liked: boolean; created_at: string };
 type Page = { results: Reel[]; next: string | null };
 
 const MAX_SECONDS = 30;
@@ -277,6 +277,8 @@ function Comments({ reel, onClose, onCount }: { reel: Reel; onClose: () => void;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [reporting, setReporting] = useState<string | null>(null);
+  const [replyTo, setReplyTo] = useState<{ id: string; name: string } | null>(null);
+  const field = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     api<ReelComment[]>(`/api/reels/${reel.id}/comments/`).then(setList, () => setError("Couldn't load comments."));
@@ -288,11 +290,12 @@ function Comments({ reel, onClose, onCount }: { reel: Reel; onClose: () => void;
     setBusy(true);
     setError(undefined);
     try {
-      const c = await api<ReelComment>(`/api/reels/${reel.id}/comments/`, { body: { text: text.trim() } });
+      const c = await api<ReelComment>(`/api/reels/${reel.id}/comments/`, { body: { text: text.trim(), parent: replyTo?.id ?? null } });
       const next = [...(list ?? []), c];
       setList(next);
       onCount(next.length);
       setText("");
+      setReplyTo(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Couldn't send your comment.");
     } finally {
@@ -302,10 +305,49 @@ function Comments({ reel, onClose, onCount }: { reel: Reel; onClose: () => void;
 
   async function remove(id: string) {
     await api(`/api/reels/comments/${id}/`, { method: "DELETE" });
-    const next = (list ?? []).filter((c) => c.id !== id);
+    const next = (list ?? []).filter((c) => c.id !== id && c.parent !== id); // a comment's replies go with it
     setList(next);
     onCount(next.length);
   }
+
+  async function like(c: ReelComment) {
+    const liked = !c.liked;
+    const swap = (x: ReelComment) => setList((all) => all?.map((y) => (y.id === x.id ? x : y)) ?? null);
+    swap({ ...c, liked, like_count: c.like_count + (liked ? 1 : -1) });
+    try { await api(`/api/reels/comments/${c.id}/like/`, { method: liked ? "PUT" : "DELETE" }); }
+    catch { swap(c); }
+  }
+
+  function reply(c: ReelComment) {
+    setReplyTo({ id: c.parent ?? c.id, name: c.author.display_name });
+    field.current?.focus();
+  }
+
+  const tops = (list ?? []).filter((c) => !c.parent);
+  const repliesTo = (id: string) => (list ?? []).filter((c) => c.parent === id);
+
+  const row = (c: ReelComment, small = false) => (
+    <div className="flex gap-3">
+      <Avatar name={c.author.display_name} photo={c.author.photo} size={small ? 26 : 32} />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm"><span className="font-semibold">{c.author.display_name}</span> <span className="whitespace-pre-line break-words">{c.text}</span></p>
+        <div className="flex flex-wrap items-center gap-x-4 text-xs font-semibold text-slate">
+          <button type="button" onClick={() => reply(c)} className="min-h-9 hover:text-ink">Reply</button>
+          {c.author.id === me?.id ? (
+            <button type="button" onClick={() => remove(c.id)} className="min-h-9 hover:text-ink">Delete</button>
+          ) : (
+            <button type="button" onClick={() => setReporting(c.id)} className="min-h-9 hover:text-ink">Report</button>
+          )}
+        </div>
+        {reporting === c.id && <ReportForm targetType="reel_cmt" targetId={c.id} onClose={() => setReporting(null)} />}
+      </div>
+      <button type="button" onClick={() => like(c)} aria-pressed={c.liked} aria-label={`${c.liked ? "Unlike" : "Like"} comment (${c.like_count})`}
+        className="flex min-h-11 w-9 shrink-0 flex-col items-center justify-start pt-0.5 text-slate">
+        <Heart className={`size-4 ${c.liked ? "fill-orange text-orange" : ""}`} aria-hidden />
+        <span className="text-[11px] tabular-nums" aria-hidden>{c.like_count || ""}</span>
+      </button>
+    </div>
+  );
 
   return (
     <div role="dialog" aria-modal="true" aria-labelledby={`comments-${reel.id}`} className="absolute inset-0 z-20 flex flex-col justify-end bg-black/40" onClick={onClose}>
@@ -317,27 +359,27 @@ function Comments({ reel, onClose, onCount }: { reel: Reel; onClose: () => void;
         <ul className="flex-1 space-y-3 overflow-y-auto px-4 py-3">
           {list === null && !error && <li><Spinner /></li>}
           {list?.length === 0 && <li className="py-6 text-center text-sm text-slate">No comments yet. Say something kind!</li>}
-          {list?.map((c) => (
-            <li key={c.id} className="flex gap-3">
-              <Avatar name={c.author.display_name} photo={c.author.photo} size={32} />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm"><span className="font-semibold">{c.author.display_name}</span> <span className="whitespace-pre-line break-words">{c.text}</span></p>
-                <div className="flex gap-3 text-xs text-slate">
-                  {c.author.id === me?.id ? (
-                    <button type="button" onClick={() => remove(c.id)} className="min-h-8 hover:text-ink"><Trash2 className="mr-1 inline size-3.5" aria-hidden />Delete</button>
-                  ) : (
-                    <button type="button" onClick={() => setReporting(c.id)} className="min-h-8 hover:text-ink"><Flag className="mr-1 inline size-3.5" aria-hidden />Report</button>
-                  )}
-                </div>
-                {reporting === c.id && <ReportForm targetType="reel_cmt" targetId={c.id} onClose={() => setReporting(null)} />}
-              </div>
+          {tops.map((c) => (
+            <li key={c.id}>
+              {row(c)}
+              {repliesTo(c.id).length > 0 && (
+                <ul className="ml-11 mt-2 space-y-2 border-l-2 border-line pl-3">
+                  {repliesTo(c.id).map((r) => <li key={r.id}>{row(r, true)}</li>)}
+                </ul>
+              )}
             </li>
           ))}
         </ul>
         {error && <div className="px-4 pb-2"><Notice tone="warn">{error}</Notice></div>}
+        {replyTo && (
+          <p className="flex items-center justify-between border-t border-line bg-mist px-4 py-1.5 text-xs text-slate">
+            <span>Replying to <strong className="text-ink">{replyTo.name}</strong></span>
+            <button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply" className="grid size-9 place-items-center"><X className="size-4" aria-hidden /></button>
+          </p>
+        )}
         <form onSubmit={send} className="flex items-center gap-2 border-t border-line px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
           <label htmlFor={`reel-comment-${reel.id}`} className="sr-only">Write a comment</label>
-          <input id={`reel-comment-${reel.id}`} value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="Add a comment…" autoComplete="off"
+          <input ref={field} id={`reel-comment-${reel.id}`} value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder={replyTo ? `Reply to ${replyTo.name.split(" ")[0]}…` : "Add a comment…"} autoComplete="off"
             className="block min-h-11 flex-1 rounded-full border border-line bg-canvas px-4 text-base focus:border-link focus:outline-none focus:ring-3 focus:ring-orange/25" />
           <button type="submit" disabled={busy || !text.trim()} aria-label="Send comment" className="grid size-11 place-items-center rounded-full bg-orange text-on-accent disabled:opacity-50">
             <Send className="size-5" aria-hidden />

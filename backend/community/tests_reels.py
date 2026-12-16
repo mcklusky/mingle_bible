@@ -131,3 +131,27 @@ class ReelCommentTests(FeedFixture):
         self.assertEqual(self.client_for(self.m_b1).get(f"/api/reels/{self.rid}/comments/").json(), [])
         pending = self.member("+233241000096", self.a1, "pending")
         self.assertEqual(self.comment(pending).status_code, 403)
+
+    def test_replies_and_comment_likes(self):
+        from notifications.models import Notification
+
+        top = self.comment(self.m_a2, "First!").json()["id"]
+        reply = self.client_for(self.m_b1).post(f"/api/reels/{self.rid}/comments/", {"text": "Agreed", "parent": top}, format="json").json()
+        self.assertEqual(reply["parent"], top)
+        # a reply to a reply hangs off the same top-level comment
+        deep = self.client_for(self.m_a1).post(f"/api/reels/{self.rid}/comments/", {"text": "Thanks", "parent": reply["id"]}, format="json").json()
+        self.assertEqual(deep["parent"], top)
+        self.assertTrue(Notification.objects.filter(user=self.m_a2, title__contains="replied to your comment").exists())
+        bad = self.client_for(self.m_b1).post(f"/api/reels/{self.rid}/comments/", {"text": "x", "parent": "00000000-0000-0000-0000-000000000000"}, format="json")
+        self.assertEqual(bad.status_code, 400)
+
+        self.assertEqual(self.client_for(self.m_b1).put(f"/api/reels/comments/{top}/like/").status_code, 204)
+        self.client_for(self.m_b1).put(f"/api/reels/comments/{top}/like/")
+        rows = {c["id"]: c for c in self.client_for(self.m_b1).get(f"/api/reels/{self.rid}/comments/").json()}
+        self.assertEqual((rows[top]["like_count"], rows[top]["liked"], len(rows)), (1, True, 3))
+        self.client_for(self.m_b1).delete(f"/api/reels/comments/{top}/like/")
+        self.assertEqual(self.client_for(self.m_b1).get(f"/api/reels/{self.rid}/comments/").json()[0]["like_count"], 0)
+        # deleting the top comment hides its replies too
+        self.client_for(self.m_a2).delete(f"/api/reels/comments/{top}/")
+        self.assertEqual(self.client_for(self.m_b1).get(f"/api/reels/{self.rid}/comments/").json(), [])
+        self.assertEqual(self.client_for(self.m_b1).get("/api/reels/").json()["results"][0]["comment_count"], 0)
