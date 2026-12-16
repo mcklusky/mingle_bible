@@ -193,3 +193,13 @@ class ReelLike(TimeStamped):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["reel", "user"], name="one_like_per_reel_user")]
+
+
+class ReelComment(TimeStamped):
+    reel = models.ForeignKey(Reel, on_delete=models.CASCADE, related_name="comments")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reel_comments")
+    text = models.TextField()
+    status = models.CharField(max_length=20, choices=ContentStatus.choices, default=ContentStatus.VISIBLE)
+
+    class Meta:
+        ordering = ["created_at"]

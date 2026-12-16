@@ -12,8 +12,8 @@ from rest_framework.views import APIView
 from accounts.models import User
 from accounts.permissions import MODERATOR_ROLES, SUSPENDER_ROLES, IsOnboarded, users_in_scope
 from community import rules as community
-from community.models import Comment, ContentStatus, Post, Reel, StatusUpdate
-from community.reels import moderated_reels, visible_reels
+from community.models import Comment, ContentStatus, Post, Reel, ReelComment, StatusUpdate
+from community.reels import moderated_reel_comments, moderated_reels, visible_reel_comments, visible_reels
 from community.statuses import moderated_statuses, visible_statuses
 from events.models import EventPhoto
 from events.photos import moderated_photos, visible_photos
@@ -22,7 +22,7 @@ from notifications import triggers
 
 from .models import Feedback, Report, audit
 
-TARGETS = {Report.Target.POST: Post, Report.Target.COMMENT: Comment, Report.Target.PHOTO: EventPhoto, Report.Target.STATUS: StatusUpdate, Report.Target.REEL: Reel}
+TARGETS = {Report.Target.POST: Post, Report.Target.COMMENT: Comment, Report.Target.PHOTO: EventPhoto, Report.Target.STATUS: StatusUpdate, Report.Target.REEL: Reel, Report.Target.REEL_COMMENT: ReelComment}
 
 
 def visible_target(user, target_type, target_id):
@@ -33,6 +33,8 @@ def visible_target(user, target_type, target_id):
         return visible_statuses(user).filter(pk=target_id).first()
     if target_type == Report.Target.REEL:
         return visible_reels(user).filter(pk=target_id).first()
+    if target_type == Report.Target.REEL_COMMENT:
+        return visible_reel_comments(user).filter(pk=target_id).first()
     posts = community.visible_posts(user)
     if target_type == Report.Target.POST:
         return posts.filter(pk=target_id).first()
@@ -46,6 +48,8 @@ def moderated_targets(user, target_type):
         return moderated_statuses(user)
     if target_type == Report.Target.REEL:
         return moderated_reels(user)
+    if target_type == Report.Target.REEL_COMMENT:
+        return moderated_reel_comments(user)
     if target_type == Report.Target.POST:
         return Post.objects.filter(community.moderated_q(user))
     return community.moderated_comments(user)
@@ -107,12 +111,14 @@ class Queue(APIView):
         photos = moderated_targets(user, Report.Target.PHOTO)
         statuses = moderated_targets(user, Report.Target.STATUS).filter(expires_at__gt=timezone.now())
         reels = moderated_targets(user, Report.Target.REEL)
+        reel_comments = moderated_targets(user, Report.Target.REEL_COMMENT)
         reports = Report.objects.filter(
             Q(target_type=Report.Target.POST, target_id__in=posts.values("id"))
             | Q(target_type=Report.Target.COMMENT, target_id__in=comments.values("id"))
             | Q(target_type=Report.Target.PHOTO, target_id__in=photos.values("id"))
             | Q(target_type=Report.Target.STATUS, target_id__in=statuses.values("id"))
-            | Q(target_type=Report.Target.REEL, target_id__in=reels.values("id")),
+            | Q(target_type=Report.Target.REEL, target_id__in=reels.values("id"))
+            | Q(target_type=Report.Target.REEL_COMMENT, target_id__in=reel_comments.values("id")),
             status=Report.Status.OPEN,
         ).order_by("created_at")
         targets = {
@@ -121,6 +127,7 @@ class Queue(APIView):
             Report.Target.PHOTO: photos.select_related("author").in_bulk([r.target_id for r in reports if r.target_type == "photo"]),
             Report.Target.STATUS: statuses.select_related("author").in_bulk([r.target_id for r in reports if r.target_type == "status"]),
             Report.Target.REEL: reels.select_related("author").in_bulk([r.target_id for r in reports if r.target_type == "reel"]),
+            Report.Target.REEL_COMMENT: reel_comments.select_related("author").in_bulk([r.target_id for r in reports if r.target_type == "reel_cmt"]),
         }
         pending = posts.filter(status=ContentStatus.PENDING_REVIEW).select_related("author").order_by("created_at")
         return Response({

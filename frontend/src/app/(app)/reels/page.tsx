@@ -1,6 +1,6 @@
 "use client";
 
-import { Clapperboard, Flag, Heart, Loader2, Plus, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import { Clapperboard, Flag, Heart, Loader2, MessageCircle, Plus, Send, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ReportForm } from "@/components/Feed";
@@ -13,8 +13,9 @@ type Reel = {
   id: UUID; author: { id: UUID; display_name: string; photo: string | null }; text: string;
   video: string | null; poster: string | null; duration: number | null;
   state: "processing" | "ready" | "failed"; fail_reason: string; status: string;
-  like_count: number; liked: boolean; created_at: string;
+  like_count: number; comment_count: number; liked: boolean; created_at: string;
 };
+type ReelComment = { id: UUID; author: Reel["author"]; text: string; created_at: string };
 type Page = { results: Reel[]; next: string | null };
 
 const MAX_SECONDS = 30;
@@ -98,6 +99,7 @@ function ReelSlide({ reel, index, active, muted, mine, onVisible, onToggleMute, 
   const box = useRef<HTMLElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const [reporting, setReporting] = useState(false);
+  const [commenting, setCommenting] = useState(false);
 
   useEffect(() => {
     const el = box.current;
@@ -110,9 +112,9 @@ function ReelSlide({ reel, index, active, muted, mine, onVisible, onToggleMute, 
   useEffect(() => {
     const v = video.current;
     if (!v) return;
-    if (active) v.play().catch(() => {}); // autoplay can be refused; the tap-to-play below still works
+    if (active && !commenting) v.play().catch(() => {}); // autoplay can be refused; the tap-to-play below still works
     else v.pause();
-  }, [active]);
+  }, [active, commenting]);
 
   async function like() {
     const liked = !reel.liked;
@@ -160,6 +162,14 @@ function ReelSlide({ reel, index, active, muted, mine, onVisible, onToggleMute, 
           </button>
         )}
         {reel.state === "ready" && <span className="-mt-2 text-xs font-semibold tabular-nums">{reel.like_count}</span>}
+        {reel.state === "ready" && reel.status === "visible" && (
+          <>
+            <button type="button" onClick={() => setCommenting(true)} aria-label={`Comments (${reel.comment_count})`} className="grid size-12 place-items-center rounded-full bg-black/35 backdrop-blur">
+              <MessageCircle className="size-6" aria-hidden />
+            </button>
+            <span className="-mt-2 text-xs font-semibold tabular-nums" aria-hidden>{reel.comment_count}</span>
+          </>
+        )}
         <button type="button" onClick={onToggleMute} aria-label={muted ? "Turn sound on" : "Mute"} className="grid size-12 place-items-center rounded-full bg-black/35 backdrop-blur">
           {muted ? <VolumeX className="size-6" aria-hidden /> : <Volume2 className="size-6" aria-hidden />}
         </button>
@@ -174,6 +184,9 @@ function ReelSlide({ reel, index, active, muted, mine, onVisible, onToggleMute, 
         <div className="absolute inset-x-3 top-16 z-10 rounded-2xl bg-surface p-1 text-ink">
           <ReportForm targetType="reel" targetId={reel.id} onClose={() => setReporting(false)} />
         </div>
+      )}
+      {commenting && (
+        <Comments reel={reel} onClose={() => setCommenting(false)} onCount={(n) => onChange({ ...reel, comment_count: n })} />
       )}
     </section>
   );
@@ -252,6 +265,85 @@ function AddReel({ onClose, onUploaded }: { onClose: () => void; onUploaded: (r:
         {error && <Notice tone="warn">{error}</Notice>}
         <Button type="submit" variant="accent" full busy={uploading} disabled={!file}>Share reel</Button>
       </form>
+    </div>
+  );
+}
+
+/** Comments drawer over the bottom of the reel (the video pauses while it's open). */
+function Comments({ reel, onClose, onCount }: { reel: Reel; onClose: () => void; onCount: (n: number) => void }) {
+  const { me } = useAuth();
+  const [list, setList] = useState<ReelComment[] | null>(null);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [reporting, setReporting] = useState<string | null>(null);
+
+  useEffect(() => {
+    api<ReelComment[]>(`/api/reels/${reel.id}/comments/`).then(setList, () => setError("Couldn't load comments."));
+  }, [reel.id]);
+
+  async function send(e: React.FormEvent) {
+    e.preventDefault();
+    if (!text.trim()) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      const c = await api<ReelComment>(`/api/reels/${reel.id}/comments/`, { body: { text: text.trim() } });
+      const next = [...(list ?? []), c];
+      setList(next);
+      onCount(next.length);
+      setText("");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Couldn't send your comment.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(id: string) {
+    await api(`/api/reels/comments/${id}/`, { method: "DELETE" });
+    const next = (list ?? []).filter((c) => c.id !== id);
+    setList(next);
+    onCount(next.length);
+  }
+
+  return (
+    <div role="dialog" aria-modal="true" aria-labelledby={`comments-${reel.id}`} className="absolute inset-0 z-20 flex flex-col justify-end bg-black/40" onClick={onClose}>
+      <div onClick={(e) => e.stopPropagation()} className="flex max-h-[70%] flex-col rounded-t-3xl bg-surface text-ink">
+        <div className="flex items-center justify-between border-b border-line px-4 py-2">
+          <h2 id={`comments-${reel.id}`} className="font-display text-base font-bold">Comments{list ? ` (${list.length})` : ""}</h2>
+          <button type="button" onClick={onClose} aria-label="Close comments" className="grid size-11 place-items-center rounded-full hover:bg-mist"><X className="size-5" aria-hidden /></button>
+        </div>
+        <ul className="flex-1 space-y-3 overflow-y-auto px-4 py-3">
+          {list === null && !error && <li><Spinner /></li>}
+          {list?.length === 0 && <li className="py-6 text-center text-sm text-slate">No comments yet. Say something kind!</li>}
+          {list?.map((c) => (
+            <li key={c.id} className="flex gap-3">
+              <Avatar name={c.author.display_name} photo={c.author.photo} size={32} />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm"><span className="font-semibold">{c.author.display_name}</span> <span className="whitespace-pre-line break-words">{c.text}</span></p>
+                <div className="flex gap-3 text-xs text-slate">
+                  {c.author.id === me?.id ? (
+                    <button type="button" onClick={() => remove(c.id)} className="min-h-8 hover:text-ink"><Trash2 className="mr-1 inline size-3.5" aria-hidden />Delete</button>
+                  ) : (
+                    <button type="button" onClick={() => setReporting(c.id)} className="min-h-8 hover:text-ink"><Flag className="mr-1 inline size-3.5" aria-hidden />Report</button>
+                  )}
+                </div>
+                {reporting === c.id && <ReportForm targetType="reel_cmt" targetId={c.id} onClose={() => setReporting(null)} />}
+              </div>
+            </li>
+          ))}
+        </ul>
+        {error && <div className="px-4 pb-2"><Notice tone="warn">{error}</Notice></div>}
+        <form onSubmit={send} className="flex items-center gap-2 border-t border-line px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+          <label htmlFor={`reel-comment-${reel.id}`} className="sr-only">Write a comment</label>
+          <input id={`reel-comment-${reel.id}`} value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="Add a comment…" autoComplete="off"
+            className="block min-h-11 flex-1 rounded-full border border-line bg-canvas px-4 text-base focus:border-link focus:outline-none focus:ring-3 focus:ring-orange/25" />
+          <button type="submit" disabled={busy || !text.trim()} aria-label="Send comment" className="grid size-11 place-items-center rounded-full bg-orange text-on-accent disabled:opacity-50">
+            <Send className="size-5" aria-hidden />
+          </button>
+        </form>
+      </div>
     </div>
   );
 }

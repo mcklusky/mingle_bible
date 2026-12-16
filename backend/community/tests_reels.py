@@ -97,3 +97,37 @@ class ReelTests(FeedFixture):
         self.assertEqual(rep.status_code, 201)
         queue = self.client_for(self.moderator).get("/api/moderation/queue/").json()
         self.assertEqual([x["target"]["id"] for x in queue["reports"]], [rid])
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class ReelCommentTests(FeedFixture):
+    def setUp(self):
+        super().setUp()
+        self.rid = self.client_for(self.m_a1).post("/api/reels/", {"upload": clip(), "text": "x"}).json()["id"]
+        with fake_ffmpeg():
+            reel_video.process_pending()
+
+    def comment(self, user, text="Amazing!"):
+        return self.client_for(user).post(f"/api/reels/{self.rid}/comments/", {"text": text}, format="json")
+
+    def test_comment_list_count_notify_delete(self):
+        from notifications.models import Notification
+
+        cid = self.comment(self.m_a2).json()["id"]
+        self.assertEqual(self.comment(self.m_a2, "   ").status_code, 400)
+        self.assertEqual([c["text"] for c in self.client_for(self.m_b1).get(f"/api/reels/{self.rid}/comments/").json()], ["Amazing!"])
+        self.assertEqual(self.client_for(self.m_b1).get("/api/reels/").json()["results"][0]["comment_count"], 1)
+        self.assertTrue(Notification.objects.filter(user=self.m_a1, title__contains="commented on your reel").exists())
+        self.assertEqual(self.client_for(self.m_b1).delete(f"/api/reels/comments/{cid}/").status_code, 404)
+        self.assertEqual(self.client_for(self.m_a2).delete(f"/api/reels/comments/{cid}/").status_code, 204)
+        self.assertEqual(self.client_for(self.m_b1).get(f"/api/reels/{self.rid}/comments/").json(), [])
+
+    def test_report_and_hide_comment(self):
+        cid = self.comment(self.m_a2).json()["id"]
+        r = self.client_for(self.m_b1).post("/api/reports/", {"target_type": "reel_cmt", "target_id": cid, "reason": "harassment"}, format="json")
+        self.assertEqual(r.status_code, 201)
+        hide = self.client_for(self.moderator).post(f"/api/moderation/reel_cmt/{cid}/", {"action": "hide", "reason": "unkind"}, format="json")
+        self.assertEqual(hide.status_code, 200)
+        self.assertEqual(self.client_for(self.m_b1).get(f"/api/reels/{self.rid}/comments/").json(), [])
+        pending = self.member("+233241000096", self.a1, "pending")
+        self.assertEqual(self.comment(pending).status_code, 403)
