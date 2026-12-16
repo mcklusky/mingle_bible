@@ -37,11 +37,27 @@ export function NewsRow({ item }: { item: NewsItem }) {
 export function ChurchNewsCard() {
   const { data } = useChurchNews();
   if (!data?.length) return null;
+  const [featured, ...stories] = data.slice(0, 3);
   return (
     <section aria-labelledby="church-news">
       <SectionTitle id="church-news" action={<Link href="/news" className="text-sm font-semibold text-orange-deep hover:underline">See all</Link>}>Church news</SectionTitle>
-      <ul className="surface-card divide-y divide-line rounded-[var(--radius-card)] p-1.5">
-        {data.slice(0, 3).map((item) => <NewsRow key={item.link} item={item} />)}
+      <ul className="surface-card space-y-1.5 rounded-[var(--radius-card)] p-2 sm:p-2.5">
+        <li>
+          <a href={featured.link} target="_blank" rel="noopener noreferrer"
+            className="group block rounded-xl border border-line/70 bg-mist/60 p-4 transition-colors hover:bg-mist sm:p-5">
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-slate">
+              <span className="rounded-full bg-surface px-2.5 py-1 text-link ring-1 ring-line">{featured.source}</span>
+              <time dateTime={featured.date}>{day(featured.date)}</time>
+            </p>
+            <p className="mt-3 font-display text-base font-bold leading-snug text-ink group-hover:text-link sm:text-lg">{featured.title}</p>
+            <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-slate">{featured.summary}</p>
+            <span className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-link">
+              Read article <ExternalLink className="size-4" aria-hidden />
+              <span className="sr-only"> (opens the Church&apos;s site in a new tab)</span>
+            </span>
+          </a>
+        </li>
+        {stories.map((item) => <NewsRow key={item.link} item={item} />)}
       </ul>
     </section>
   );
