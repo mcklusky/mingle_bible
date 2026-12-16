@@ -148,6 +148,8 @@ OTP_MAX_ATTEMPTS = 5
 OTP_MAX_SENDS_PER_HOUR = 5
 # Pilot testing only: show login codes on screen instead of sending them (never for staff). Anyone who knows a phone can sign in as it.
 OTP_SHOW_CODE = os.environ.get("OTP_SHOW_CODE", "0") == "1"
+# Google sign-in: a Web OAuth client ID from Google Cloud. Empty = the Google button is hidden.
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
 
 # Outgoing SMS via mNotify BMS. Blank credentials disable delivery (except debug logging).
 MNOTIFY_API_KEY = os.environ.get("MNOTIFY_API_KEY", "")

@@ -453,3 +453,7 @@ A Scriptures section (Learn → Scriptures, `/scriptures`) holds the standard wo
 ## 072 — "Install the app" card
 
 The app was already installable (manifest + service worker) but only from the browser menu. A "Get the Mingle Bible app" card now shows on Home (people can hide it) and always on Profile. On Android Chrome, Edge and Samsung Internet the button opens the browser's own install prompt (`beforeinstallprompt`, caught as soon as the app loads). On iPhone and iPad, which have no prompt, it shows the three Safari "Add to Home Screen" steps. The card never shows once the app is installed or on browsers that can't install it. A Play Store listing would be a separate project.
+
+## 073 — Sign in with Google (2026-12-16)
+**Decision:** Add "Continue with Google" on the sign-in page for existing accounts whose saved email matches the Google email. New people still sign up with their phone, because the phone is the account key. The Google ID token is checked through Google's tokeninfo endpoint (no new library), and its `aud` must match `GOOGLE_CLIENT_ID`. Saved emails are proven by a code at sign-up and on change, so matching on them is safe.
+**Switch:** the button only shows when `GOOGLE_CLIENT_ID` is set on the server (`/api/auth/providers/`). Facebook and other providers are not built yet.

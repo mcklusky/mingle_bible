@@ -45,6 +45,8 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/auth/otp/request/", accounts.OTPRequestView.as_view()),
     path("api/auth/otp/verify/", accounts.OTPVerifyView.as_view()),
+    path("api/auth/providers/", accounts.auth_providers),
+    path("api/auth/google/", accounts.GoogleSignInView.as_view()),
     path("api/auth/refresh/", accounts.CookieTokenRefreshView.as_view()),
     path("api/auth/logout/", accounts.LogoutView.as_view()),
     path("api/me/", accounts.MeView.as_view()),

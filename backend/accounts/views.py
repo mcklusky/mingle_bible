@@ -7,7 +7,7 @@ from django.db.models import OuterRef, Q, Subquery
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes
 from rest_framework.generics import ListAPIView
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny
@@ -20,7 +20,7 @@ from common.images import replace_image
 from moderation.models import audit
 from notifications import triggers
 
-from . import callings, otp, qr
+from . import callings, google, otp, qr
 from .deletion import delete_account
 from .export import export_data
 from .models import Interest, MemberApproval, MemberConversion, NameChange, User, WardChange
@@ -140,14 +140,49 @@ class OTPVerifyView(APIView):
         user, created = User.objects.get_or_create(phone=phone, defaults={"email": code.email or None})
         if not user.is_active:
             return Response({"detail": "This account was deleted."}, status=status.HTTP_403_FORBIDDEN)
-        refresh = RefreshToken.for_user(user)
-        response = Response({
-            "access": str(refresh.access_token),
-            "is_new": created,
-            "user": MeSerializer(user).data,
-        })
-        _set_refresh_cookie(response, request, str(refresh))
-        return response
+        return _signed_in(request, user, created)
+
+
+def _signed_in(request, user, created=False):
+    refresh = RefreshToken.for_user(user)
+    response = Response({
+        "access": str(refresh.access_token),
+        "is_new": created,
+        "user": MeSerializer(user).data,
+    })
+    _set_refresh_cookie(response, request, str(refresh))
+    return response
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def auth_providers(request):
+    """Which extra sign-in buttons the login page shows (the Google client ID is public by design)."""
+    return Response({"google_client_id": settings.GOOGLE_CLIENT_ID})
+
+
+class GoogleSignInView(APIView):
+    """Sign in with Google for an existing account whose saved email matches the Google email.
+
+    New people still sign up with their phone (the phone is the account key); Google works from then on.
+    Saved emails are proven by a code at sign-up and on change, so matching on them is safe.
+    """
+    permission_classes = [AllowAny]
+    throttle_scope = "otp"
+
+    def post(self, request):
+        if not _same_app_origin(request):
+            return Response({"detail": "Invalid request origin."}, status=status.HTTP_403_FORBIDDEN)
+        try:
+            email = google.verified_email(str(request.data.get("credential", "")))
+        except google.GoogleError as e:
+            return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        user = User.objects.filter(email__iexact=email).first()
+        if user is None:
+            return Response({"detail": "No Mingle Bible account uses this Google email yet. Sign in with your phone number first, using the same email, and Google will work next time."}, status=status.HTTP_404_NOT_FOUND)
+        if not user.is_active:
+            return Response({"detail": "This account was deleted."}, status=status.HTTP_403_FORBIDDEN)
+        return _signed_in(request, user)
 
 
 class MeView(APIView):

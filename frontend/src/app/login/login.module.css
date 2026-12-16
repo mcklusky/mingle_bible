@@ -70,6 +70,7 @@
 }
 
 .tagline {
+  margin-bottom: 0;
   margin-top: 0.75rem;
   color: rgb(255 255 255 / 70%);
   font-size: 0.8rem;
@@ -145,4 +146,30 @@
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
+}
+
+/* Brand mark in a glowing ring, like an avatar. */
+.badge {
+  position: relative;
+  margin-top: 1.25rem;
+  padding: 0.35rem;
+  border-radius: 999px;
+  background: conic-gradient(from 210deg, var(--color-orange), #5b7cff, rgb(255 255 255 / 30%), var(--color-orange));
+  box-shadow: 0 0 40px rgb(91 124 255 / 35%), 0 0 22px rgb(255 106 0 / 25%);
+}
+
+.badge img {
+  display: block;
+  border: 3px solid #0b1f55;
+}
+
+.badgeDot {
+  position: absolute;
+  right: 0.3rem;
+  bottom: 0.3rem;
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 2px solid #0b1f55;
+  border-radius: 999px;
+  background: var(--color-orange);
 }
