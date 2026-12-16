@@ -11,6 +11,7 @@ from community.groups import GroupViewSet
 from community.views import CommentDetail, PostViewSet
 from events.views import EventReportList, EventViewSet
 from faith import family, views as faith
+from scriptures import views as scriptures
 from growth import belonging
 from org.analytics import Analytics
 from assist.views import StudyHelper
@@ -121,6 +122,9 @@ urlpatterns = [
     path("api/badges/", hub.Badges.as_view()),
     path("api/leader/dashboard/", hub.LeaderDashboard.as_view()),
     path("api/study-helper/", StudyHelper.as_view()),
+    path("api/scriptures/", scriptures.Library.as_view()),
+    path("api/scriptures/search/", scriptures.Search.as_view()),
+    path("api/scriptures/<int:book>/<int:chapter>/", scriptures.Chapter.as_view()),
     path("api/pathway/", belonging.MyPathway.as_view()),
     path("api/newcomers/", belonging.Newcomers.as_view()),
     path("api/newcomers/<uuid:pk>/", belonging.Newcomers.as_view()),

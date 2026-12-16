@@ -48,6 +48,7 @@ SECTIONS = [
         ("learning.quiz", "Quizzes", "quiz"),
         ("learning.attempt", "Quiz attempts", "fact_check"),
         ("learning.certificate", "Certificates", "workspace_premium"),
+        ("scriptures.book", "Scriptures", "menu_book"),
     ]),
     ("Faith & service", [
         ("faith.servicehours", "Service hours", "volunteer_activism"),

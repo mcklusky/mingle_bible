@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "growth",
     "sms_access",
     "assist",
+    "scriptures",
 ]
 
 MIDDLEWARE = [

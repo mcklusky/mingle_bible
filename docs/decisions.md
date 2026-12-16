@@ -441,3 +441,7 @@ Members pick a calling at sign-up (required; "No calling right now" is the first
 ## 069 — The community guidelines are an agreement at sign-up
 
 The first sign-up screen shows the guidelines in full as "Our community agreement", with its own "I agree" box, separate from the terms and privacy box. The server refuses sign-up without it and records `guidelines_accepted_at`. The list lives in `frontend/src/lib/guidelines.ts` and is also what /guidelines shows, so the two never drift apart.
+
+## 070 — Scriptures in the app
+
+A Scriptures section (Learn → Scriptures, `/scriptures`) holds the standard works: the Bible (KJV), Book of Mormon, Doctrine and Covenants and Pearl of Great Price, 87 books and 41,995 verses. The verse text comes from the open bcbooks/scriptures-json data set, which leaves out footnotes, chapter summaries and introductions. It is packed in `backend/scriptures/data/standard_works.json.gz` and loaded with `manage.py load_scriptures` (safe to run again). Readers load one chapter at a time to keep data use low. Search takes a reference ("Alma 32:21", "D&C 4") or words, matching verses that contain all of them. The owner will seek the Church's approval for the text before public launch.

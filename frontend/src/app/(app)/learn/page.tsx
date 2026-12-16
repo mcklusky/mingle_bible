@@ -34,6 +34,9 @@ export default function LearnPage() {
       <Link href="/study" className="flex min-h-11 items-center justify-between rounded-[var(--radius-card)] bg-navy px-4 py-3 font-semibold text-white">
         Come Follow Me, devotionals and spotlights <span aria-hidden>→</span>
       </Link>
+      <Link href="/scriptures" className="flex min-h-11 items-center justify-between rounded-[var(--radius-card)] bg-surface px-4 py-3 font-semibold ring-1 ring-line hover:ring-slate/40">
+        <span className="flex items-center gap-2"><BookOpen className="size-5 text-orange-deep" aria-hidden /> Scriptures</span> <span aria-hidden>→</span>
+      </Link>
 
       {!!rota.data?.length && (
         <Card className="space-y-2">
