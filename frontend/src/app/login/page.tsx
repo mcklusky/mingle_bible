@@ -19,6 +19,8 @@ export default function LoginPage() {
   // Pilot: codes go by email until SMS is live. The API asks for an email only when it needs one.
   const [email, setEmail] = useState("");
   const [askEmail, setAskEmail] = useState(false);
+  // Sign-up and sign-in are the same phone + code flow; sign-up just asks for the email up front.
+  const [signUp, setSignUp] = useState(false);
   const [emailError, setEmailError] = useState<string>();
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [sentLabel, setSentLabel] = useState("");
@@ -122,32 +124,41 @@ export default function LoginPage() {
         <section className={styles.card}>
           <div className="flex flex-col items-center text-center">
             <Logo onDark width={124} height={54} priority />
-            <p className={styles.tagline}>Welcome back</p>
+            <p className={styles.tagline}>{signUp ? "Welcome" : "Welcome back"}</p>
             <div className={styles.badge} aria-hidden="true">
               {/* eslint-disable-next-line @next/next/no-img-element -- tiny static icon */}
               <img src="/icon-192.png" alt="" width={64} height={64} className="size-16 rounded-full" />
               <span className={styles.badgeDot} />
             </div>
-            <h1 className="mt-4 font-display text-[1.9rem] font-extrabold leading-tight tracking-[-0.03em]">Sign in</h1>
-            <p className="mt-1 text-[15px] text-slate">{sentTo === null ? "Enter your phone number to continue" : "Enter the 6-digit code we sent you"}</p>
+            <h1 className="mt-4 font-display text-[1.9rem] font-extrabold leading-tight tracking-[-0.03em]">{signUp ? "Create your account" : "Sign in"}</h1>
+            <p className="mt-1 text-[15px] text-slate">{sentTo !== null ? "Enter the 6-digit code we sent you" : signUp ? "It takes a minute. No password needed." : "Enter your phone number to continue"}</p>
           </div>
 
         <div className="mt-7">
           {sentTo === null ? (
             <form onSubmit={requestCode} className="space-y-4" noValidate>
+              <div role="tablist" aria-label="Sign in or create an account" className="grid grid-cols-2 gap-1 rounded-2xl border border-line bg-mist p-1">
+                {[false, true].map((mode) => (
+                  <button key={String(mode)} type="button" role="tab" aria-selected={signUp === mode}
+                    onClick={() => { setSignUp(mode); setAskEmail(false); setError(undefined); setEmailError(undefined); }}
+                    className={`min-h-11 rounded-xl text-sm font-bold ${signUp === mode ? "bg-orange text-on-accent shadow-sm" : "text-slate hover:text-ink"}`}>
+                    {mode ? "Create account" : "Sign in"}
+                  </button>
+                ))}
+              </div>
               <Field label="Phone number" error={error} hint="We'll send you a 6-digit code.">
                 {(id, desc) => (
                   <IconInput icon={<Phone />}>
                   <input
                     id={id} aria-describedby={desc} aria-invalid={!!error}
                     className={`${inputClass} pl-11`} type="tel" inputMode="tel" autoComplete="tel"
-                    placeholder="024 123 4567" value={phone} onChange={(e) => { setPhone(e.target.value); setAskEmail(false); setEmail(""); }} required
+                    placeholder="024 123 4567" value={phone} onChange={(e) => { setPhone(e.target.value); setAskEmail(false); if (!signUp) setEmail(""); }} required
                   />
                   </IconInput>
                 )}
               </Field>
-              {askEmail && (
-                <Field label="Email" error={emailError} hint="New here? Enter the email where you’d like to receive your sign-in code.">
+              {(signUp || askEmail) && (
+                <Field label="Email" error={emailError} hint="We’ll send your sign-in code here.">
                   {(id, desc) => (
                     <IconInput icon={<Mail />}>
                     <input
@@ -159,9 +170,14 @@ export default function LoginPage() {
                   )}
                 </Field>
               )}
-              <Button type="submit" variant="accent" full busy={busy} disabled={phone.replace(/\D/g, "").length < 9 || (askEmail && !email.includes("@"))}>Send code <ArrowRight className="size-5" aria-hidden /></Button>
-              <GoogleButton onCredential={googleSignIn} />
-              <p className="text-center text-sm text-slate">New here? Enter your phone number above and we&apos;ll set up your account.</p>
+              <Button type="submit" variant="accent" full busy={busy} disabled={phone.replace(/\D/g, "").length < 9 || ((signUp || askEmail) && !email.includes("@"))}>{signUp ? "Create account" : "Send code"} <ArrowRight className="size-5" aria-hidden /></Button>
+              {!signUp && <GoogleButton onCredential={googleSignIn} />}
+              <p className="text-center text-sm text-slate">
+                {signUp ? "Already have an account? " : "New to Mingle Bible? "}
+                <button type="button" className="min-h-11 font-bold text-orange-deep underline-offset-4 hover:underline" onClick={() => { setSignUp(!signUp); setAskEmail(false); setError(undefined); setEmailError(undefined); }}>
+                  {signUp ? "Sign in" : "Create an account"}
+                </button>
+              </p>
             </form>
           ) : (
             <form onSubmit={verify} className="space-y-4" noValidate>
