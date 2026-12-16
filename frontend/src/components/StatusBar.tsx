@@ -1,7 +1,7 @@
 "use client";
 
 import { Flag, ImagePlus, MessageCircle, Plus, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { CommentsDrawer } from "@/components/CommentsDrawer";
 import { ReportForm } from "@/components/Feed";
@@ -16,13 +16,31 @@ const BACKGROUNDS = ["#0a2463", "#ff6a00", "#1f7a5c", "#6b3fa0", "#b04a00", "#16
 const SEEN_KEY = "mb.status.seen";
 const SECONDS = 5;
 
-function seenIds(): Set<string> {
-  try { return new Set(JSON.parse(localStorage.getItem(SEEN_KEY) || "[]")); } catch { return new Set(); }
+function readSeenSnapshot(): string {
+  try { return localStorage.getItem(SEEN_KEY) || "[]"; } catch { return "[]"; }
+}
+function parseSeenSnapshot(snapshot: string): Set<string> {
+  try {
+    const value: unknown = JSON.parse(snapshot);
+    return new Set(Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : []);
+  } catch { return new Set(); }
+}
+function subscribeToSeen(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener("mb-status-seen", callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener("mb-status-seen", callback);
+  };
 }
 function markSeen(id: string) {
-  const ids = seenIds();
+  let ids: Set<string>;
+  try { ids = new Set(JSON.parse(localStorage.getItem(SEEN_KEY) || "[]")); } catch { ids = new Set(); }
   ids.add(id);
-  try { localStorage.setItem(SEEN_KEY, JSON.stringify([...ids].slice(-300))); } catch {}
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify([...ids].slice(-300)));
+    window.dispatchEvent(new Event("mb-status-seen"));
+  } catch {}
 }
 const ago = (iso: string) => {
   const h = Math.floor((Date.now() - new Date(iso).getTime()) / 3_600_000);
@@ -35,12 +53,13 @@ export function StatusBar() {
   const list = useLoad<StatusGroup[]>("statuses", () => api("/api/statuses/"));
   const [viewing, setViewing] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
-  const [, rerender] = useState(0);
+  const seenSnapshot = useSyncExternalStore(subscribeToSeen, readSeenSnapshot, () => "[]");
+  const seen = parseSeenSnapshot(seenSnapshot);
   if (!me) return null;
   const groups = list.data ?? [];
   const canPost = me.status === "active" || me.status === "limited";
   const mineIndex = groups.findIndex((g) => g.author.id === me.id);
-  const seen = seenIds();
+  const myUnseen = mineIndex >= 0 && groups[mineIndex].items.some((item) => !seen.has(item.id));
   if (!canPost && groups.length === 0) return null;
 
   return (
@@ -50,11 +69,11 @@ export function StatusBar() {
           <li className="shrink-0">
             <div className="relative w-[68px]">
               <button type="button" onClick={() => (mineIndex >= 0 ? setViewing(mineIndex) : setAdding(true))}
-                className={`block rounded-full p-[3px] ${mineIndex >= 0 ? "bg-gradient-to-tr from-orange to-navy-soft" : "bg-line"}`}
-                aria-label={mineIndex >= 0 ? "View my status" : "Add a status"}>
+                className={`block rounded-full p-[3px] ${myUnseen ? "bg-orange" : "bg-line"}`}
+                aria-label="My status">
                 <span className="block rounded-full bg-canvas p-[2px]"><Avatar name={me.display_name || me.first_name} photo={me.photo} size={56} /></span>
               </button>
-              <button type="button" onClick={() => setAdding(true)} aria-label="Add a status"
+              <button type="button" onClick={() => setAdding(true)} aria-label="Add to your status"
                 className="absolute bottom-4 right-0 grid size-6 place-items-center rounded-full border-2 border-canvas bg-orange text-on-accent">
                 <Plus className="size-3.5" strokeWidth={3} aria-hidden />
               </button>
@@ -68,7 +87,7 @@ export function StatusBar() {
           return (
             <li key={g.author.id} className="w-[68px] shrink-0">
               <button type="button" onClick={() => setViewing(i)} aria-label={`View ${g.author.display_name}'s status${unseen ? " (new)" : ""}`}
-                className={`block rounded-full p-[3px] ${unseen ? "bg-gradient-to-tr from-orange to-navy-soft" : "bg-line"}`}>
+                className={`block rounded-full p-[3px] ${unseen ? "bg-orange" : "bg-line"}`}>
                 <span className="block rounded-full bg-canvas p-[2px]"><Avatar name={g.author.display_name} photo={g.author.photo} size={56} /></span>
               </button>
               <p className="mt-1 truncate text-center text-xs text-slate">{g.author.display_name.split(" ")[0]}</p>
@@ -78,7 +97,7 @@ export function StatusBar() {
       </ul>
       {viewing !== null && groups[viewing] && (
         <Viewer groups={groups} start={viewing} myId={me.id}
-          onClose={() => { setViewing(null); rerender((n) => n + 1); }} onChanged={list.reload} />
+          onClose={() => setViewing(null)} onChanged={list.reload} />
       )}
       {adding && <AddStatus onClose={() => setAdding(false)} onPosted={() => { setAdding(false); list.reload(); }} />}
     </section>
