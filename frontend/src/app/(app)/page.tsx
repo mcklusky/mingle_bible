@@ -9,6 +9,7 @@ import { FeaturedEvents } from "@/components/FeaturedEvents";
 import { InstallApp } from "@/components/InstallApp";
 import { Feed } from "@/components/Feed";
 import { Birthdays } from "@/components/Birthdays";
+import { ChurchNewsCard } from "@/components/ChurchNews";
 import { PathwayCard } from "@/components/Pathway";
 import { PeopleYouMayKnow } from "@/components/PeopleYouMayKnow";
 import { useAuth } from "@/components/Providers";
@@ -87,6 +88,7 @@ export default function HomePage() {
 
       <FeaturedEvents exclude={mine[0]?.id} className="lg:hidden" />
       {member && <PathwayCard />}
+      <ChurchNewsCard />
       {hasLeaderTools(me) && <LinkButton variant="secondary" href="/leader" full className="md:hidden"><ShieldCheck className="size-5" aria-hidden /> {t("leaderTools")}</LinkButton>}
 
       <HomeFeed me={me} />

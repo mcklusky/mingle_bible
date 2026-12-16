@@ -4,6 +4,7 @@ from django.contrib import admin
 from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
+from common.church_news import church_news
 from common.health import health
 
 from accounts import views as accounts
@@ -76,6 +77,7 @@ urlpatterns = [
     path("api/org/gathering-places/", org.GatheringPlaceList.as_view()),
     path("api/comments/<uuid:comment_id>/", CommentDetail.as_view()),
     path("api/health/", health),
+    path("api/church-news/", church_news),
     path("api/ussd/shared/<str:token>/", SharedUSSD.as_view()),
     path("api/sms/inbound/esms/", InboundSMS.as_view()),
     path("api/feedback/", moderation.FeedbackCreate.as_view()),

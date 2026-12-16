@@ -457,3 +457,6 @@ The app was already installable (manifest + service worker) but only from the br
 ## 073 — Sign in with Google (2026-12-16)
 **Decision:** Add "Continue with Google" on the sign-in page for existing accounts whose saved email matches the Google email. New people still sign up with their phone, because the phone is the account key. The Google ID token is checked through Google's tokeninfo endpoint (no new library), and its `aud` must match `GOOGLE_CLIENT_ID`. Saved emails are proven by a code at sign-up and on change, so matching on them is safe.
 **Switch:** the button only shows when `GOOGLE_CLIENT_ID` is set on the server (`/api/auth/providers/`). Facebook and other providers are not built yet.
+
+## 074 — Church news from the official Newsroom feeds (2026-12-16)
+**Decision:** `/api/church-news/` reads the Church's public RSS feeds (Africa: news-gh.churchofjesuschrist.org/rss, worldwide: newsroom.churchofjesuschrist.org/rss), merges them newest first, and caches the result for 30 minutes for everyone. Only the headline, date, a short plain-text summary and a link back are shown; the full article opens on the Church's site. Links must be on churchofjesuschrist.org, and no feed HTML is ever rendered. Shown as "Church news" on Home (latest 3) and at `/news`, and saved on the phone for offline viewing.
