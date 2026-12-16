@@ -59,10 +59,13 @@ class PostSerializer(serializers.ModelSerializer):
 class CommentSerializer(serializers.ModelSerializer):
     author = AuthorSerializer(read_only=True)
     text = serializers.CharField(max_length=1000)
+    parent = serializers.UUIDField(source="parent_id", required=False, allow_null=True)
+    like_count = serializers.IntegerField(read_only=True, default=0)
+    liked = serializers.BooleanField(read_only=True, default=False)
 
     class Meta:
         model = Comment
-        fields = ["id", "post", "author", "text", "created_at"]
+        fields = ["id", "post", "author", "text", "parent", "like_count", "liked", "created_at"]
         read_only_fields = ["post"]
 
     def validate_text(self, value):

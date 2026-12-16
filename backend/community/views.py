@@ -1,7 +1,7 @@
 import uuid
 
 from django.db import transaction
-from django.db.models import Count, OuterRef, Prefetch, Q, Subquery
+from django.db.models import Count, Exists, OuterRef, Prefetch, Q, Subquery
 from django.shortcuts import get_object_or_404
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
@@ -17,7 +17,7 @@ from moderation.models import audit
 from notifications import triggers
 
 from . import rules
-from .models import Comment, ContentStatus, Post, PostImage, Reaction
+from .models import Comment, CommentLike, ContentStatus, Post, PostImage, Reaction
 from .serializers import CommentSerializer, PinSerializer, PostSerializer, ReactionSerializer
 
 
@@ -27,7 +27,7 @@ class NewestFirst(CursorPagination):
 
 
 class OldestFirst(CursorPagination):
-    page_size = 50
+    page_size = 200  # replies are grouped under their comment on the page, so keep a thread together
     ordering = "created_at"
 
 
@@ -57,14 +57,15 @@ class PostViewSet(mixins.CreateModelMixin, mixins.DestroyModelMixin, viewsets.Re
 
     def get_queryset(self):
         user = self.request.user
-        visible_comments = Q(comments__status=ContentStatus.VISIBLE)
+        # replies under a hidden or deleted comment don't count (they aren't shown)
+        visible_comments = Q(comments__status=ContentStatus.VISIBLE) & (Q(comments__parent=None) | Q(comments__parent__status=ContentStatus.VISIBLE))
         counts = {f"n_{t}": Count("reactions", filter=Q(reactions__type=t), distinct=True) for t in Reaction.Type.values}
         return (
             rules.visible_posts(user)
             .select_related("author")
             .prefetch_related("images", Prefetch(  # newest two comments, for the preview under each post
                 "comments",
-                queryset=Comment.objects.filter(status=ContentStatus.VISIBLE).select_related("author").order_by("-created_at")[:2],
+                queryset=Comment.objects.filter(status=ContentStatus.VISIBLE, parent=None).select_related("author").order_by("-created_at")[:2],
                 to_attr="latest_comments",
             ))
             .annotate(
@@ -148,7 +149,10 @@ class PostViewSet(mixins.CreateModelMixin, mixins.DestroyModelMixin, viewsets.Re
     def comments(self, request, pk=None):
         post = self.get_object()
         if request.method == "GET":
-            qs = post.comments.filter(status=ContentStatus.VISIBLE).select_related("author")
+            visible = post.comments.filter(status=ContentStatus.VISIBLE)
+            qs = (visible.filter(Q(parent=None) | Q(parent__in=visible.values("id"))).select_related("author")
+                  .annotate(like_count=Count("likes", distinct=True),
+                            liked=Exists(CommentLike.objects.filter(comment=OuterRef("pk"), user=request.user))))
             paginator = OldestFirst()
             page = paginator.paginate_queryset(qs, request, view=self)
             return paginator.get_paginated_response(CommentSerializer(page, many=True, context={"request": request}).data)
@@ -157,8 +161,15 @@ class PostViewSet(mixins.CreateModelMixin, mixins.DestroyModelMixin, viewsets.Re
             raise PermissionDenied("Comments open once this post is approved.")
         s = CommentSerializer(data=request.data, context={"request": request})
         s.is_valid(raise_exception=True)
-        triggers.new_comment(s.save(post=post, author=request.user))
-        return Response(s.data, status=status.HTTP_201_CREATED)
+        parent = None
+        if s.validated_data.get("parent_id"):
+            parent = post.comments.filter(pk=s.validated_data["parent_id"], status=ContentStatus.VISIBLE).first()
+            if parent is None:
+                raise ValidationError({"parent": "That comment isn't there any more."})
+            parent = parent.parent or parent
+        comment = Comment.objects.create(post=post, author=request.user, text=s.validated_data["text"], parent=parent)
+        triggers.new_comment(comment)
+        return Response(CommentSerializer(comment, context={"request": request}).data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["put", "delete"])
     def reaction(self, request, pk=None):
@@ -174,10 +185,27 @@ class PostViewSet(mixins.CreateModelMixin, mixins.DestroyModelMixin, viewsets.Re
 
 
 class CommentDetail(APIView):
+    """DELETE /api/comments/<id>/ my own.  PUT/DELETE /api/comments/<id>/like/ (see CommentLikeView)."""
+
     permission_classes = [IsAuthenticated, IsOnboarded]
 
     def delete(self, request, comment_id):
         comment = get_object_or_404(Comment, pk=comment_id, author=request.user, status=ContentStatus.VISIBLE)
         comment.status = ContentStatus.DELETED
         comment.save(update_fields=["status", "updated_at"])
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class CommentLikeView(APIView):
+    permission_classes = [IsAuthenticated, IsOnboarded]
+
+    def put(self, request, comment_id):
+        require_interaction(request.user)
+        comment = get_object_or_404(Comment, pk=comment_id, status=ContentStatus.VISIBLE,
+                                    post__in=rules.visible_posts(request.user).values("id"))
+        CommentLike.objects.get_or_create(comment=comment, user=request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    def delete(self, request, comment_id):
+        CommentLike.objects.filter(comment_id=comment_id, user=request.user).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)

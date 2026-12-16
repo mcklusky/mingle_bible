@@ -54,12 +54,22 @@ class PostImage(TimeStamped):
 
 class Comment(TimeStamped):
     post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="comments")
+    # One level of replies: a reply to a reply hangs off the same top-level comment.
+    parent = models.ForeignKey("self", on_delete=models.CASCADE, null=True, blank=True, related_name="replies")
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="comments")
     text = models.TextField()
     status = models.CharField(max_length=20, choices=ContentStatus.choices, default=ContentStatus.VISIBLE)
 
     class Meta:
         ordering = ["created_at"]
+
+
+class CommentLike(TimeStamped):
+    comment = models.ForeignKey(Comment, on_delete=models.CASCADE, related_name="likes")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["comment", "user"], name="one_like_per_comment_user")]
 
 
 class Reaction(TimeStamped):

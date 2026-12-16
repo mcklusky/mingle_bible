@@ -109,10 +109,11 @@ def announcement(post):
 
 
 def new_comment(comment):
+    """A reply tells the person replied to; a new comment tells the post's author."""
     post = comment.post
-    if post.author_id != comment.author_id and post.author.status in REACHABLE:
-        notify([post.author], T.COMMENT, f"{comment.author.display_name} commented on your post",
-               comment.text[:140], f"/posts/{post.id}")
+    target, what = (comment.parent.author, "replied to your comment") if comment.parent else (post.author, "commented on your post")
+    if target.pk != comment.author_id and target.status in REACHABLE:
+        notify([target], T.COMMENT, f"{comment.author.display_name} {what}", comment.text[:140], f"/posts/{post.id}")
 
 
 def new_reel_comment(comment):

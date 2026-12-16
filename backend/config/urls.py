@@ -11,7 +11,7 @@ from accounts import views as accounts
 from community.groups import GroupViewSet
 from community.reels import ReelCommentDetail, ReelCommentLikeView, ReelComments, ReelDetail, ReelLikeView, ReelList
 from community.statuses import StatusDetail, StatusList
-from community.views import CommentDetail, PostViewSet
+from community.views import CommentDetail, CommentLikeView, PostViewSet
 from events.views import EventReportList, EventViewSet
 from faith import family, views as faith
 from scriptures import views as scriptures
@@ -78,6 +78,7 @@ urlpatterns = [
     path("api/org/wards/", org.WardList.as_view()),
     path("api/org/gathering-places/", org.GatheringPlaceList.as_view()),
     path("api/comments/<uuid:comment_id>/", CommentDetail.as_view()),
+    path("api/comments/<uuid:comment_id>/like/", CommentLikeView.as_view()),
     path("api/health/", health),
     path("api/church-news/", church_news),
     path("api/statuses/", StatusList.as_view()),

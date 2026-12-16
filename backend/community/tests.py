@@ -238,3 +238,28 @@ class BirthdayTests(EventFixture):
         self.assertEqual(self.client_for(self.m_b1).post(f"/api/birthdays/{self.m_a1.id}/wish/").status_code, 404)
         Block.objects.create(blocker=self.m_a1, blocked=self.m_a2)
         self.assertEqual(self.client_for(self.m_a2).get("/api/birthdays/").json()["today"], [])
+
+
+class CommentReplyLikeTests(FeedFixture):
+    def test_replies_and_likes_on_post_comments(self):
+        from notifications.models import Notification
+
+        pid = self.post(self.m_a1).json()["id"]
+        c = lambda u, **kw: self.client_for(u).post(f"/api/posts/{pid}/comments/", {"text": "Nice", **kw}, format="json")
+        top = c(self.m_a2).json()["id"]
+        reply = c(self.friend, parent=top).json()
+        self.assertEqual(reply["parent"], top)
+        self.assertEqual(c(self.m_a1, parent=reply["id"]).json()["parent"], top)  # one level deep
+        self.assertTrue(Notification.objects.filter(user=self.m_a2, title__contains="replied to your comment").exists())
+        self.assertEqual(c(self.m_a1, parent=str(Post.objects.get(pk=pid).pk)).status_code, 400)  # not a comment
+
+        self.assertEqual(self.client_for(self.friend).put(f"/api/comments/{top}/like/").status_code, 204)
+        self.client_for(self.friend).put(f"/api/comments/{top}/like/")
+        rows = {r["id"]: r for r in self.client_for(self.friend).get(f"/api/posts/{pid}/comments/").json()["results"]}
+        self.assertEqual((rows[top]["like_count"], rows[top]["liked"], len(rows)), (1, True, 3))
+        preview = self.feed(self.friend).json()["results"][0]
+        self.assertEqual(([x["id"] for x in preview["latest_comments"]], preview["comment_count"]), ([top], 3))
+
+        self.client_for(self.m_a2).delete(f"/api/comments/{top}/")
+        self.assertEqual(self.client_for(self.friend).get(f"/api/posts/{pid}/comments/").json()["results"], [])
+        self.assertEqual(self.feed(self.friend).json()["results"][0]["comment_count"], 0)

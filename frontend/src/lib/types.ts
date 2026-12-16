@@ -101,7 +101,7 @@ export type Post = {
 
 export type FeedPage = Page<Post> & { pinned?: Post[] };
 
-export type Comment = { id: UUID; post: UUID; author: Author; text: string; created_at: string };
+export type Comment = { id: UUID; post: UUID; author: Author; text: string; parent?: UUID | null; like_count?: number; liked?: boolean; created_at: string };
 
 export type Group = {
   id: UUID;
