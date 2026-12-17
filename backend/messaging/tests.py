@@ -308,6 +308,37 @@ class CallTests(MessagingFixture):
         Block.objects.create(blocker=self.m_a2, blocked=self.m_a1)
         self.assertEqual(self.start(self.m_a1, self.m_a2).status_code, 404)
 
+    def test_call_ends_when_one_side_goes_quiet(self):
+        from datetime import timedelta
+
+        from .models import Call
+
+        self.connect(self.m_a1, self.m_a2)
+        cid = self.start(self.m_a1, self.m_a2).json()["id"]
+        self.client_for(self.m_a2).post(f"/api/calls/{cid}/answer/", {"answer": self.OFFER}, format="json")
+        self.assertEqual(self.client_for(self.m_a1).get(f"/api/calls/{cid}/").json()["state"], "active")
+        # The callee's app closed: no check-ins for a minute. The caller's next check ends the call,
+        # and the callee can be called again.
+        Call.objects.filter(pk=cid).update(callee_seen=timezone.now() - timedelta(minutes=1))
+        self.assertEqual(self.client_for(self.m_a1).get(f"/api/calls/{cid}/").json()["state"], "ended")
+        self.assertEqual(self.start(self.m_a1, self.m_a2).status_code, 201)
+
+    def test_recording_notice(self):
+        self.connect(self.m_a1, self.m_a2)
+        cid = self.start(self.m_a1, self.m_a2).json()["id"]
+        rec = f"/api/calls/{cid}/recording/"
+        self.assertEqual(self.client_for(self.m_a1).post(rec, {"on": True}, format="json").status_code, 400)  # not connected yet
+        self.client_for(self.m_a2).post(f"/api/calls/{cid}/answer/", {"answer": self.OFFER}, format="json")
+        self.assertEqual(self.client_for(self.m_a1).post(rec, {"on": True}, format="json").status_code, 200)
+        # The other person is told who is recording, and can't take over or switch it off for them.
+        self.assertEqual(self.client_for(self.m_a2).get(f"/api/calls/{cid}/").json()["recording_by"]["id"], str(self.m_a1.id))
+        self.assertEqual(self.client_for(self.m_a2).post(rec, {"on": True}, format="json").status_code, 400)
+        self.client_for(self.m_a2).post(rec, {"on": False}, format="json")
+        self.assertIsNotNone(self.client_for(self.m_a2).get(f"/api/calls/{cid}/").json()["recording_by"])
+        self.client_for(self.m_a1).post(rec, {"on": False}, format="json")
+        self.assertIsNone(self.client_for(self.m_a2).get(f"/api/calls/{cid}/").json()["recording_by"])
+        self.assertEqual(self.client_for(self.friend).post(rec, {"on": True}, format="json").status_code, 404)
+
     def test_turn_credentials(self):
         with override_settings(TURN_HOST="turn.example", TURN_SECRET="s3cret"):
             servers = self.client_for(self.m_a1).get("/api/calls/ice/").json()["ice_servers"]

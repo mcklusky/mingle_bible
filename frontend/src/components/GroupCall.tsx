@@ -1,15 +1,15 @@
 "use client";
 
-import { Mic, MicOff, Phone, PhoneOff, ScreenShare, ScreenShareOff, Video, VideoOff, Volume1, Volume2 } from "lucide-react";
+import { CircleDot, Mic, MicOff, Phone, PhoneOff, ScreenShare, ScreenShareOff, Square, Video, VideoOff, Volume1, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { addVideoLane, canShareScreen, fitVideo, onRemoteTracks, openVideoLane, sendVideo, useSpeakerBoost } from "@/components/Calls";
+import { addVideoLane, canRecord, canShareScreen, recordCall, fitVideo, onRemoteTracks, openVideoLane, sendVideo, useSpeakerBoost } from "@/components/Calls";
 import { Avatar, Button, Notice } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 
 type Person = { id: string; display_name: string; photo: string | null };
 type LiveCall = { id: string; video: boolean; people: Person[]; joined: boolean; full: boolean };
-type Poll = { ended: boolean; people: Person[]; signals: { from: string; kind: "offer" | "answer"; sdp: string }[] };
+type Poll = { ended: boolean; people: Person[]; recording_by: Person | null; signals: { from: string; kind: "offer" | "answer"; sdp: string }[] };
 
 function gathered(pc: RTCPeerConnection) {
   return new Promise<void>((done) => {
@@ -44,6 +44,8 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
   const mine = useRef<MediaStream>(undefined);
   const screen = useRef<MediaStreamTrack>(undefined);
   const [sharing, setSharing] = useState(false);
+  const [recordingBy, setRecordingBy] = useState<Person | null>(null);
+  const recStop = useRef<() => Promise<void>>(undefined);
 
   const check = useCallback(async () => {
     try { setLive((await api<{ call: LiveCall | null }>(`/api/groups/${groupId}/call/`)).call); } catch { /* keep the last answer */ }
@@ -80,6 +82,9 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
     peers.current.clear();
     mine.current?.getTracks().forEach((t) => t.stop());
     mine.current = undefined;
+    void recStop.current?.(); // leaving while recording still saves the file
+    recStop.current = undefined;
+    setRecordingBy(null);
     screen.current?.stop();
     screen.current = undefined;
     setSharing(false);
@@ -126,6 +131,7 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
         if (stopped) return;
         if (p.ended) return finish(undefined, "The call has ended.");
         setPeople(p.people);
+        setRecordingBy(p.recording_by);
         const ids = new Set(p.people.map((x) => x.id));
         [...peers.current.keys()].filter((id) => !ids.has(id)).forEach(drop);
         for (const s of p.signals) {
@@ -157,6 +163,27 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
   useEffect(() => () => { if (mine.current) leaveRef.current(callIdRef.current); }, []);
 
   useSpeakerBoost(speaker, Object.values(streams));
+
+  async function toggleRecording() {
+    if (!inCall) return;
+    const url = `/api/group-calls/${inCall.id}/recording/`;
+    if (recStop.current) {
+      const stop = recStop.current;
+      recStop.current = undefined;
+      setRecordingBy(null);
+      await api(url, { body: { on: false } }).catch(() => {});
+      await stop();
+      return;
+    }
+    try {
+      await api(url, { body: { on: true } });
+      // shortcut: group recordings keep everyone's voices but no video (no grid compositing yet).
+      recStop.current = recordCall([local, ...Object.values(streams)]);
+      setRecordingBy(me);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Couldn't start recording.");
+    }
+  }
 
   async function shareScreen() {
     if (screen.current) return stopShare();
@@ -212,6 +239,12 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
         <div role="dialog" aria-modal="true" aria-label="Group call" className="fixed inset-0 z-[100] flex flex-col bg-navy px-3 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-4 text-white">
           <p className="pb-3 text-center text-sm text-white/80" aria-live="polite">
             {people.length <= 1 ? "Waiting for others to join…" : `${people.length} people in the call`}
+            {recordingBy && (
+              <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 font-semibold text-white" role="status">
+                <span className="size-1.5 animate-pulse rounded-full bg-white" aria-hidden />
+                {recordingBy.id === me.id ? "You're recording (voices only)" : `${recordingBy.display_name} is recording`}
+              </span>
+            )}
             {sharing && <span className="ml-2 rounded-full bg-orange px-2 py-0.5 font-semibold text-on-accent">You&apos;re sharing your screen</span>}
           </p>
           <ul className={`grid flex-1 auto-rows-fr gap-2 ${people.length > 2 ? "grid-cols-2" : "grid-cols-1"}`} aria-label="People in the call">
@@ -248,6 +281,13 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
                 <button type="button" onClick={() => toggle("video")} aria-pressed={camOff} aria-label="Camera off"
                   className={`${round} ${camOff ? "bg-white text-navy" : "bg-white/20"}`}>{camOff ? <VideoOff className="size-6" aria-hidden /> : <Video className="size-6" aria-hidden />}</button>
                 <span aria-hidden>Camera</span>
+              </span>
+            )}
+            {canRecord() && (!recordingBy || recordingBy.id === me.id) && (
+              <span className={label}>
+                <button type="button" onClick={toggleRecording} aria-pressed={!!recordingBy} aria-label="Record call"
+                  className={`${round} ${recordingBy ? "bg-white text-red-600" : "bg-white/20"}`}>{recordingBy ? <Square className="size-6" aria-hidden /> : <CircleDot className="size-6" aria-hidden />}</button>
+                <span aria-hidden>{recordingBy ? "Stop rec" : "Record"}</span>
               </span>
             )}
             {canShareScreen() && (

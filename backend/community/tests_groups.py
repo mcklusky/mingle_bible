@@ -217,3 +217,17 @@ class GroupCallTests(GroupFixture):
         r = self.client_for(self.gp_admin).post(f"/api/groups/{g.id}/call/", {}, format="json")
         self.assertEqual(r.status_code, 400)
         self.assertIn("full", r.json()["detail"])
+
+    def test_recording_notice(self):
+        g = self.make_group()
+        for u in (self.m_a1, self.m_a2):
+            self.join(u, g)
+        cid = self.client_for(self.m_a1).post(f"/api/groups/{g.id}/call/", {}, format="json").json()["id"]
+        self.client_for(self.m_a2).post(f"/api/groups/{g.id}/call/", {}, format="json")
+        rec, poll = f"/api/group-calls/{cid}/recording/", f"/api/group-calls/{cid}/poll/"
+        self.assertEqual(self.client_for(self.m_a1).post(rec, {"on": True}, format="json").status_code, 204)
+        self.assertEqual(self.client_for(self.m_a2).get(poll).json()["recording_by"]["id"], str(self.m_a1.id))
+        self.assertEqual(self.client_for(self.m_a2).post(rec, {"on": True}, format="json").status_code, 400)
+        # The recorder leaving clears the notice.
+        self.client_for(self.m_a1).post(f"/api/group-calls/{cid}/leave/")
+        self.assertIsNone(self.client_for(self.m_a2).get(poll).json()["recording_by"])

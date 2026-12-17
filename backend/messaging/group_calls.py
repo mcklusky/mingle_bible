@@ -25,6 +25,9 @@ def here(call, end_if_empty=True):
     now = timezone.now()
     call.members.filter(left_at=None, last_seen__lt=now - GONE_AFTER).update(left_at=now)
     members = list(call.members.filter(left_at=None).select_related("user").order_by("created_at"))
+    if call.recording_by_id and all(m.user_id != call.recording_by_id for m in members):
+        call.recording_by = None  # the person recording left
+        call.save(update_fields=["recording_by", "updated_at"])
     if end_if_empty and not members and not call.ended_at:
         call.ended_at = now
         call.save(update_fields=["ended_at", "updated_at"])
@@ -99,7 +102,9 @@ class GroupCallPoll(APIView):
         with transaction.atomic():
             signals = list(call.signals.select_for_update().filter(recipient=request.user, delivered=False).order_by("created_at"))
             CallSignal.objects.filter(pk__in=[s.pk for s in signals]).update(delivered=True)
-        return Response({"ended": False, "people": [person(m.user, request) for m in here(call)],
+        people = [person(m.user, request) for m in here(call)]
+        rec = next((p for p in people if call.recording_by_id and p["id"] == str(call.recording_by_id)), None)
+        return Response({"ended": False, "people": people, "recording_by": rec,
                          "signals": [{"from": str(s.sender_id), "kind": s.kind, "sdp": s.sdp} for s in signals]})
 
 
@@ -118,6 +123,24 @@ class GroupCallSignal(APIView):
             return fail("They've left the call.")
         CallSignal.objects.create(call=call, sender=request.user, recipient_id=target.user_id, kind=kind, sdp=sdp)
         return Response(status=status.HTTP_201_CREATED)
+
+
+class GroupCallRecording(APIView):
+    """POST /api/group-calls/<id>/recording/ {on}: tell everyone I started/stopped recording on my device."""
+
+    permission_classes = PERMS
+
+    def post(self, request, pk):
+        call, seat = my_seat(request, pk)
+        if not seat:
+            return fail("You're not in this call.")
+        on = bool(request.data.get("on"))
+        if on and call.recording_by_id and call.recording_by_id != request.user.pk:
+            return fail("Someone else is already recording.")
+        if on or call.recording_by_id == request.user.pk:
+            call.recording_by = request.user if on else None
+            call.save(update_fields=["recording_by", "updated_at"])
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class LeaveGroupCall(APIView):

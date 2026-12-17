@@ -1,6 +1,6 @@
 "use client";
 
-import { Mic, MicOff, Phone, PhoneOff, ScreenShare, ScreenShareOff, Video, VideoOff, Volume1, Volume2 } from "lucide-react";
+import { CircleDot, Mic, MicOff, Phone, PhoneOff, ScreenShare, ScreenShareOff, Square, Video, VideoOff, Volume1, Volume2 } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import { Avatar } from "@/components/ui";
@@ -9,7 +9,7 @@ import { api, ApiError } from "@/lib/api";
 type Person = { id: string; display_name: string; photo: string | null };
 type CallInfo = {
   id: string; video: boolean; state: string; outgoing: boolean; user: Person;
-  offer: string | null; answer: string | null;
+  offer: string | null; answer: string | null; recording_by?: Person | null;
 };
 type Phase = "incoming" | "calling" | "connecting" | "live";
 
@@ -98,6 +98,37 @@ export function fitVideo(el: HTMLVideoElement) {
   el.onresize = () => { el.style.objectFit = el.videoWidth > el.videoHeight * 1.5 ? "contain" : "cover"; };
 }
 
+export const canRecord = () => typeof MediaRecorder !== "undefined";
+
+/** Record a call on this device: everyone's voices mixed together, plus one video track if given.
+ * Returns stop(), which saves the file to the phone or computer (nothing goes to our server). */
+export function recordCall(voices: (MediaStream | undefined)[], video?: MediaStreamTrack) {
+  const ctx = new AudioContext();
+  const mix = ctx.createMediaStreamDestination();
+  voices.forEach((s) => { if (s?.getAudioTracks().length) ctx.createMediaStreamSource(s).connect(mix); });
+  void ctx.resume();
+  const types = video ? ["video/webm;codecs=vp8,opus", "video/webm", "video/mp4"] : ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
+  const mimeType = types.find((t) => MediaRecorder.isTypeSupported(t));
+  const rec = new MediaRecorder(new MediaStream([...mix.stream.getAudioTracks(), ...(video ? [video] : [])]),
+    { mimeType, audioBitsPerSecond: 48_000, videoBitsPerSecond: 600_000 });
+  const chunks: Blob[] = [];
+  rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+  rec.start(1000);
+  return () => new Promise<void>((done) => {
+    rec.onstop = () => {
+      void ctx.close();
+      const type = rec.mimeType || mimeType || "audio/webm";
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob(chunks, { type }));
+      a.download = `Mingle Bible call ${new Date().toLocaleString("en-GB").replace(/[/:]/g, "-").replace(",", "")}.${type.includes("mp4") ? "mp4" : "webm"}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
+      done();
+    };
+    if (rec.state === "inactive") rec.onstop(new Event("stop")); else rec.stop();
+  });
+}
+
 /** Speaker: play the other people louder (gain + limiter), and use the phone's loudspeaker output where the
  * browser lets us pick it. While on, mute the call's own media elements (the sound comes from here instead).
  * shortcut: browsers don't expose the earpiece/speaker switch itself; most phones already play web calls on the
@@ -140,8 +171,13 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   const screen = useRef<MediaStreamTrack>(undefined);
   const [sharing, setSharing] = useState(false);
   const [remoteVideo, setRemoteVideo] = useState(false); // pictures arriving (camera, or a shared screen)
+  const [recordingBy, setRecordingBy] = useState<Person | null>(null);
+  const recStop = useRef<() => Promise<void>>(undefined);
 
   const cleanup = useCallback((message?: string) => {
+    void recStop.current?.(); // hanging up while recording still saves the file
+    recStop.current = undefined;
+    setRecordingBy(null);
     stream.current?.getTracks().forEach((t) => t.stop());
     screen.current?.stop();
     screen.current = undefined;
@@ -235,6 +271,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       try {
         const c = await api<CallInfo>(`/api/calls/${id}/`);
         if (ENDED[c.state]) return hangUp(undefined, ENDED[c.state]);
+        setRecordingBy(c.recording_by ?? null);
         const peer = pc.current;
         if (c.outgoing && c.answer && peer && !peer.remoteDescription) {
           await peer.setRemoteDescription({ type: "answer", sdp: c.answer });
@@ -274,6 +311,25 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     if (pc.current) sendVideo([pc.current], stream.current?.getVideoTracks()[0]);
   }
 
+  async function toggleRecording() {
+    if (!call) return;
+    if (recStop.current) {
+      const stop = recStop.current;
+      recStop.current = undefined;
+      setRecordingBy(null);
+      await api(`/api/calls/${call.id}/recording/`, { body: { on: false } }).catch(() => {});
+      await stop();
+      return;
+    }
+    try {
+      const c = await api<CallInfo>(`/api/calls/${call.id}/recording/`, { body: { on: true } });
+      recStop.current = recordCall([local, remote], call.video ? remote?.getVideoTracks()[0] : undefined);
+      setRecordingBy(c.recording_by ?? null);
+    } catch (e) {
+      setNote(e instanceof ApiError ? e.message : "Couldn't start recording.");
+    }
+  }
+
   function toggle(kind: "audio" | "video") {
     const tracks = kind === "audio" ? local?.getAudioTracks() : local?.getVideoTracks();
     tracks?.forEach((t) => { t.enabled = !t.enabled; });
@@ -306,6 +362,12 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
             <h2 className="font-display text-2xl font-bold [text-shadow:0_1px_4px_rgb(0_0_0/0.5)]">{call.user.display_name}</h2>
             <p className="text-white/80 [text-shadow:0_1px_4px_rgb(0_0_0/0.5)]" aria-live="polite">{status}</p>
             {note && <p className="rounded-full bg-black/40 px-3 py-1 text-sm">{note}</p>}
+            {recordingBy && (
+              <p className="flex items-center gap-1.5 rounded-full bg-red-600 px-3 py-1 text-sm font-semibold" role="status">
+                <span className="size-2 animate-pulse rounded-full bg-white" aria-hidden />
+                {recordingBy.id === call.user.id ? `${call.user.display_name} is recording this call` : "You're recording · saves to this device when you stop"}
+              </p>
+            )}
             {sharing && <p className="rounded-full bg-orange px-3 py-1 text-sm font-semibold text-on-accent">You&apos;re sharing your screen</p>}
           </div>
           {call.video && local && !camOff && !sharing && (
@@ -342,6 +404,13 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
                   <button type="button" onClick={() => toggle("video")} aria-pressed={camOff} aria-label="Camera off"
                     className={`${round} ${camOff ? "bg-white text-navy" : "bg-white/20"}`}>{camOff ? <VideoOff className="size-6" aria-hidden /> : <Video className="size-6" aria-hidden />}</button>
                   <span aria-hidden>Camera</span>
+                </span>
+              )}
+              {phase === "live" && canRecord() && recordingBy?.id !== call.user.id && (
+                <span className={label}>
+                  <button type="button" onClick={toggleRecording} aria-pressed={!!recordingBy} aria-label="Record call"
+                    className={`${round} ${recordingBy ? "bg-white text-red-600" : "bg-white/20"}`}>{recordingBy ? <Square className="size-6" aria-hidden /> : <CircleDot className="size-6" aria-hidden />}</button>
+                  <span aria-hidden>{recordingBy ? "Stop rec" : "Record"}</span>
                 </span>
               )}
               {phase === "live" && canShareScreen() && (

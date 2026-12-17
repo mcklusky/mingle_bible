@@ -153,6 +153,11 @@ class Call(TimeStamped):
     answer = models.TextField(blank=True)
     answered_at = models.DateTimeField(null=True, blank=True)
     ended_at = models.DateTimeField(null=True, blank=True)
+    # Who is recording right now (on their own device); shown to everyone in the call.
+    recording_by = models.ForeignKey(USER, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    # Last time each side's app checked in during the call; a side gone quiet ends it (app closed, phone died).
+    caller_seen = models.DateTimeField(null=True, blank=True)
+    callee_seen = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -167,6 +172,7 @@ class GroupCall(TimeStamped):
     started_by = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="+")
     video = models.BooleanField(default=False)
     ended_at = models.DateTimeField(null=True, blank=True)
+    recording_by = models.ForeignKey(USER, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
 
 
 class GroupCallMember(TimeStamped):

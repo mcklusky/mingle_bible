@@ -124,6 +124,8 @@ urlpatterns = [
     path("api/group-calls/<uuid:pk>/poll/", group_calls.GroupCallPoll.as_view()),
     path("api/group-calls/<uuid:pk>/signal/", group_calls.GroupCallSignal.as_view()),
     path("api/group-calls/<uuid:pk>/leave/", group_calls.LeaveGroupCall.as_view()),
+    path("api/group-calls/<uuid:pk>/recording/", group_calls.GroupCallRecording.as_view()),
+    path("api/calls/<uuid:pk>/recording/", calls.CallRecording.as_view()),
     path("api/calls/ice/", calls.IceServers.as_view()),
     path("api/calls/incoming/", calls.IncomingCall.as_view()),
     path("api/calls/<uuid:pk>/", calls.CallDetail.as_view()),

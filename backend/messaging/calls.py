@@ -24,11 +24,20 @@ LIVE = (S.RINGING, S.ACTIVE)
 MAX_SDP = 20_000
 
 
+QUIET_SECONDS = 30
+
+
 def expire_ringing():
-    """Calls nobody answered within RING_SECONDS become missed (checked lazily on every poll)."""
-    cutoff = timezone.now() - timezone.timedelta(seconds=Call.RING_SECONDS)
+    """Calls nobody answered within RING_SECONDS become missed, and live calls where one side's app stopped
+    checking in for QUIET_SECONDS end (checked lazily on every poll)."""
+    now = timezone.now()
+    cutoff = now - timezone.timedelta(seconds=Call.RING_SECONDS)
     for c in Call.objects.filter(state=S.RINGING, created_at__lt=cutoff).select_related("caller"):
         finish(c, S.MISSED)
+    quiet = now - timezone.timedelta(seconds=QUIET_SECONDS)
+    for c in Call.objects.filter(state=S.ACTIVE).filter(
+            Q(caller_seen__lt=quiet) | Q(callee_seen__lt=quiet) | Q(caller_seen=None) | Q(callee_seen=None)):  # None: from before check-ins
+        finish(c, S.ENDED)
 
 
 def finish(c, state):
@@ -43,7 +52,8 @@ def call_json(c, me, request):
     other = c.callee if c.caller_id == me.pk else c.caller
     return {"id": str(c.pk), "video": c.video, "state": c.state, "outgoing": c.caller_id == me.pk,
             "user": person(other, request), "offer": c.offer if c.callee_id == me.pk else None,
-            "answer": c.answer if c.caller_id == me.pk else None, "answered_at": c.answered_at}
+            "answer": c.answer if c.caller_id == me.pk else None, "answered_at": c.answered_at,
+            "recording_by": person(c.recording_by, request) if c.recording_by_id else None}
 
 
 def ice_servers(user):
@@ -119,8 +129,11 @@ class CallDetail(APIView):
     permission_classes = PERMS
 
     def get(self, request, pk):
+        c = my_call(request, pk)
+        Call.objects.filter(pk=c.pk).update(**{"caller_seen" if c.caller_id == request.user.pk else "callee_seen": timezone.now()})
         expire_ringing()
-        return Response(call_json(my_call(request, pk), request.user, request))
+        c.refresh_from_db()
+        return Response(call_json(c, request.user, request))
 
 
 class AnswerCall(APIView):
@@ -138,7 +151,26 @@ class AnswerCall(APIView):
         if c.state != S.RINGING:
             return fail("This call has ended.")
         c.state, c.answer, c.answered_at = S.ACTIVE, answer, timezone.now()
-        c.save(update_fields=["state", "answer", "answered_at", "updated_at"])
+        c.caller_seen = c.callee_seen = c.answered_at
+        c.save(update_fields=["state", "answer", "answered_at", "caller_seen", "callee_seen", "updated_at"])
+        return Response(call_json(c, request.user, request))
+
+
+class CallRecording(APIView):
+    """POST /api/calls/<id>/recording/ {on}: tell the other person I started/stopped recording on my device."""
+
+    permission_classes = PERMS
+
+    def post(self, request, pk):
+        c = my_call(request, pk)
+        if c.state != S.ACTIVE:
+            return fail("You can record once the call has connected.")
+        on = bool(request.data.get("on"))
+        if on and c.recording_by_id and c.recording_by_id != request.user.pk:
+            return fail("The other person is already recording.")
+        if on or c.recording_by_id == request.user.pk:
+            c.recording_by = request.user if on else None
+            c.save(update_fields=["recording_by", "updated_at"])
         return Response(call_json(c, request.user, request))
 
 
