@@ -54,12 +54,23 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("push", (event) => {
   const data = event.data ? event.data.json() : {};
   event.waitUntil(
-    self.registration.showNotification(data.title || "Mingle Bible", {
-      body: data.body || "",
-      icon: "/icon-192.png",
-      badge: "/icon-192.png",
-      data: { link: data.link || "/notifications" },
-    }),
+    (async () => {
+      if (data.call) {
+        // App open on screen: it rings by itself.
+        const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+        if (wins.some((w) => w.visibilityState === "visible")) return;
+      }
+      await self.registration.showNotification(data.title || "Mingle Bible", {
+        body: data.body || "",
+        icon: "/icon-192.png",
+        badge: "/icon-192.png",
+        data: { link: data.link || "/notifications" },
+        tag: data.tag || "",
+        renotify: Boolean(data.tag),
+        requireInteraction: Boolean(data.call),
+        vibrate: data.call ? [800, 400, 800, 400, 800, 400, 800, 400, 800] : undefined,
+      });
+    })(),
   );
 });
 

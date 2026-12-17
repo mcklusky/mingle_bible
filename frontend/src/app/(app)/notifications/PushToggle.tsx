@@ -46,7 +46,7 @@ export function PushToggle() {
     <Card className="flex items-center gap-3">
       <BellRing className="size-6 shrink-0 text-orange-deep" aria-hidden />
       <p className="flex-1 text-sm text-slate">
-        {state === "blocked" ? "Notifications are blocked in your browser settings." : "Get event reminders and announcements on your phone."}
+        {state === "blocked" ? "Notifications are blocked in your browser settings." : "Turn on phone notifications so calls ring, and to get event reminders and announcements."}
       </p>
       {state === "off" && <Button busy={busy} onClick={enable}>Turn on</Button>}
     </Card>

@@ -11,6 +11,8 @@ import { timeAgo } from "@/lib/format";
 import type { Connections, ConversationRow, PersonWithConnection } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 
+import { PushToggle } from "../notifications/PushToggle";
+
 type Tab = "chats" | "requests" | "people";
 
 export default function MessagesPage() {
@@ -22,6 +24,7 @@ export default function MessagesPage() {
   return (
     <div className="space-y-4">
       <PageTitle>Messages</PageTitle>
+      <PushToggle />
       <div className="flex gap-2" role="tablist" aria-label="Messages">
         <Chip active={tab === "chats"} onClick={() => setTab("chats")}>Chats</Chip>
         <Chip active={tab === "requests"} onClick={() => setTab("requests")}>Requests{incoming ? ` (${incoming})` : ""}</Chip>

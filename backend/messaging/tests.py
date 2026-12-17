@@ -270,6 +270,26 @@ class CallTests(MessagingFixture):
     def start(self, a, b, **extra):
         return self.client_for(a).post("/api/calls/", {"user": str(b.id), "video": True, "offer": self.OFFER, **extra}, format="json")
 
+    @override_settings(VAPID_PRIVATE_KEY="key", VAPID_SUBJECT="https://minglebible.com")
+    @mock.patch("pywebpush.webpush")
+    def test_push_rings_then_says_missed(self, webpush):
+        import json
+        from notifications.models import PushSubscription
+
+        PushSubscription.objects.create(user=self.m_a2, endpoint="https://push.example/x", keys={"p256dh": "k", "auth": "a"})
+        self.connect(self.m_a1, self.m_a2)
+        cid = self.start(self.m_a1, self.m_a2).json()["id"]
+        ring = json.loads(webpush.call_args.kwargs["data"])
+        self.assertEqual((ring["call"], ring["tag"], ring["link"]), (True, f"call-{cid}", f"/messages/{self.m_a1.id}"))
+        self.assertEqual(webpush.call_args.kwargs["headers"], {"Urgency": "high"})
+        # Caller cancels: the same notification turns into "missed call", delivered at once (not again by notify_tick).
+        self.client_for(self.m_a1).post(f"/api/calls/{cid}/end/")
+        missed = json.loads(webpush.call_args.kwargs["data"])
+        self.assertEqual(missed["tag"], f"call-{cid}")
+        self.assertIn("Missed video call", missed["title"])
+        n = Notification.objects.get(user=self.m_a2, title__startswith="Missed")
+        self.assertTrue(n.sent_push and n.delivered_at)
+
     def test_ring_answer_hang_up(self):
         # Not connected: can't call.
         self.assertEqual(self.start(self.m_a1, self.m_a2).status_code, 400)

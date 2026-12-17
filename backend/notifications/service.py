@@ -28,7 +28,7 @@ def notify(users, type, title, body="", link="", sms_fallback=False):
 
 # ---------- delivery ----------
 
-def _push(sub, payload):
+def _push(sub, payload, ttl=24 * 3600, urgent=False):
     """Returns True if delivered. Deletes subscriptions the push service says are gone."""
     from pywebpush import WebPushException, webpush
 
@@ -38,7 +38,9 @@ def _push(sub, payload):
             data=payload,
             vapid_private_key=settings.VAPID_PRIVATE_KEY,
             vapid_claims={"sub": settings.VAPID_SUBJECT},
-            ttl=24 * 3600,
+            ttl=ttl,
+            headers={"Urgency": "high"} if urgent else None,
+            timeout=5,
         )
         return True
     except WebPushException as e:
@@ -48,6 +50,14 @@ def _push(sub, payload):
         else:
             log.warning("push failed (%s) for subscription %s", code, sub.pk)
         return False
+
+
+def push_now(user, payload, ttl):
+    """Push straight away (calls can't wait for notify_tick). Returns True if any device got it."""
+    if not settings.VAPID_PRIVATE_KEY:
+        return False
+    data = json.dumps(payload)
+    return any([_push(s, data, ttl=ttl, urgent=True) for s in PushSubscription.objects.filter(user=user)])
 
 
 def deliver_pending(now=None):

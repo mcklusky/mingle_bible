@@ -13,7 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from notifications.models import Notification
-from notifications.service import notify
+from notifications.service import push_now
 
 from . import rules
 from .models import Call
@@ -45,7 +45,18 @@ def finish(c, state):
     c.save(update_fields=["state", "ended_at", "updated_at"])
     if state == S.MISSED:
         kind = "video" if c.video else "voice"
-        notify([c.callee], Notification.Type.MESSAGE, f"Missed {kind} call from {c.caller.display_name}", "", f"/messages/{c.caller_id}")
+        title, link = f"Missed {kind} call from {c.caller.display_name}", f"/messages/{c.caller_id}"
+        # Same tag as the ringing push, so the phone swaps "is calling" for "missed call".
+        sent = push_now(c.callee, {"title": title, "body": "", "link": link, "tag": f"call-{c.pk}"}, ttl=24 * 3600)
+        Notification.objects.create(user=c.callee, type=Notification.Type.MESSAGE, title=title[:120], link=link,
+                                    sent_push=sent, delivered_at=timezone.now())
+
+
+def ring(c):
+    """Ring the callee's phone even when the app is closed (web push)."""
+    kind = "video" if c.video else "voice"
+    push_now(c.callee, {"title": f"{c.caller.display_name} is calling", "body": f"Incoming {kind} call · tap to answer",
+                        "link": f"/messages/{c.caller_id}", "tag": f"call-{c.pk}", "call": True}, ttl=Call.RING_SECONDS)
 
 
 def call_json(c, me, request):
@@ -97,6 +108,7 @@ class StartCall(APIView):
         Call.objects.filter(state__in=LIVE).filter(Q(caller=request.user) | Q(callee=request.user)).update(
             state=S.ENDED, ended_at=timezone.now())
         c = Call.objects.create(caller=request.user, callee=other, video=bool(request.data.get("video")), offer=offer)
+        ring(c)
         return Response(call_json(c, request.user, request), status=status.HTTP_201_CREATED)
 
 
