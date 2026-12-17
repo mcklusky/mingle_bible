@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, Flag, Maximize2, Minus, Send, ShieldOff, X } from "lucide-react";
+import { ChevronLeft, Flag, Heart, Maximize2, Minus, Send, ShieldOff, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -29,6 +29,7 @@ export function ChatThread(props: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [reporting, setReporting] = useState<ChatMessage>();
+  const [likes, setLikes] = useState<Record<string, boolean>>({}); // optimistic, until the next poll
   const [notice, setNotice] = useState<string>();
   const end = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -49,6 +50,14 @@ export function ChatThread(props: Props) {
 
   const t = thread.data;
   const name = t?.user.display_name ?? "Chat";
+
+  async function toggleLike(m: ChatMessage) {
+    if (m.mine || m.hidden) return;
+    const liked = !(likes[m.id] ?? m.liked);
+    setLikes((l) => ({ ...l, [m.id]: liked }));
+    try { await api(`/api/messages/${m.id}/like/`, { method: liked ? "PUT" : "DELETE" }); }
+    catch { setLikes((l) => ({ ...l, [m.id]: !liked })); }
+  }
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
@@ -116,12 +125,24 @@ export function ChatThread(props: Props) {
         {!t.messages.length && <li className="m-auto text-slate">Say hello 👋</li>}
         {t.messages.map((m) => (
           <li key={m.id} className={`group flex max-w-[85%] flex-col ${m.mine ? "self-end items-end" : "self-start items-start"}`}>
-            <div className={`whitespace-pre-line rounded-2xl ${dock ? "px-3 py-1.5 text-sm" : "px-4 py-2"} ${m.hidden ? "italic text-slate ring-1 ring-line" : m.mine ? "bg-navy text-white" : "bg-mist text-ink"}`}>
+            <div onDoubleClick={() => toggleLike(m)}
+              className={`relative whitespace-pre-line rounded-2xl ${dock ? "px-3 py-1.5 text-sm" : "px-4 py-2"} ${m.hidden ? "italic text-slate ring-1 ring-line" : m.mine ? "bg-navy text-white" : "bg-mist text-ink"} ${(likes[m.id] ?? m.liked) && !m.hidden ? "mb-2" : ""}`}>
               {m.hidden ? "Removed by a moderator" : m.text}
+              {(likes[m.id] ?? m.liked) && !m.hidden && (
+                <span className={`absolute -bottom-2.5 ${m.mine ? "left-2" : "right-2"} grid size-5 place-items-center rounded-full bg-surface shadow-sm ring-1 ring-line`}>
+                  <Heart className="size-3 fill-orange text-orange" aria-hidden /><span className="sr-only">Liked</span>
+                </span>
+              )}
             </div>
             <div className="flex items-center gap-2 px-1 text-xs text-slate">
               {timeAgo(m.created_at)}
               {m.mine && m.read && " · Seen"}
+              {!m.mine && !m.hidden && (
+                <button type="button" onClick={() => toggleLike(m)} aria-pressed={likes[m.id] ?? !!m.liked}
+                  className="inline-flex min-h-8 items-center gap-1 hover:text-ink" aria-label={(likes[m.id] ?? m.liked) ? "Unlike this message" : "Like this message"}>
+                  <Heart className={`size-3.5 ${(likes[m.id] ?? m.liked) ? "fill-orange text-orange" : ""}`} aria-hidden /> {(likes[m.id] ?? m.liked) ? "Liked" : "Like"}
+                </button>
+              )}
               {!m.mine && !m.hidden && (
                 <button type="button" onClick={() => setReporting(m)} className="inline-flex min-h-8 items-center gap-1 underline" aria-label="Report this message">
                   <Flag className="size-3" aria-hidden /> Report

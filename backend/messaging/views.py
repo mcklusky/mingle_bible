@@ -1,5 +1,6 @@
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers, status
@@ -177,7 +178,7 @@ class Blocks(APIView):
 
 def message_json(m, me):
     return {"id": str(m.pk), "mine": m.sender_id == me.pk, "text": "" if m.hidden else m.text, "hidden": m.hidden,
-            "created_at": m.created_at, "read": m.read_at is not None}
+            "created_at": m.created_at, "read": m.read_at is not None, "liked": m.liked_at is not None and not m.hidden}
 
 
 class ConversationList(APIView):
@@ -235,6 +236,33 @@ class Thread(APIView):
         except rules.MessagingError as e:
             return fail(e)
         return Response(message_json(m, request.user), status=status.HTTP_201_CREATED)
+
+
+class LikeMessage(APIView):
+    """PUT/DELETE /api/messages/<id>/like/ — the person a message was sent to can ❤️ it (both see the heart)."""
+
+    permission_classes = PERMS
+
+    def _message(self, request, pk):
+        me = request.user
+        msg = get_object_or_404(Message.objects.filter(Q(conversation__user_a=me) | Q(conversation__user_b=me), hidden=False)
+                                .exclude(sender=me), pk=pk)
+        if msg.sender_id in rules.blocked_ids(me):
+            raise Http404
+        return msg
+
+    def put(self, request, pk):
+        msg = self._message(request, pk)
+        if msg.liked_at is None:
+            msg.liked_at = timezone.now()
+            msg.save(update_fields=["liked_at", "updated_at"])
+        return Response(message_json(msg, request.user))
+
+    def delete(self, request, pk):
+        msg = self._message(request, pk)
+        msg.liked_at = None
+        msg.save(update_fields=["liked_at", "updated_at"])
+        return Response(message_json(msg, request.user))
 
 
 class ReportMessageSerializer(serializers.Serializer):

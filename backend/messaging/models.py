@@ -57,6 +57,7 @@ class Message(TimeStamped):
     sender = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="messages_sent")
     text = models.TextField()
     read_at = models.DateTimeField(null=True, blank=True)
+    liked_at = models.DateTimeField(null=True, blank=True, help_text="When the person it was sent to ❤️ it")
     hidden = models.BooleanField(default=False, help_text="Hidden by a moderator after a report")
 
     class Meta:

@@ -235,7 +235,7 @@ export type Certificate = { code: string; name: string; course: string; gatherin
 export type PersonWithConnection = Person & { connection: "connected" | "requested" | "incoming" | null };
 export type ConnectionRow = { id: UUID; user: Person; since: string };
 export type Connections = { connected: ConnectionRow[]; incoming: ConnectionRow[]; outgoing: ConnectionRow[]; can_request: boolean };
-export type ChatMessage = { id: UUID; mine: boolean; text: string; hidden: boolean; created_at: string; read: boolean };
+export type ChatMessage = { id: UUID; mine: boolean; text: string; hidden: boolean; created_at: string; read: boolean; liked?: boolean };
 export type ConversationRow = { user: Person; last: ChatMessage | null; unread: number; connected: boolean };
 export type ThreadData = { user: Person; connected: boolean; messages: ChatMessage[]; more: boolean };
 

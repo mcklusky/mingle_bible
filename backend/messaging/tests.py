@@ -126,3 +126,21 @@ class PeopleYouMayKnowTests(MessagingFixture):
         Block.objects.create(blocker=self.m_b1, blocked=self.m_a1)
         self.assertNotIn(str(self.m_b1.id), [r["id"] for r in self.names(self.m_a1)])
         self.assertEqual(self.names(self.friend), [])  # limited and never checked in: can't send requests yet
+
+
+class MessageLikeTests(MessagingFixture):
+    def test_recipient_likes_a_message_and_both_see_it(self):
+        self.connect(self.m_a1, self.m_a2)
+        mid = self.send(self.m_a1, self.m_a2, "See you Sunday").json()["id"]
+        like = f"/api/messages/{mid}/like/"
+        self.assertEqual(self.client_for(self.m_a1).put(like).status_code, 404)  # can't like your own message
+        self.assertEqual(self.client_for(self.m_b1).put(like).status_code, 404)  # not in this chat
+        r = self.client_for(self.m_a2).put(like)
+        self.assertEqual((r.status_code, r.json()["liked"]), (200, True))
+        sender_view = self.client_for(self.m_a1).get(f"/api/conversations/{self.m_a2.id}/").json()["messages"][0]
+        self.assertTrue(sender_view["liked"])
+        self.assertFalse(self.client_for(self.m_a2).delete(like).json()["liked"])
+        self.client_for(self.m_a2).put(like)
+        Message.objects.filter(pk=mid).update(hidden=True)  # removed by a moderator: no heart, can't like
+        self.assertFalse(self.client_for(self.m_a1).get(f"/api/conversations/{self.m_a2.id}/").json()["messages"][0]["liked"])
+        self.assertEqual(self.client_for(self.m_a2).put(like).status_code, 404)
