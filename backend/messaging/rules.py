@@ -117,9 +117,14 @@ def conversation_for(a, b, create=False):
     return Conversation.objects.filter(user_a=x, user_b=y).first()
 
 
-def send(user, other, text, reply_to=None, image=None):
+def preview(m):
+    """What a message shows as a one-line preview."""
+    return m.text[:140] or ("🎤 Voice note" if m.audio else "📷 Photo")
+
+
+def send(user, other, text, reply_to=None, image=None, audio=None, audio_seconds=None):
     text = (text or "").strip()
-    if not text and not image:
+    if not text and not image and not audio:
         raise MessagingError("Write a message or add a photo.")
     if len(text) > MAX_LENGTH:
         raise MessagingError(f"Messages can be up to {MAX_LENGTH} characters.")
@@ -133,10 +138,11 @@ def send(user, other, text, reply_to=None, image=None):
             reply_to = convo.messages.get(pk=reply_to)
         except (Message.DoesNotExist, ValueError, ValidationError):
             raise MessagingError("That message isn't in this chat.")
-    msg = Message.objects.create(conversation=convo, sender=user, text=text, reply_to=reply_to or None, image=image)
+    msg = Message.objects.create(conversation=convo, sender=user, text=text, reply_to=reply_to or None, image=image,
+                                 audio=audio, audio_seconds=audio_seconds)
     Conversation.objects.filter(pk=convo.pk).update(last_message_at=msg.created_at)
     link = f"/messages/{user.pk}"
     # One unread "new message" notice per conversation, not one per message.
     if not Notification.objects.filter(user=other, type=Notification.Type.MESSAGE, link=link, read_at__isnull=True).exists():
-        notify([other], Notification.Type.MESSAGE, f"New message from {user.display_name}", text[:140] or "📷 Photo", link)
+        notify([other], Notification.Type.MESSAGE, f"New message from {user.display_name}", preview(msg), link)
     return msg

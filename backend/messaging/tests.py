@@ -201,3 +201,28 @@ class MessagePhotoTests(MessagingFixture):
         self.assertEqual(mid["image"], img)
         Message.objects.filter(pk=mid["id"]).update(hidden=True)
         self.assertIsNone(self.client_for(self.m_a2).get(f"/api/conversations/{self.m_a1.id}/").json()["messages"][0]["image"])
+
+
+@override_settings(MEDIA_ROOT=CHAT_MEDIA)
+class MessageVoiceTests(MessagingFixture):
+    def test_send_a_voice_note(self):
+        self.connect(self.m_a1, self.m_a2)
+        url = f"/api/conversations/{self.m_a2.id}/"
+        webm = SimpleUploadedFile("blob", b"\x1a\x45\xdf\xa3" + b"\0" * 200, content_type="audio/webm")
+        r = self.client_for(self.m_a1).post(url, {"audio": webm, "audio_seconds": "7.4"}, format="multipart")
+        self.assertEqual(r.status_code, 201)
+        self.assertRegex(r.json()["audio"], r"/media/chat/voice/[0-9a-f]{32}\.webm$")
+        self.assertEqual(r.json()["audio_seconds"], 7)
+        self.assertEqual(Notification.objects.filter(user=self.m_a2).latest("created_at").body, "🎤 Voice note")
+        # iPhone recordings (m4a) work too; the length is capped at 2 minutes.
+        m4a = SimpleUploadedFile("blob", b"\0\0\0\x20ftypM4A " + b"\0" * 200, content_type="audio/mp4")
+        r = self.client_for(self.m_a1).post(url, {"audio": m4a, "audio_seconds": "999", "reply_to": r.json()["id"]}, format="multipart")
+        self.assertEqual((r.status_code, r.json()["audio_seconds"], r.json()["reply_to"]["text"]), (201, 120, "🎤 Voice note"))
+        self.assertTrue(r.json()["audio"].endswith(".m4a"))
+        # Something that isn't a recording, even if it claims to be: refused.
+        fake = SimpleUploadedFile("x.webm", b"<html>hi</html>", content_type="audio/webm")
+        self.assertEqual(self.client_for(self.m_a1).post(url, {"audio": fake}, format="multipart").status_code, 400)
+        # A removed message hides the recording.
+        mid = self.client_for(self.m_a2).get(f"/api/conversations/{self.m_a1.id}/").json()["messages"][0]["id"]
+        Message.objects.filter(pk=mid).update(hidden=True)
+        self.assertIsNone(self.client_for(self.m_a2).get(f"/api/conversations/{self.m_a1.id}/").json()["messages"][0]["audio"])

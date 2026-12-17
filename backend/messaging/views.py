@@ -177,11 +177,40 @@ class Blocks(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+VOICE_MAX_BYTES = 3 * 1024 * 1024
+VOICE_MAX_SECONDS = 120
+
+
+def voice_note(f, seconds):
+    """Check an uploaded voice note by its first bytes (not its claimed type) and name it by format."""
+    if not hasattr(f, "read"):
+        raise ValueError("That voice note didn't upload. Try again.")
+    if f.size > VOICE_MAX_BYTES:
+        raise ValueError("Voice notes can be up to 2 minutes.")
+    head = f.read(12)
+    f.seek(0)
+    if head[:4] == b"\x1a\x45\xdf\xa3":
+        ext = ".webm"
+    elif head[:4] == b"OggS":
+        ext = ".ogg"
+    elif head[4:8] == b"ftyp":
+        ext = ".m4a"
+    else:
+        raise ValueError("That isn't a voice recording.")
+    f.name = "voice" + ext
+    try:
+        seconds = max(1, min(VOICE_MAX_SECONDS, round(float(seconds))))
+    except (TypeError, ValueError):
+        seconds = None
+    return f, seconds
+
+
 def message_json(m, me, request):
     r = m.reply_to
-    quote = r and {"id": str(r.pk), "mine": r.sender_id == me.pk, "text": "" if r.hidden else (r.text[:140] or "📷 Photo"), "hidden": r.hidden}
+    quote = r and {"id": str(r.pk), "mine": r.sender_id == me.pk, "text": "" if r.hidden else rules.preview(r), "hidden": r.hidden}
     return {"reply_to": quote, "id": str(m.pk), "mine": m.sender_id == me.pk, "text": "" if m.hidden else m.text, "hidden": m.hidden,
             "image": request.build_absolute_uri(m.image.url) if m.image and not m.hidden else None,
+            "audio": request.build_absolute_uri(m.audio.url) if m.audio and not m.hidden else None, "audio_seconds": m.audio_seconds,
             "created_at": m.created_at, "read": m.read_at is not None,
             "reactions": [] if m.hidden else [{"type": x.type, "mine": x.user_id == me.pk} for x in m.reactions.all()]}
 
@@ -242,8 +271,14 @@ class Thread(APIView):
                 image = ImageUploadField(max_px=1280).run_validation(image)
             except serializers.ValidationError as e:
                 return fail(e.detail[0])
+        audio, seconds = request.data.get("audio"), None
+        if audio:
+            try:
+                audio, seconds = voice_note(audio, request.data.get("audio_seconds"))
+            except ValueError as e:
+                return fail(e)
         try:
-            m = rules.send(request.user, other, request.data.get("text"), request.data.get("reply_to"), image)
+            m = rules.send(request.user, other, request.data.get("text"), request.data.get("reply_to"), image, audio, seconds)
         except rules.MessagingError as e:
             return fail(e)
         return Response(message_json(m, request.user, request), status=status.HTTP_201_CREATED)
@@ -317,7 +352,8 @@ class MessageReportQueue(APIView):
         return Response([{
             "id": str(r.pk), "reason": r.reason, "text": r.text, "created_at": r.created_at,
             "message": {"id": str(r.message_id), "text": r.message.text,
-                        "image": request.build_absolute_uri(r.message.image.url) if r.message.image else None, "hidden": r.message.hidden, "created_at": r.message.created_at},
+                        "image": request.build_absolute_uri(r.message.image.url) if r.message.image else None,
+                        "audio": request.build_absolute_uri(r.message.audio.url) if r.message.audio else None, "hidden": r.message.hidden, "created_at": r.message.created_at},
             "sender": person(r.message.sender, request),
         } for r in qs.order_by("created_at")])
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, Flag, ImagePlus, Maximize2, Minus, Reply, Send, ShieldOff, SmilePlus, X } from "lucide-react";
+import { ChevronLeft, Flag, ImagePlus, Maximize2, Mic, Minus, Reply, Send, ShieldOff, SmilePlus, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -34,6 +34,8 @@ export function ChatThread(props: Props) {
   const [photo, setPhoto] = useState<{ file: File; url: string }>();
   const [viewing, setViewing] = useState<string>(); // full-screen photo
   const picker = useRef<HTMLInputElement>(null);
+  const [rec, setRec] = useState<number>(); // seconds recorded so far, while recording
+  const recorder = useRef<{ media: MediaRecorder; chunks: Blob[]; started: number; timer: number; send: boolean; reply?: string }>(undefined);
   const box = useRef<HTMLTextAreaElement>(null);
   const swipeStart = useRef<{ x: number; y: number; dx: number }>(undefined);
   const [swipe, setSwipe] = useState<{ id: string; dx: number }>();
@@ -81,8 +83,64 @@ export function ChatThread(props: Props) {
     catch { setMyReaction((r) => ({ ...r, [m.id]: before })); }
   }
 
+  // Voice notes: record with the phone's own recorder, up to 2 minutes, ~32 kbps to save data.
+  useEffect(() => () => { const r = recorder.current; if (r) { r.send = false; r.media.stop(); } }, []);
+
+  async function startRecording() {
+    setError(undefined);
+    let stream: MediaStream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch { setError("Allow the microphone to record a voice note."); return; }
+    const mimeType = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"].find((t) => MediaRecorder.isTypeSupported(t));
+    const media = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 32000 });
+    const r: NonNullable<typeof recorder.current> = { media, chunks: [], started: Date.now(), timer: 0, send: false };
+    media.ondataavailable = (e) => { if (e.data.size) r.chunks.push(e.data); };
+    media.onstop = () => {
+      window.clearInterval(r.timer);
+      stream.getTracks().forEach((t) => t.stop());
+      recorder.current = undefined;
+      setRec(undefined);
+      const seconds = (Date.now() - r.started) / 1000;
+      if (r.send && seconds >= 1) void sendVoice(new Blob(r.chunks, { type: media.mimeType }), seconds, r.reply);
+    };
+    r.timer = window.setInterval(() => {
+      const secs = Math.floor((Date.now() - r.started) / 1000);
+      setRec(secs);
+      if (secs >= 120) stopRecording(true);
+    }, 250);
+    recorder.current = r;
+    media.start();
+    setRec(0);
+  }
+
+  function stopRecording(send: boolean) {
+    const r = recorder.current;
+    if (!r || r.media.state === "inactive") return;
+    r.send = send;
+    r.reply = replyTo?.id;
+    r.media.stop();
+  }
+
+  async function sendVoice(blob: Blob, seconds: number, reply?: string) {
+    setBusy(true);
+    try {
+      const form = new FormData();
+      form.append("audio", blob, "voice");
+      form.append("audio_seconds", String(seconds));
+      if (reply) form.append("reply_to", reply);
+      await api(`/api/conversations/${userId}/`, { method: "POST", form });
+      setReplyTo(undefined);
+      thread.reload();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Voice note not sent. Check your connection.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function send(e: React.FormEvent) {
     e.preventDefault();
+    if (rec !== undefined) { stopRecording(true); return; }
     if (!text.trim() && !photo) return;
     setBusy(true);
     setError(undefined);
@@ -191,6 +249,12 @@ export function ChatThread(props: Props) {
                   <img src={m.image} alt="" loading="lazy" className="max-h-72 w-auto max-w-full rounded-xl object-cover" />
                 </button>
               )}
+              {m.audio && !m.hidden && (
+                <span className={`flex items-center gap-2 ${m.text ? "mb-1" : ""}`}>
+                  <audio controls preload="none" src={m.audio} className="h-10 w-52 max-w-full" aria-label="Voice note" />
+                  {m.audio_seconds != null && <span className={`text-xs ${m.mine ? "text-white/80" : "text-slate"}`}>{clock(m.audio_seconds)}</span>}
+                </span>
+              )}
               {m.hidden ? "Removed by a moderator" : m.text}
               {!m.hidden && reactionsOf(m).length > 0 && (
                 <span className={`absolute -bottom-2.5 ${m.mine ? "left-2" : "right-2"} flex h-5 items-center gap-0.5 rounded-full bg-surface px-1 text-xs leading-none shadow-sm ring-1 ring-line`}>
@@ -258,7 +322,7 @@ export function ChatThread(props: Props) {
         <div className="flex w-full items-center gap-2 rounded-xl border-l-2 border-orange bg-mist py-1 pl-3 text-sm">
           <span className="min-w-0 flex-1">
             <span className="block text-xs font-semibold text-ink">Replying to {replyTo.mine ? "yourself" : name}</span>
-            <span className="block truncate text-slate">{replyTo.text || "📷 Photo"}</span>
+            <span className="block truncate text-slate">{replyTo.text || (replyTo.audio ? "🎤 Voice note" : "📷 Photo")}</span>
           </span>
           <button type="button" onClick={() => setReplyTo(undefined)} className="grid size-11 shrink-0 place-items-center text-slate hover:text-ink" aria-label="Cancel reply">
             <X className="size-4" aria-hidden />
@@ -285,6 +349,16 @@ export function ChatThread(props: Props) {
           setError(undefined);
           setPhoto({ file: f, url: URL.createObjectURL(f) });
         }} />
+      {rec !== undefined ? (
+        <div className={`flex flex-1 items-center gap-2 rounded-2xl border border-line bg-surface pl-3 ${dock ? "min-h-10 text-sm" : "min-h-12"}`} role="status">
+          <span className="size-2.5 animate-pulse rounded-full bg-red-600" aria-hidden />
+          <span className="flex-1 text-ink">Recording {clock(rec)}</span>
+          <button type="button" onClick={() => stopRecording(false)} aria-label="Cancel voice note"
+            className="grid size-11 place-items-center text-slate hover:text-ink">
+            <Trash2 className="size-4" aria-hidden />
+          </button>
+        </div>
+      ) : (<>
       <button type="button" onClick={() => picker.current?.click()} aria-label="Add a photo"
         className={`grid shrink-0 place-items-center rounded-full text-slate hover:bg-mist hover:text-ink ${dock ? "size-10" : "size-12"}`}>
         <ImagePlus className="size-5" aria-hidden />
@@ -295,6 +369,13 @@ export function ChatThread(props: Props) {
           onKeyDown={(e) => { if (dock && e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
           className={`block w-full resize-none rounded-2xl border border-line bg-surface text-ink placeholder:text-slate focus:border-link focus:outline-none focus:ring-3 focus:ring-orange/25 ${dock ? "max-h-24 min-h-10 px-3 py-2 text-sm" : "max-h-40 min-h-12 resize-y px-4 py-3 text-base"}`} />
       </label>
+      {!text.trim() && !photo && typeof MediaRecorder !== "undefined" && (
+        <button type="button" onClick={startRecording} disabled={busy} aria-label="Record a voice note"
+          className={`grid shrink-0 place-items-center rounded-full text-slate hover:bg-mist hover:text-ink ${dock ? "size-10" : "size-12"}`}>
+          <Mic className="size-5" aria-hidden />
+        </button>
+      )}
+      </>)}
       <Button type="submit" busy={busy} aria-label="Send" className={dock ? "min-h-10 px-3" : undefined}><Send className="size-4" aria-hidden /></Button>
     </form>
   ) : (
@@ -319,4 +400,8 @@ export function ChatThread(props: Props) {
       {composer}
     </div>
   );
+}
+
+function clock(secs: number) {
+  return `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, "0")}`;
 }

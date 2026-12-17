@@ -60,11 +60,18 @@ def chat_photo_path(instance, filename):
     return f"chat/{uuid.uuid4().hex}.webp"
 
 
+def chat_voice_path(instance, filename):
+    # Same idea as photos; keep the recorder's format (webm/ogg from Android, m4a from iPhone).
+    return f"chat/voice/{uuid.uuid4().hex}{filename[filename.rfind('.'):]}"
+
+
 class Message(TimeStamped):
     conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE, related_name="messages")
     sender = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="messages_sent")
     text = models.TextField(blank=True)
     image = models.ImageField(upload_to=chat_photo_path, null=True, blank=True)
+    audio = models.FileField(upload_to=chat_voice_path, null=True, blank=True)
+    audio_seconds = models.PositiveSmallIntegerField(null=True, blank=True)
     read_at = models.DateTimeField(null=True, blank=True)
     reply_to = models.ForeignKey("self", on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
                                  help_text="The earlier message in this chat this one answers")
