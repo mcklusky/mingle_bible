@@ -138,3 +138,17 @@ class DiscussionTests(LearningFixture):
         feed = f"/api/posts/?feed_type=course&feed_id={c.id}"
         self.assertEqual(len(self.client_for(self.teacher).get(feed).json()["results"]), 1)
         self.assertEqual(self.client_for(self.m_a2).get(feed).status_code, 403)
+
+    def test_class_comment_replies_and_likes(self):
+        c = self.course()
+        self.enroll(self.m_a1, c)
+        pid = self.client_for(self.m_a1).post("/api/posts/", {"feed_type": "course", "feed_id": str(c.id), "text": "Chapter 2?"}, format="json").json()["id"]
+        top = self.client_for(self.teacher).post(f"/api/posts/{pid}/comments/", {"text": "Read verse 3"}, format="json").json()["id"]
+        reply = self.client_for(self.m_a1).post(f"/api/posts/{pid}/comments/", {"text": "Thanks!", "parent": top}, format="json")
+        self.assertEqual((reply.status_code, reply.json()["parent"]), (201, top))
+        self.assertEqual(self.client_for(self.m_a1).put(f"/api/comments/{top}/like/").status_code, 204)
+        rows = {r["id"]: r for r in self.client_for(self.teacher).get(f"/api/posts/{pid}/comments/").json()["results"]}
+        self.assertEqual((rows[top]["like_count"], len(rows)), (1, 2))
+        # someone outside the class can't like or reply
+        self.assertEqual(self.client_for(self.m_a2).put(f"/api/comments/{top}/like/").status_code, 404)
+        self.assertEqual(self.client_for(self.m_a2).post(f"/api/posts/{pid}/comments/", {"text": "hi", "parent": top}, format="json").status_code, 404)
