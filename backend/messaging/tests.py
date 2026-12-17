@@ -1,5 +1,6 @@
 import shutil
 import tempfile
+from unittest import mock
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
@@ -226,3 +227,37 @@ class MessageVoiceTests(MessagingFixture):
         mid = self.client_for(self.m_a2).get(f"/api/conversations/{self.m_a1.id}/").json()["messages"][0]["id"]
         Message.objects.filter(pk=mid).update(hidden=True)
         self.assertIsNone(self.client_for(self.m_a2).get(f"/api/conversations/{self.m_a1.id}/").json()["messages"][0]["audio"])
+
+
+@override_settings(MEDIA_ROOT=CHAT_MEDIA)
+class MessageVideoTests(MessagingFixture):
+    def test_send_compress_and_show_a_video(self):
+        from community.tests_reels import clip, fake_ffmpeg
+
+        from . import video
+
+        self.connect(self.m_a1, self.m_a2)
+        url = f"/api/conversations/{self.m_a2.id}/"
+        r = self.client_for(self.m_a1).post(url, {"video": clip(), "text": "Look!"}, format="multipart")
+        self.assertEqual((r.status_code, r.json()["video_state"], r.json()["video"]), (201, "processing", None))
+        self.assertEqual(Notification.objects.filter(user=self.m_a2).latest("created_at").body, "Look!")
+        with fake_ffmpeg(seconds="20.2"):
+            self.assertEqual(video.process_pending(), 1)
+        m = Message.objects.get(pk=r.json()["id"])
+        self.assertEqual((m.video_state, m.video_seconds, bool(m.video_source)), ("ready", 20.2, False))
+        got = self.client_for(self.m_a2).get(f"/api/conversations/{self.m_a1.id}/").json()["messages"][0]
+        self.assertRegex(got["video"], r"/media/chat/video/[0-9a-f]{32}\.mp4$")
+        self.assertTrue(got["video_poster"].endswith(".jpg"))
+        # Too long: marked failed. Not a video, or too big: refused.
+        r = self.client_for(self.m_a1).post(url, {"video": clip()}, format="multipart")
+        with fake_ffmpeg(seconds="90"):
+            video.process_pending()
+        self.assertEqual(Message.objects.get(pk=r.json()["id"]).video_state, "failed")
+        bad = clip("notes.txt", kind="text/plain")
+        self.assertEqual(self.client_for(self.m_a1).post(url, {"video": bad}, format="multipart").status_code, 400)
+        with mock.patch("messaging.views.VIDEO_MAX_BYTES", 1000):
+            self.assertEqual(self.client_for(self.m_a1).post(url, {"video": clip()}, format="multipart").status_code, 400)
+        # A removed message hides the video.
+        Message.objects.filter(pk=got["id"]).update(hidden=True)
+        hidden = [x for x in self.client_for(self.m_a2).get(f"/api/conversations/{self.m_a1.id}/").json()["messages"] if x["id"] == got["id"]][0]
+        self.assertEqual((hidden["video"], hidden["video_state"]), (None, ""))

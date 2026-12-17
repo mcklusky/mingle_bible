@@ -31,7 +31,7 @@ export function ChatThread(props: Props) {
   const thread = useLoad<ThreadData>(`thread-${userId}`, () => api(`/api/conversations/${userId}/`));
   const [text, setText] = useState("");
   const [replyTo, setReplyTo] = useState<ChatMessage>();
-  const [photo, setPhoto] = useState<{ file: File; url: string }>();
+  const [photo, setPhoto] = useState<{ file: File; url: string; video: boolean }>(); // photo or video to send
   const [viewing, setViewing] = useState<string>(); // full-screen photo
   const picker = useRef<HTMLInputElement>(null);
   const [rec, setRec] = useState<number>(); // seconds recorded so far, while recording
@@ -147,7 +147,7 @@ export function ChatThread(props: Props) {
     try {
       if (photo) {
         const form = new FormData();
-        form.append("image", photo.file);
+        form.append(photo.video ? "video" : "image", photo.file);
         form.append("text", text);
         if (replyTo) form.append("reply_to", replyTo.id);
         await api(`/api/conversations/${userId}/`, { method: "POST", form });
@@ -249,6 +249,15 @@ export function ChatThread(props: Props) {
                   <img src={m.image} alt="" loading="lazy" className="max-h-72 w-auto max-w-full rounded-xl object-cover" />
                 </button>
               )}
+              {m.video && !m.hidden && (
+                <video controls playsInline preload="none" src={m.video} poster={m.video_poster ?? undefined}
+                  className={`block max-h-72 w-auto max-w-full rounded-xl bg-black ${m.text ? "mb-1" : ""}`} aria-label="Video" />
+              )}
+              {!m.hidden && (m.video_state === "processing" || m.video_state === "failed") && (
+                <span className={`mb-1 block text-sm ${m.mine ? "text-white/80" : "text-slate"}`}>
+                  {m.video_state === "processing" ? "🎬 Getting the video ready…" : "🎬 This video couldn't be sent. Try a shorter one."}
+                </span>
+              )}
               {m.audio && !m.hidden && (
                 <span className={`flex items-center gap-2 ${m.text ? "mb-1" : ""}`}>
                   <audio controls preload="none" src={m.audio} className="h-10 w-52 max-w-full" aria-label="Voice note" />
@@ -322,7 +331,7 @@ export function ChatThread(props: Props) {
         <div className="flex w-full items-center gap-2 rounded-xl border-l-2 border-orange bg-mist py-1 pl-3 text-sm">
           <span className="min-w-0 flex-1">
             <span className="block text-xs font-semibold text-ink">Replying to {replyTo.mine ? "yourself" : name}</span>
-            <span className="block truncate text-slate">{replyTo.text || (replyTo.audio ? "🎤 Voice note" : "📷 Photo")}</span>
+            <span className="block truncate text-slate">{replyTo.text || (replyTo.audio ? "🎤 Voice note" : replyTo.video_state ? "🎬 Video" : "📷 Photo")}</span>
           </span>
           <button type="button" onClick={() => setReplyTo(undefined)} className="grid size-11 shrink-0 place-items-center text-slate hover:text-ink" aria-label="Cancel reply">
             <X className="size-4" aria-hidden />
@@ -331,23 +340,26 @@ export function ChatThread(props: Props) {
       )}
       {photo && (
         <div className="flex w-full items-center gap-2">
-          {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
-          <img src={photo.url} alt="Photo to send" className="size-16 rounded-xl object-cover ring-1 ring-line" />
+          {photo.video ? <video src={photo.url} muted playsInline className="size-16 rounded-xl bg-black object-cover ring-1 ring-line" aria-label="Video to send" /> : (
+            /* eslint-disable-next-line @next/next/no-img-element -- local preview */
+            <img src={photo.url} alt="Photo to send" className="size-16 rounded-xl object-cover ring-1 ring-line" />
+          )}
           <button type="button" onClick={() => { URL.revokeObjectURL(photo.url); setPhoto(undefined); }}
-            className="grid size-11 place-items-center text-slate hover:text-ink" aria-label="Remove photo">
+            className="grid size-11 place-items-center text-slate hover:text-ink" aria-label={photo.video ? "Remove video" : "Remove photo"}>
             <X className="size-4" aria-hidden />
           </button>
         </div>
       )}
-      <input ref={picker} type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
+      <input ref={picker} type="file" accept="image/jpeg,image/png,image/webp,video/*" className="hidden"
         onChange={(e) => {
           const f = e.target.files?.[0];
           e.target.value = "";
           if (!f) return;
-          if (f.size > 5 * 1024 * 1024) { setError("Photo must be under 5 MB."); return; }
+          const video = f.type.startsWith("video/");
+          if (video ? f.size > 50 * 1024 * 1024 : f.size > 5 * 1024 * 1024) { setError(video ? "Video must be under 50 MB (up to 1 minute)." : "Photo must be under 5 MB."); return; }
           if (photo) URL.revokeObjectURL(photo.url);
           setError(undefined);
-          setPhoto({ file: f, url: URL.createObjectURL(f) });
+          setPhoto({ file: f, url: URL.createObjectURL(f), video });
         }} />
       {rec !== undefined ? (
         <div className={`flex flex-1 items-center gap-2 rounded-2xl border border-line bg-surface pl-3 ${dock ? "min-h-10 text-sm" : "min-h-12"}`} role="status">
@@ -359,7 +371,7 @@ export function ChatThread(props: Props) {
           </button>
         </div>
       ) : (<>
-      <button type="button" onClick={() => picker.current?.click()} aria-label="Add a photo"
+      <button type="button" onClick={() => picker.current?.click()} aria-label="Add a photo or video"
         className={`grid shrink-0 place-items-center rounded-full text-slate hover:bg-mist hover:text-ink ${dock ? "size-10" : "size-12"}`}>
         <ImagePlus className="size-5" aria-hidden />
       </button>

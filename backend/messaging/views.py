@@ -1,3 +1,5 @@
+import os
+
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.http import Http404
@@ -13,6 +15,7 @@ from accounts.permissions import MODERATOR_ROLES, IsOnboarded, scoped_places
 from common.images import ImageUploadField
 from community import rules as community_rules
 from community.models import ContentStatus, Reaction
+from community.reels import VIDEO_TYPES
 from moderation.models import Report, audit
 
 from . import rules
@@ -177,6 +180,7 @@ class Blocks(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+VIDEO_MAX_BYTES = 50 * 1024 * 1024
 VOICE_MAX_BYTES = 3 * 1024 * 1024
 VOICE_MAX_SECONDS = 120
 
@@ -211,6 +215,9 @@ def message_json(m, me, request):
     return {"reply_to": quote, "id": str(m.pk), "mine": m.sender_id == me.pk, "text": "" if m.hidden else m.text, "hidden": m.hidden,
             "image": request.build_absolute_uri(m.image.url) if m.image and not m.hidden else None,
             "audio": request.build_absolute_uri(m.audio.url) if m.audio and not m.hidden else None, "audio_seconds": m.audio_seconds,
+            "video_state": "" if m.hidden else m.video_state, "video_seconds": m.video_seconds,
+            "video": request.build_absolute_uri(m.video.url) if m.video and not m.hidden else None,
+            "video_poster": request.build_absolute_uri(m.video_poster.url) if m.video_poster and not m.hidden else None,
             "created_at": m.created_at, "read": m.read_at is not None,
             "reactions": [] if m.hidden else [{"type": x.type, "mine": x.user_id == me.pk} for x in m.reactions.all()]}
 
@@ -277,8 +284,15 @@ class Thread(APIView):
                 audio, seconds = voice_note(audio, request.data.get("audio_seconds"))
             except ValueError as e:
                 return fail(e)
+        video = request.data.get("video")
+        if video:
+            if not hasattr(video, "size") or os.path.splitext(video.name)[1].lower() not in VIDEO_TYPES \
+                    or not (video.content_type or "").startswith("video/"):
+                return fail("Choose a video file.")
+            if video.size > VIDEO_MAX_BYTES:
+                return fail("That video is too big. Keep it under 50 MB (up to 1 minute).")
         try:
-            m = rules.send(request.user, other, request.data.get("text"), request.data.get("reply_to"), image, audio, seconds)
+            m = rules.send(request.user, other, request.data.get("text"), request.data.get("reply_to"), image, audio, seconds, video)
         except rules.MessagingError as e:
             return fail(e)
         return Response(message_json(m, request.user, request), status=status.HTTP_201_CREATED)
@@ -353,7 +367,8 @@ class MessageReportQueue(APIView):
             "id": str(r.pk), "reason": r.reason, "text": r.text, "created_at": r.created_at,
             "message": {"id": str(r.message_id), "text": r.message.text,
                         "image": request.build_absolute_uri(r.message.image.url) if r.message.image else None,
-                        "audio": request.build_absolute_uri(r.message.audio.url) if r.message.audio else None, "hidden": r.message.hidden, "created_at": r.message.created_at},
+                        "audio": request.build_absolute_uri(r.message.audio.url) if r.message.audio else None,
+                        "video": request.build_absolute_uri(r.message.video.url) if r.message.video else None, "hidden": r.message.hidden, "created_at": r.message.created_at},
             "sender": person(r.message.sender, request),
         } for r in qs.order_by("created_at")])
 

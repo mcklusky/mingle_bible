@@ -119,12 +119,12 @@ def conversation_for(a, b, create=False):
 
 def preview(m):
     """What a message shows as a one-line preview."""
-    return m.text[:140] or ("🎤 Voice note" if m.audio else "📷 Photo")
+    return m.text[:140] or ("🎤 Voice note" if m.audio else "🎬 Video" if m.video_state else "📷 Photo")
 
 
-def send(user, other, text, reply_to=None, image=None, audio=None, audio_seconds=None):
+def send(user, other, text, reply_to=None, image=None, audio=None, audio_seconds=None, video=None):
     text = (text or "").strip()
-    if not text and not image and not audio:
+    if not text and not image and not audio and not video:
         raise MessagingError("Write a message or add a photo.")
     if len(text) > MAX_LENGTH:
         raise MessagingError(f"Messages can be up to {MAX_LENGTH} characters.")
@@ -139,7 +139,8 @@ def send(user, other, text, reply_to=None, image=None, audio=None, audio_seconds
         except (Message.DoesNotExist, ValueError, ValidationError):
             raise MessagingError("That message isn't in this chat.")
     msg = Message.objects.create(conversation=convo, sender=user, text=text, reply_to=reply_to or None, image=image,
-                                 audio=audio, audio_seconds=audio_seconds)
+                                 audio=audio, audio_seconds=audio_seconds,
+                                 video_source=video, video_state="processing" if video else "")
     Conversation.objects.filter(pk=convo.pk).update(last_message_at=msg.created_at)
     link = f"/messages/{user.pk}"
     # One unread "new message" notice per conversation, not one per message.

@@ -5,6 +5,7 @@ import logging
 import os
 import subprocess
 import tempfile
+from contextlib import contextmanager
 
 from django.core.files import File
 
@@ -31,21 +32,27 @@ def probe_seconds(path: str) -> float:
         raise ReelError("That file isn't a video we can play.") from e
 
 
+@contextmanager
+def encoded(src: str, max_seconds: int, what: str):
+    """Compress src; yields (seconds, mp4 path, jpg poster path) inside a temp folder. Raises ReelError if too long."""
+    seconds = probe_seconds(src)
+    if seconds > max_seconds + 1:
+        raise ReelError(f"{what} can be up to {max_seconds} seconds. Trim it and try again.")
+    with tempfile.TemporaryDirectory() as tmp:
+        mp4, jpg = os.path.join(tmp, "v.mp4"), os.path.join(tmp, "p.jpg")
+        _run(["nice", "-n", "10", "ffmpeg", "-y", "-v", "error", "-i", src, "-t", str(max_seconds),
+              "-vf", SCALE, "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-maxrate", "1200k",
+              "-bufsize", "2400k", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-ac", "2",
+              "-movflags", "+faststart", "-threads", "1", mp4], 600)
+        _run(["ffmpeg", "-y", "-v", "error", "-ss", str(min(0.5, seconds / 2)), "-i", mp4, "-frames:v", "1",
+              "-vf", SCALE, "-q:v", "5", jpg], 120)
+        yield seconds, mp4, jpg
+
+
 def compress(reel: Reel) -> None:
     """Fill reel.video/poster/duration and mark it ready, or mark it failed with a reason."""
-    src = reel.source.path
     try:
-        seconds = probe_seconds(src)
-        if seconds > Reel.MAX_SECONDS + 1:
-            raise ReelError(f"Reels can be up to {Reel.MAX_SECONDS} seconds. Trim it and try again.")
-        with tempfile.TemporaryDirectory() as tmp:
-            mp4, jpg = os.path.join(tmp, "v.mp4"), os.path.join(tmp, "p.jpg")
-            _run(["nice", "-n", "10", "ffmpeg", "-y", "-v", "error", "-i", src, "-t", str(Reel.MAX_SECONDS),
-                  "-vf", SCALE, "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-maxrate", "1200k",
-                  "-bufsize", "2400k", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-ac", "2",
-                  "-movflags", "+faststart", "-threads", "1", mp4], 600)
-            _run(["ffmpeg", "-y", "-v", "error", "-ss", str(min(0.5, seconds / 2)), "-i", mp4, "-frames:v", "1",
-                  "-vf", SCALE, "-q:v", "5", jpg], 120)
+        with encoded(reel.source.path, Reel.MAX_SECONDS, "Reels") as (seconds, mp4, jpg):
             with open(mp4, "rb") as v, open(jpg, "rb") as p:
                 reel.video.save(f"{reel.pk}.mp4", File(v), save=False)
                 reel.poster.save(f"{reel.pk}.jpg", File(p), save=False)

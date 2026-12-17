@@ -65,6 +65,10 @@ def chat_voice_path(instance, filename):
     return f"chat/voice/{uuid.uuid4().hex}{filename[filename.rfind('.'):]}"
 
 
+def chat_video_path(instance, filename):
+    return f"chat/video/{uuid.uuid4().hex}{filename[filename.rfind('.'):].lower()}"
+
+
 class Message(TimeStamped):
     conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE, related_name="messages")
     sender = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="messages_sent")
@@ -72,6 +76,12 @@ class Message(TimeStamped):
     image = models.ImageField(upload_to=chat_photo_path, null=True, blank=True)
     audio = models.FileField(upload_to=chat_voice_path, null=True, blank=True)
     audio_seconds = models.PositiveSmallIntegerField(null=True, blank=True)
+    # A video is compressed by the worker (process_reels) like a reel; the upload is deleted afterwards.
+    video_source = models.FileField(upload_to=chat_video_path, null=True, blank=True)
+    video = models.FileField(upload_to=chat_video_path, null=True, blank=True)
+    video_poster = models.ImageField(upload_to=chat_video_path, null=True, blank=True)
+    video_seconds = models.FloatField(null=True, blank=True)
+    video_state = models.CharField(max_length=12, blank=True, help_text="processing, ready or failed")
     read_at = models.DateTimeField(null=True, blank=True)
     reply_to = models.ForeignKey("self", on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
                                  help_text="The earlier message in this chat this one answers")
