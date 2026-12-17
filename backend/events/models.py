@@ -162,3 +162,24 @@ class EventPhoto(TimeStamped):
     class Meta:
         ordering = ["created_at"]
         indexes = [models.Index(fields=["event", "status", "created_at"])]
+
+
+class PhotoComment(TimeStamped):
+    """A comment on an event photo; one level of replies (a reply to a reply hangs off the same comment)."""
+
+    photo = models.ForeignKey(EventPhoto, on_delete=models.CASCADE, related_name="comments")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="photo_comments")
+    parent = models.ForeignKey("self", on_delete=models.CASCADE, null=True, blank=True, related_name="replies")
+    text = models.TextField()
+    status = models.CharField(max_length=20, default="visible", help_text="community.ContentStatus value")
+
+    class Meta:
+        ordering = ["created_at"]
+
+
+class PhotoCommentLike(TimeStamped):
+    comment = models.ForeignKey(PhotoComment, on_delete=models.CASCADE, related_name="likes")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["comment", "user"], name="one_like_per_photo_comment_user")]

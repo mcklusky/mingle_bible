@@ -1,8 +1,9 @@
 "use client";
 
-import { Flag, ImagePlus, Trash2 } from "lucide-react";
+import { Flag, ImagePlus, MessageCircle, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 
+import { CommentsDrawer } from "@/components/CommentsDrawer";
 import { ReportForm } from "@/components/Feed";
 import { Lightbox, lightboxButton } from "@/components/Lightbox";
 import { Avatar, Card, Notice } from "@/components/ui";
@@ -13,7 +14,7 @@ import { useLoad } from "@/lib/useLoad";
 
 type Photo = {
   id: UUID; url: string; width: number | null; height: number | null; text: string; created_at: string;
-  mine: boolean; can_delete: boolean; author: { id: UUID; display_name: string; photo: string | null };
+  mine: boolean; can_delete: boolean; comment_count?: number; author: { id: UUID; display_name: string; photo: string | null };
 };
 type Album = { can_upload: boolean; photos: Photo[] };
 
@@ -98,6 +99,8 @@ function Viewer({ photos, index, onIndex, onClose, onDeleted, eventId }: {
   photos: Photo[]; index: number; onIndex: (i: number) => void; onClose: () => void; onDeleted: () => void; eventId: UUID;
 }) {
   const [reporting, setReporting] = useState(false);
+  const [commenting, setCommenting] = useState(false);
+  const [counts, setCounts] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
   const p = photos[index];
 
@@ -108,7 +111,7 @@ function Viewer({ photos, index, onIndex, onClose, onDeleted, eventId }: {
   }
 
   return (
-    <Lightbox label="Event photos" index={index} onClose={onClose} onIndex={(i) => { setReporting(false); onIndex(i); }}
+    <Lightbox label="Event photos" index={index} onClose={onClose} onIndex={(i) => { setReporting(false); setCommenting(false); onIndex(i); }}
       images={photos.map((x) => ({ key: x.id, src: x.url, alt: x.text || `Photo by ${x.author.display_name}` }))}
       header={<>
         <Avatar name={p.author.display_name} photo={p.author.photo} size={36} />
@@ -118,8 +121,17 @@ function Viewer({ photos, index, onIndex, onClose, onDeleted, eventId }: {
         {p.can_delete && <button type="button" className={lightboxButton} aria-label="Delete photo" disabled={busy} onClick={remove}><Trash2 className="size-5" aria-hidden /></button>}
         {!p.mine && <button type="button" className={lightboxButton} aria-label="Report photo" aria-expanded={reporting} onClick={() => setReporting((r) => !r)}><Flag className="size-5" aria-hidden /></button>}
       </>}
-      footer={(p.text || reporting) && <>
+      footer={<>
         {p.text && <p className="text-center text-sm text-white/90">{p.text}</p>}
+        <button type="button" onClick={() => setCommenting(true)}
+          className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-white/12 text-sm font-semibold hover:bg-white/20">
+          <MessageCircle className="size-5" aria-hidden />
+          {(() => { const n = counts[p.id] ?? p.comment_count ?? 0; return n ? `${n} comment${n === 1 ? "" : "s"}` : "Comment"; })()}
+        </button>
+        {commenting && (
+          <CommentsDrawer base={`/api/events/photos/${p.id}/comments/`} item="events/photos" reportTarget="photo_cmt" labelId={`photo-comments-${p.id}`}
+            onClose={() => setCommenting(false)} onCount={(n) => setCounts((c) => ({ ...c, [p.id]: n }))} />
+        )}
         {reporting && <div className="rounded-2xl bg-surface p-1 text-ink"><ReportForm targetType="photo" targetId={p.id} onClose={() => setReporting(false)} /></div>}
       </>} />
   );

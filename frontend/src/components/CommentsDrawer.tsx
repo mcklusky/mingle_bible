@@ -14,7 +14,7 @@ type ThreadComment = { id: UUID; author: { id: UUID; display_name: string; photo
 /** Comments drawer over the bottom of a reel or status: replies (one level) and likes.
  * `base` lists and creates; `/api/<item>/comments/<id>/` deletes and `.../like/` likes. */
 export function CommentsDrawer({ base, item, reportTarget, labelId, onClose, onCount }: {
-  base: string; item: "reels" | "statuses"; reportTarget: ReportTarget; labelId: string; onClose: () => void; onCount: (n: number) => void;
+  base: string; item: "reels" | "statuses" | "events/photos"; reportTarget: ReportTarget; labelId: string; onClose: () => void; onCount: (n: number) => void;
 }) {
   const { me } = useAuth();
   const [list, setList] = useState<ThreadComment[] | null>(null);
@@ -95,7 +95,7 @@ export function CommentsDrawer({ base, item, reportTarget, labelId, onClose, onC
   );
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby={labelId} className="absolute inset-0 z-20 flex flex-col justify-end bg-black/40" onClick={onClose}>
+    <div role="dialog" aria-modal="true" aria-labelledby={labelId} className="absolute inset-0 z-20 flex flex-col justify-end bg-black/40" onClick={onClose} onKeyDown={(e) => e.stopPropagation()}>
       <div onClick={(e) => e.stopPropagation()} className="flex max-h-[70%] flex-col rounded-t-3xl bg-surface text-ink">
         <div className="flex items-center justify-between border-b border-line px-4 py-2">
           <h2 id={labelId} className="font-display text-base font-bold">Comments{list ? ` (${list.length})` : ""}</h2>

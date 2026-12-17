@@ -1,8 +1,11 @@
 """Event photo albums. Anyone who can see the event sees its album; people checked in to it (and its organisers)
 add photos once it has started. The uploader or an organiser can delete one; anyone can report it, and
-moderators hide it through the usual moderation queue."""
+moderators hide it through the usual moderation queue.
 
-from django.db.models import Q
+Comments: GET/POST /api/events/photos/<photo_id>/comments/ {text, parent?} (flat, replies carry `parent`),
+DELETE /api/events/photos/comments/<id>/ (my own), PUT/DELETE /api/events/photos/comments/<id>/like/."""
+
+from django.db.models import Count, Exists, OuterRef, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers, status
@@ -15,9 +18,11 @@ from accounts.models import User
 from accounts.permissions import MODERATOR_ROLES, IsOnboarded, scoped_places
 from common.images import ImageUploadField
 from community.models import ContentStatus
+from messaging.rules import blocked_ids
+from notifications import triggers
 
 from . import rules
-from .models import CheckIn, Event, EventPhoto
+from .models import CheckIn, Event, EventPhoto, PhotoComment, PhotoCommentLike
 
 PERMS = [IsAuthenticated, IsOnboarded]
 CAN_UPLOAD = (User.Status.ACTIVE, User.Status.LIMITED)
@@ -30,6 +35,15 @@ class UploadSerializer(serializers.Serializer):
 
 def visible_photos(user):
     return EventPhoto.objects.filter(status=ContentStatus.VISIBLE, event__in=Event.objects.filter(rules.visible_q(user)).values("id"))
+
+
+def visible_photo_comments(user):
+    return (PhotoComment.objects.filter(status=ContentStatus.VISIBLE, photo__in=visible_photos(user).values("id"))
+            .exclude(author_id__in=blocked_ids(user)))
+
+
+def moderated_photo_comments(user):
+    return PhotoComment.objects.filter(photo__in=moderated_photos(user).values("id"))
 
 
 def moderated_photos(user):
@@ -52,6 +66,7 @@ def _row(request, p, user, manages):
     return {
         "id": p.id, "url": request.build_absolute_uri(p.file.url), "width": p.width, "height": p.height, "text": p.text,
         "created_at": p.created_at, "mine": p.author_id == user.id, "can_delete": manages or p.author_id == user.id,
+        "comment_count": getattr(p, "comment_count", 0),
         "author": {"id": a.id, "display_name": a.display_name, "photo": request.build_absolute_uri(a.photo.url) if a.photo else None},
     }
 
@@ -69,7 +84,9 @@ class EventPhotos(APIView):
 
     def get(self, request, pk):
         event, manages = self._event(request, pk)
-        photos = event.photos.filter(status=ContentStatus.VISIBLE).select_related("author")
+        shown = Q(comments__status=ContentStatus.VISIBLE) & (Q(comments__parent=None) | Q(comments__parent__status=ContentStatus.VISIBLE))
+        photos = (event.photos.filter(status=ContentStatus.VISIBLE).select_related("author")
+                  .annotate(comment_count=Count("comments", filter=shown, distinct=True)))
         return Response({"can_upload": _can_upload(request.user, event, manages),
                          "photos": [_row(request, p, request.user, manages) for p in photos]})
 
@@ -98,4 +115,80 @@ class EventPhotoDetail(APIView):
             return Response({"detail": "Not found."}, status=404)
         photo.file.delete(save=False)
         photo.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class PhotoCommentSerializer(serializers.ModelSerializer):
+    author = serializers.SerializerMethodField()
+    text = serializers.CharField(max_length=500)
+    parent = serializers.UUIDField(source="parent_id", required=False, allow_null=True)
+    like_count = serializers.IntegerField(read_only=True, default=0)
+    liked = serializers.BooleanField(read_only=True, default=False)
+
+    class Meta:
+        model = PhotoComment
+        fields = ["id", "author", "text", "parent", "like_count", "liked", "created_at"]
+
+    def get_author(self, c):
+        a = c.author
+        return {"id": str(a.id), "display_name": a.display_name, "photo": a.photo.url if a.photo else None}
+
+    def validate_text(self, value):
+        if not value.strip():
+            raise serializers.ValidationError("Write a comment first.")
+        return value.strip()
+
+
+class PhotoComments(APIView):
+    permission_classes = PERMS
+
+    def get(self, request, photo_id):
+        photo = get_object_or_404(visible_photos(request.user), pk=photo_id)
+        visible = visible_photo_comments(request.user).filter(photo=photo)
+        qs = (visible.filter(Q(parent=None) | Q(parent__in=visible.values("id"))).select_related("author")
+              .annotate(like_count=Count("likes", distinct=True),
+                        liked=Exists(PhotoCommentLike.objects.filter(comment=OuterRef("pk"), user=request.user)))[:300])
+        return Response(PhotoCommentSerializer(qs, many=True).data)
+
+    def post(self, request, photo_id):
+        from community.views import require_interaction
+
+        require_interaction(request.user)
+        photo = get_object_or_404(visible_photos(request.user), pk=photo_id)
+        s = PhotoCommentSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        parent = None
+        if s.validated_data.get("parent_id"):
+            parent = visible_photo_comments(request.user).filter(photo=photo, pk=s.validated_data["parent_id"]).first()
+            if parent is None:
+                return Response({"parent": ["That comment isn't there any more."]}, status=status.HTTP_400_BAD_REQUEST)
+            parent = parent.parent or parent
+        comment = PhotoComment.objects.create(photo=photo, author=request.user, text=s.validated_data["text"], parent=parent)
+        triggers.new_photo_comment(comment)
+        return Response(PhotoCommentSerializer(comment).data, status=status.HTTP_201_CREATED)
+
+
+class PhotoCommentDetail(APIView):
+    permission_classes = PERMS
+
+    def delete(self, request, pk):
+        c = get_object_or_404(PhotoComment, pk=pk, author=request.user)
+        c.status = ContentStatus.DELETED
+        c.save(update_fields=["status", "updated_at"])
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class PhotoCommentLikeView(APIView):
+    permission_classes = PERMS
+
+    def put(self, request, pk):
+        from community.views import require_interaction
+
+        require_interaction(request.user)
+        comment = get_object_or_404(visible_photo_comments(request.user), pk=pk)
+        PhotoCommentLike.objects.get_or_create(comment=comment, user=request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    def delete(self, request, pk):
+        PhotoCommentLike.objects.filter(comment_id=pk, user=request.user).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)

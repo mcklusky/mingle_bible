@@ -15,14 +15,14 @@ from community import rules as community
 from community.models import Comment, ContentStatus, Post, Reel, ReelComment, StatusComment, StatusUpdate
 from community.reels import moderated_reel_comments, moderated_reels, visible_reel_comments, visible_reels
 from community.statuses import moderated_status_comments, moderated_statuses, visible_status_comments, visible_statuses
-from events.models import EventPhoto
-from events.photos import moderated_photos, visible_photos
+from events.models import EventPhoto, PhotoComment
+from events.photos import moderated_photo_comments, moderated_photos, visible_photo_comments, visible_photos
 
 from notifications import triggers
 
 from .models import Feedback, Report, audit
 
-TARGETS = {Report.Target.POST: Post, Report.Target.COMMENT: Comment, Report.Target.PHOTO: EventPhoto, Report.Target.STATUS: StatusUpdate, Report.Target.REEL: Reel, Report.Target.REEL_COMMENT: ReelComment, Report.Target.STATUS_COMMENT: StatusComment}
+TARGETS = {Report.Target.POST: Post, Report.Target.COMMENT: Comment, Report.Target.PHOTO: EventPhoto, Report.Target.STATUS: StatusUpdate, Report.Target.REEL: Reel, Report.Target.REEL_COMMENT: ReelComment, Report.Target.STATUS_COMMENT: StatusComment, Report.Target.PHOTO_COMMENT: PhotoComment}
 
 
 def visible_target(user, target_type, target_id):
@@ -37,6 +37,8 @@ def visible_target(user, target_type, target_id):
         return visible_reel_comments(user).filter(pk=target_id).first()
     if target_type == Report.Target.STATUS_COMMENT:
         return visible_status_comments(user).filter(pk=target_id).first()
+    if target_type == Report.Target.PHOTO_COMMENT:
+        return visible_photo_comments(user).filter(pk=target_id).first()
     posts = community.visible_posts(user)
     if target_type == Report.Target.POST:
         return posts.filter(pk=target_id).first()
@@ -54,6 +56,8 @@ def moderated_targets(user, target_type):
         return moderated_reel_comments(user)
     if target_type == Report.Target.STATUS_COMMENT:
         return moderated_status_comments(user)
+    if target_type == Report.Target.PHOTO_COMMENT:
+        return moderated_photo_comments(user)
     if target_type == Report.Target.POST:
         return Post.objects.filter(community.moderated_q(user))
     return community.moderated_comments(user)
@@ -117,6 +121,7 @@ class Queue(APIView):
         reels = moderated_targets(user, Report.Target.REEL)
         reel_comments = moderated_targets(user, Report.Target.REEL_COMMENT)
         status_comments = moderated_targets(user, Report.Target.STATUS_COMMENT)
+        photo_comments = moderated_targets(user, Report.Target.PHOTO_COMMENT)
         reports = Report.objects.filter(
             Q(target_type=Report.Target.POST, target_id__in=posts.values("id"))
             | Q(target_type=Report.Target.COMMENT, target_id__in=comments.values("id"))
@@ -124,7 +129,8 @@ class Queue(APIView):
             | Q(target_type=Report.Target.STATUS, target_id__in=statuses.values("id"))
             | Q(target_type=Report.Target.REEL, target_id__in=reels.values("id"))
             | Q(target_type=Report.Target.REEL_COMMENT, target_id__in=reel_comments.values("id"))
-            | Q(target_type=Report.Target.STATUS_COMMENT, target_id__in=status_comments.values("id")),
+            | Q(target_type=Report.Target.STATUS_COMMENT, target_id__in=status_comments.values("id"))
+            | Q(target_type=Report.Target.PHOTO_COMMENT, target_id__in=photo_comments.values("id")),
             status=Report.Status.OPEN,
         ).order_by("created_at")
         targets = {
@@ -135,6 +141,7 @@ class Queue(APIView):
             Report.Target.REEL: reels.select_related("author").in_bulk([r.target_id for r in reports if r.target_type == "reel"]),
             Report.Target.REEL_COMMENT: reel_comments.select_related("author").in_bulk([r.target_id for r in reports if r.target_type == "reel_cmt"]),
             Report.Target.STATUS_COMMENT: status_comments.select_related("author").in_bulk([r.target_id for r in reports if r.target_type == "status_cmt"]),
+            Report.Target.PHOTO_COMMENT: photo_comments.select_related("author").in_bulk([r.target_id for r in reports if r.target_type == "photo_cmt"]),
         }
         pending = posts.filter(status=ContentStatus.PENDING_REVIEW).select_related("author").order_by("created_at")
         return Response({

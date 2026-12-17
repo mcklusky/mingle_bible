@@ -76,3 +76,24 @@ class EventPhotoTests(EventFixture):
         self.assertEqual((hidden.title, hidden.link), ("Your photo was hidden", "/guidelines"))
         self.assertTrue(Notification.objects.filter(user=self.m_a2, type="report_outcome", link=f"/events/{self.ev.id}").exists())
         self.assertEqual(Report.objects.get().status, "actioned")
+
+    def test_comments_replies_likes_and_reports(self):
+        pid = self.upload(self.m_a1).json()["id"]
+        url = f"/api/events/photos/{pid}/comments/"
+        top = self.client_for(self.m_a2).post(url, {"text": "Great shot!"}, format="json")
+        self.assertEqual(top.status_code, 201, top.content)
+        top = top.json()["id"]
+        reply = self.client_for(self.m_a1).post(url, {"text": "Thank you!", "parent": top}, format="json").json()
+        self.assertEqual(reply["parent"], top)
+        self.assertTrue(Notification.objects.filter(user=self.m_a1, title__contains="commented on your photo").exists())
+        self.assertTrue(Notification.objects.filter(user=self.m_a2, title__contains="replied to your comment").exists())
+        self.assertEqual(self.client_for(self.m_a1).put(f"/api/events/photos/comments/{top}/like/").status_code, 204)
+        rows = {c["id"]: c for c in self.client_for(self.m_a1).get(url).json()}
+        self.assertEqual((rows[top]["like_count"], rows[top]["liked"], len(rows)), (1, True, 2))
+        self.assertEqual(self.client_for(self.m_a1).get(self.url).json()["photos"][0]["comment_count"], 2)
+        rep = self.client_for(self.m_a1).post("/api/reports/", {"target_type": "photo_cmt", "target_id": top, "reason": "spam"}, format="json")
+        self.assertEqual(rep.status_code, 201)
+        hide = self.client_for(self.national).post(f"/api/moderation/photo_cmt/{top}/", {"action": "hide", "reason": "spam"}, format="json")
+        self.assertEqual(hide.status_code, 200)
+        self.assertEqual(self.client_for(self.m_a1).get(url).json(), [])  # its reply goes with it
+        self.assertEqual(self.client_for(self.m_a2).delete(f"/api/events/photos/comments/{reply['id']}/").status_code, 404)  # not theirs

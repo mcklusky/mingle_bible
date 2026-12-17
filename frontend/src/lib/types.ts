@@ -163,7 +163,7 @@ export type CheckInResult = {
 };
 
 export type ModTarget = { id: UUID; text: string; status: Post["status"]; author: { id: UUID; display_name: string }; image: string | null };
-export type ReportTarget = "post" | "comment" | "photo" | "status" | "reel" | "reel_cmt" | "status_cmt";
+export type ReportTarget = "post" | "comment" | "photo" | "status" | "reel" | "reel_cmt" | "status_cmt" | "photo_cmt";
 export type ModQueue = {
   reports: { id: UUID; target_type: ReportTarget; target_id: UUID; reason: string; text: string; created_at: string; target: ModTarget }[];
   pending_posts: ModTarget[];
