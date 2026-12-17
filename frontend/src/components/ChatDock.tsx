@@ -116,7 +116,7 @@ export function MessengerMenu({ count, label, className = "" }: { count: number;
                       <span className="min-w-0 flex-1">
                         <span className={`block truncate ${c.unread ? "font-extrabold" : "font-semibold"}`}>{c.user.display_name}</span>
                         <span className={`block truncate text-sm ${c.unread ? "font-semibold text-ink" : "text-slate"}`}>
-                          {c.last ? `${c.last.hidden ? "Message removed" : `${c.last.mine ? "You: " : ""}${c.last.text}`} · ${timeAgo(c.last.created_at)}` : ""}
+                          {c.last ? `${c.last.hidden ? "Message removed" : `${c.last.mine ? "You: " : ""}${c.last.text || (c.last.image ? "📷 Photo" : "")}`} · ${timeAgo(c.last.created_at)}` : ""}
                         </span>
                       </span>
                       {c.unread > 0 && <span className="size-3 shrink-0 rounded-full bg-orange" aria-label={`${c.unread} unread`} />}

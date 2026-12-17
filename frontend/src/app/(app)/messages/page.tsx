@@ -54,7 +54,7 @@ function Chats() {
                 {c.last && <span className="shrink-0 text-xs text-slate">{timeAgo(c.last.created_at)}</span>}
               </span>
               <span className="block truncate text-sm text-slate">
-                {c.last ? (c.last.hidden ? "Message removed" : `${c.last.mine ? "You: " : ""}${c.last.text}`) : ""}
+                {c.last ? (c.last.hidden ? "Message removed" : `${c.last.mine ? "You: " : ""}${c.last.text || (c.last.image ? "📷 Photo" : "")}`) : ""}
               </span>
             </span>
             {c.unread > 0 && <span className="grid size-6 place-items-center rounded-full bg-orange text-xs font-bold text-on-accent" aria-label={`${c.unread} unread`}>{c.unread}</span>}

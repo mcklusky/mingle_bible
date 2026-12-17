@@ -1,3 +1,10 @@
+import shutil
+import tempfile
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
+
+from community.tests import jpeg
 from events.models import CheckIn, Registration
 from events.tests import EventFixture
 from notifications.models import Notification
@@ -163,3 +170,34 @@ class MessageReplyTests(MessagingFixture):
         Message.objects.filter(pk=mid).update(hidden=True)  # the quote hides its text once a moderator removes it
         quote = self.client_for(self.m_a1).get(f"/api/conversations/{self.m_a2.id}/").json()["messages"][1]["reply_to"]
         self.assertEqual((quote["mine"], quote["text"], quote["hidden"]), (True, "", True))
+
+
+CHAT_MEDIA = tempfile.mkdtemp()
+
+
+@override_settings(MEDIA_ROOT=CHAT_MEDIA)
+class MessagePhotoTests(MessagingFixture):
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(CHAT_MEDIA, ignore_errors=True)
+
+    def test_send_a_photo_with_or_without_words(self):
+        self.connect(self.m_a1, self.m_a2)
+        url = f"/api/conversations/{self.m_a2.id}/"
+        r = self.client_for(self.m_a1).post(url, {"image": jpeg()}, format="multipart")
+        self.assertEqual(r.status_code, 201)
+        img = r.json()["image"]
+        self.assertRegex(img, r"/media/chat/[0-9a-f]{32}\.webp$")  # re-encoded, unguessable name
+        self.assertEqual(Notification.objects.filter(user=self.m_a2).latest("created_at").body, "📷 Photo")
+        r = self.client_for(self.m_a1).post(url, {"image": jpeg(), "text": "Fireside pics"}, format="multipart")
+        self.assertEqual((r.status_code, r.json()["text"]), (201, "Fireside pics"))
+        # Not a photo, or nothing at all: refused.
+        bad = SimpleUploadedFile("x.jpg", b"not an image", content_type="image/jpeg")
+        self.assertEqual(self.client_for(self.m_a1).post(url, {"image": bad}, format="multipart").status_code, 400)
+        self.assertEqual(self.client_for(self.m_a1).post(url, {"text": " "}, format="json").status_code, 400)
+        # The other person sees it; a removed message hides the photo too.
+        mid = self.client_for(self.m_a2).get(f"/api/conversations/{self.m_a1.id}/").json()["messages"][0]
+        self.assertEqual(mid["image"], img)
+        Message.objects.filter(pk=mid["id"]).update(hidden=True)
+        self.assertIsNone(self.client_for(self.m_a2).get(f"/api/conversations/{self.m_a1.id}/").json()["messages"][0]["image"])

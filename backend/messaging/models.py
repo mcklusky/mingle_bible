@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
@@ -53,10 +55,16 @@ class Conversation(TimeStamped):
         return self.user_b if self.user_a_id == user.id else self.user_a
 
 
+def chat_photo_path(instance, filename):
+    # Private chat photos: a long random name so the link can't be guessed.
+    return f"chat/{uuid.uuid4().hex}.webp"
+
+
 class Message(TimeStamped):
     conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE, related_name="messages")
     sender = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="messages_sent")
-    text = models.TextField()
+    text = models.TextField(blank=True)
+    image = models.ImageField(upload_to=chat_photo_path, null=True, blank=True)
     read_at = models.DateTimeField(null=True, blank=True)
     reply_to = models.ForeignKey("self", on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
                                  help_text="The earlier message in this chat this one answers")

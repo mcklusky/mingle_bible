@@ -1,11 +1,12 @@
 "use client";
 
-import { ChevronLeft, Flag, Maximize2, Minus, Reply, Send, ShieldOff, SmilePlus, X } from "lucide-react";
+import { ChevronLeft, Flag, ImagePlus, Maximize2, Minus, Reply, Send, ShieldOff, SmilePlus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { REPORT_REASONS } from "@/components/Feed";
+import { Lightbox } from "@/components/Lightbox";
 import { REACTIONS } from "@/components/Reactions";
 import { Avatar, Button, ErrorState, Notice, Spinner } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -30,6 +31,9 @@ export function ChatThread(props: Props) {
   const thread = useLoad<ThreadData>(`thread-${userId}`, () => api(`/api/conversations/${userId}/`));
   const [text, setText] = useState("");
   const [replyTo, setReplyTo] = useState<ChatMessage>();
+  const [photo, setPhoto] = useState<{ file: File; url: string }>();
+  const [viewing, setViewing] = useState<string>(); // full-screen photo
+  const picker = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const swipeStart = useRef<{ x: number; y: number; dx: number }>(undefined);
   const [swipe, setSwipe] = useState<{ id: string; dx: number }>();
@@ -79,11 +83,21 @@ export function ChatThread(props: Props) {
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
-    if (!text.trim()) return;
+    if (!text.trim() && !photo) return;
     setBusy(true);
     setError(undefined);
     try {
-      await api(`/api/conversations/${userId}/`, { body: { text, reply_to: replyTo?.id } });
+      if (photo) {
+        const form = new FormData();
+        form.append("image", photo.file);
+        form.append("text", text);
+        if (replyTo) form.append("reply_to", replyTo.id);
+        await api(`/api/conversations/${userId}/`, { method: "POST", form });
+        URL.revokeObjectURL(photo.url);
+        setPhoto(undefined);
+      } else {
+        await api(`/api/conversations/${userId}/`, { body: { text, reply_to: replyTo?.id } });
+      }
       setText("");
       setReplyTo(undefined);
       thread.reload();
@@ -171,6 +185,12 @@ export function ChatThread(props: Props) {
                   <span className="line-clamp-2">{m.reply_to.hidden ? "Removed by a moderator" : m.reply_to.text}</span>
                 </span>
               )}
+              {m.image && !m.hidden && (
+                <button type="button" onClick={() => setViewing(m.image!)} className={`block ${m.text ? "mb-1" : ""}`} aria-label="Open photo">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- user upload, already resized on the server */}
+                  <img src={m.image} alt="" loading="lazy" className="max-h-72 w-auto max-w-full rounded-xl object-cover" />
+                </button>
+              )}
               {m.hidden ? "Removed by a moderator" : m.text}
               {!m.hidden && reactionsOf(m).length > 0 && (
                 <span className={`absolute -bottom-2.5 ${m.mine ? "left-2" : "right-2"} flex h-5 items-center gap-0.5 rounded-full bg-surface px-1 text-xs leading-none shadow-sm ring-1 ring-line`}>
@@ -225,6 +245,10 @@ export function ChatThread(props: Props) {
           <Button variant="ghost" full onClick={() => setReporting(undefined)}>Cancel</Button>
         </div>
       )}
+      {viewing && (
+        <Lightbox label="Photo" images={[{ key: viewing, src: viewing, alt: `Photo in your chat with ${name}` }]} index={0}
+          onIndex={() => {}} onClose={() => setViewing(undefined)} />
+      )}
     </>
   );
 
@@ -234,16 +258,40 @@ export function ChatThread(props: Props) {
         <div className="flex w-full items-center gap-2 rounded-xl border-l-2 border-orange bg-mist py-1 pl-3 text-sm">
           <span className="min-w-0 flex-1">
             <span className="block text-xs font-semibold text-ink">Replying to {replyTo.mine ? "yourself" : name}</span>
-            <span className="block truncate text-slate">{replyTo.text}</span>
+            <span className="block truncate text-slate">{replyTo.text || "📷 Photo"}</span>
           </span>
           <button type="button" onClick={() => setReplyTo(undefined)} className="grid size-11 shrink-0 place-items-center text-slate hover:text-ink" aria-label="Cancel reply">
             <X className="size-4" aria-hidden />
           </button>
         </div>
       )}
+      {photo && (
+        <div className="flex w-full items-center gap-2">
+          {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
+          <img src={photo.url} alt="Photo to send" className="size-16 rounded-xl object-cover ring-1 ring-line" />
+          <button type="button" onClick={() => { URL.revokeObjectURL(photo.url); setPhoto(undefined); }}
+            className="grid size-11 place-items-center text-slate hover:text-ink" aria-label="Remove photo">
+            <X className="size-4" aria-hidden />
+          </button>
+        </div>
+      )}
+      <input ref={picker} type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (!f) return;
+          if (f.size > 5 * 1024 * 1024) { setError("Photo must be under 5 MB."); return; }
+          if (photo) URL.revokeObjectURL(photo.url);
+          setError(undefined);
+          setPhoto({ file: f, url: URL.createObjectURL(f) });
+        }} />
+      <button type="button" onClick={() => picker.current?.click()} aria-label="Add a photo"
+        className={`grid shrink-0 place-items-center rounded-full text-slate hover:bg-mist hover:text-ink ${dock ? "size-10" : "size-12"}`}>
+        <ImagePlus className="size-5" aria-hidden />
+      </button>
       <label className="flex-1">
         <span className="sr-only">Message {name}</span>
-        <textarea ref={box} rows={1} maxLength={2000} required value={text} onChange={(e) => setText(e.target.value)} placeholder="Aa"
+        <textarea ref={box} rows={1} maxLength={2000} required={!photo} value={text} onChange={(e) => setText(e.target.value)} placeholder="Aa"
           onKeyDown={(e) => { if (dock && e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
           className={`block w-full resize-none rounded-2xl border border-line bg-surface text-ink placeholder:text-slate focus:border-link focus:outline-none focus:ring-3 focus:ring-orange/25 ${dock ? "max-h-24 min-h-10 px-3 py-2 text-sm" : "max-h-40 min-h-12 resize-y px-4 py-3 text-base"}`} />
       </label>

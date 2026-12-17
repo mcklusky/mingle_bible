@@ -117,10 +117,10 @@ def conversation_for(a, b, create=False):
     return Conversation.objects.filter(user_a=x, user_b=y).first()
 
 
-def send(user, other, text, reply_to=None):
+def send(user, other, text, reply_to=None, image=None):
     text = (text or "").strip()
-    if not text:
-        raise MessagingError("Write a message first.")
+    if not text and not image:
+        raise MessagingError("Write a message or add a photo.")
     if len(text) > MAX_LENGTH:
         raise MessagingError(f"Messages can be up to {MAX_LENGTH} characters.")
     if user.status not in CAN_MESSAGE:
@@ -133,10 +133,10 @@ def send(user, other, text, reply_to=None):
             reply_to = convo.messages.get(pk=reply_to)
         except (Message.DoesNotExist, ValueError, ValidationError):
             raise MessagingError("That message isn't in this chat.")
-    msg = Message.objects.create(conversation=convo, sender=user, text=text, reply_to=reply_to or None)
+    msg = Message.objects.create(conversation=convo, sender=user, text=text, reply_to=reply_to or None, image=image)
     Conversation.objects.filter(pk=convo.pk).update(last_message_at=msg.created_at)
     link = f"/messages/{user.pk}"
     # One unread "new message" notice per conversation, not one per message.
     if not Notification.objects.filter(user=other, type=Notification.Type.MESSAGE, link=link, read_at__isnull=True).exists():
-        notify([other], Notification.Type.MESSAGE, f"New message from {user.display_name}", text[:140], link)
+        notify([other], Notification.Type.MESSAGE, f"New message from {user.display_name}", text[:140] or "📷 Photo", link)
     return msg

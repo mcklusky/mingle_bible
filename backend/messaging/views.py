@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 
 from accounts.models import User
 from accounts.permissions import MODERATOR_ROLES, IsOnboarded, scoped_places
+from common.images import ImageUploadField
 from community import rules as community_rules
 from community.models import ContentStatus, Reaction
 from moderation.models import Report, audit
@@ -176,10 +177,11 @@ class Blocks(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-def message_json(m, me):
+def message_json(m, me, request):
     r = m.reply_to
-    quote = r and {"id": str(r.pk), "mine": r.sender_id == me.pk, "text": "" if r.hidden else r.text[:140], "hidden": r.hidden}
+    quote = r and {"id": str(r.pk), "mine": r.sender_id == me.pk, "text": "" if r.hidden else (r.text[:140] or "📷 Photo"), "hidden": r.hidden}
     return {"reply_to": quote, "id": str(m.pk), "mine": m.sender_id == me.pk, "text": "" if m.hidden else m.text, "hidden": m.hidden,
+            "image": request.build_absolute_uri(m.image.url) if m.image and not m.hidden else None,
             "created_at": m.created_at, "read": m.read_at is not None,
             "reactions": [] if m.hidden else [{"type": x.type, "mine": x.user_id == me.pk} for x in m.reactions.all()]}
 
@@ -203,7 +205,7 @@ class ConversationList(APIView):
             if other.pk in hidden or other.status == User.Status.DELETED:
                 continue
             last = c.messages.order_by("-created_at").first()
-            out.append({"user": person(other, request), "last": message_json(last, me) if last else None, "unread": c.unread,
+            out.append({"user": person(other, request), "last": message_json(last, me, request) if last else None, "unread": c.unread,
                         "connected": rules.are_connected(me, other)})
         return Response(out)
 
@@ -228,17 +230,23 @@ class Thread(APIView):
             msgs = list(qs.order_by("-created_at")[: self.PAGE])[::-1]
             convo.messages.filter(read_at__isnull=True).exclude(sender=me).update(read_at=timezone.now())
         return Response({"user": person(other, request), "connected": rules.are_connected(me, other),
-                         "messages": [message_json(m, me) for m in msgs], "more": len(msgs) == self.PAGE})
+                         "messages": [message_json(m, me, request) for m in msgs], "more": len(msgs) == self.PAGE})
 
     def post(self, request, user_id):
         other = other_user(request.user, user_id)
         if other is None:
             return fail("That's you.")
+        image = request.data.get("image")
+        if image:
+            try:
+                image = ImageUploadField(max_px=1280).run_validation(image)
+            except serializers.ValidationError as e:
+                return fail(e.detail[0])
         try:
-            m = rules.send(request.user, other, request.data.get("text"), request.data.get("reply_to"))
+            m = rules.send(request.user, other, request.data.get("text"), request.data.get("reply_to"), image)
         except rules.MessagingError as e:
             return fail(e)
-        return Response(message_json(m, request.user), status=status.HTTP_201_CREATED)
+        return Response(message_json(m, request.user, request), status=status.HTTP_201_CREATED)
 
 
 class ReactToMessage(APIView):
@@ -260,12 +268,12 @@ class ReactToMessage(APIView):
         if kind not in Reaction.Type.values:
             return fail("Pick a reaction.")
         MessageReaction.objects.update_or_create(message=msg, user=request.user, defaults={"type": kind})
-        return Response(message_json(msg, request.user))
+        return Response(message_json(msg, request.user, request))
 
     def delete(self, request, pk):
         msg = self._message(request, pk)
         MessageReaction.objects.filter(message=msg, user=request.user).delete()
-        return Response(message_json(msg, request.user))
+        return Response(message_json(msg, request.user, request))
 
 
 class ReportMessageSerializer(serializers.Serializer):
@@ -308,7 +316,8 @@ class MessageReportQueue(APIView):
         qs = moderated_message_reports(request.user).filter(status=MessageReport.Status.OPEN).select_related("message__sender", "reporter")
         return Response([{
             "id": str(r.pk), "reason": r.reason, "text": r.text, "created_at": r.created_at,
-            "message": {"id": str(r.message_id), "text": r.message.text, "hidden": r.message.hidden, "created_at": r.message.created_at},
+            "message": {"id": str(r.message_id), "text": r.message.text,
+                        "image": request.build_absolute_uri(r.message.image.url) if r.message.image else None, "hidden": r.message.hidden, "created_at": r.message.created_at},
             "sender": person(r.message.sender, request),
         } for r in qs.order_by("created_at")])
 
