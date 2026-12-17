@@ -11,7 +11,7 @@ from rest_framework.views import APIView
 from community.rules import my_groups
 from community.views import require_interaction
 from notifications.models import Notification
-from notifications.service import notify
+from notifications.service import notify, push_in_background
 
 from .calls import MAX_SDP
 from .models import CallSignal, GroupCall, GroupCallMember
@@ -76,8 +76,10 @@ class GroupCallView(APIView):
         if started:
             kind = "video" if call.video else "voice"
             members = group.members.exclude(pk=request.user.pk).filter(status__in=("active", "limited"))
-            notify(members, Notification.Type.ANNOUNCEMENT, f"{request.user.display_name} started a {kind} call in {group.name}",
-                   "Tap to join.", f"/groups/{group.pk}")
+            title, link = f"{request.user.display_name} started a {kind} call in {group.name}", f"/groups/{group.pk}"
+            notify(members, Notification.Type.ANNOUNCEMENT, title, "Tap to join.", link, delivered_at=now)
+            push_in_background(members, {"title": title, "body": "Tap to join.", "link": link, "tag": f"gcall-{call.pk}",
+                                         "ring": True}, ttl=120)
         data = call_json(call, request.user, request)
         data["others"] = [person(m.user, request) for m in others]
         return Response(data, status=status.HTTP_201_CREATED if started else status.HTTP_200_OK)

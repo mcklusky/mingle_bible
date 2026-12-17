@@ -170,6 +170,31 @@ class PrivateGroupTests(GroupFixture):
 class GroupCallTests(GroupFixture):
     SDP = "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\n"
 
+    def test_start_pushes_members_at_once(self):
+        import json
+        import threading
+        from unittest import mock
+
+        from django.test import override_settings
+
+        from notifications.models import Notification, PushSubscription
+
+        g = self.make_group()
+        for u in (self.m_a1, self.m_a2):
+            self.join(u, g)
+        PushSubscription.objects.create(user=self.m_a2, endpoint="https://push.example/x", keys={"p256dh": "k", "auth": "a"})
+        with override_settings(VAPID_PRIVATE_KEY="key"), mock.patch("pywebpush.webpush") as webpush:
+            self.client_for(self.m_a1).post(f"/api/groups/{g.id}/call/", {}, format="json")
+            for t in threading.enumerate():
+                if t.name == "push":
+                    t.join(5)
+        sent = json.loads(webpush.call_args.kwargs["data"])
+        self.assertEqual((sent["ring"], sent["link"]), (True, f"/groups/{g.id}"))
+        self.assertTrue(sent["tag"].startswith("gcall-"))
+        # Already pushed, so notify_tick won't send it a second time.
+        n = Notification.objects.get(user=self.m_a2, title__contains="started a voice call")
+        self.assertIsNotNone(n.delivered_at)
+
     def test_start_join_signal_leave(self):
         from datetime import timedelta
 

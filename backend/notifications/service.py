@@ -1,6 +1,7 @@
 """Create notifications (notify) and deliver them (deliver_pending, send_due_reminders), run from notify_tick."""
 import json
 import logging
+import threading
 from datetime import timedelta
 
 from django.conf import settings
@@ -16,10 +17,12 @@ T = Notification.Type
 BATCH = 200
 
 
-def notify(users, type, title, body="", link="", sms_fallback=False):
-    """Queue one notification per user. `users`: iterable of User or a queryset."""
+def notify(users, type, title, body="", link="", sms_fallback=False, delivered_at=None):
+    """Queue one notification per user. `users`: iterable of User or a queryset.
+    delivered_at: set when it was already pushed some other way, so notify_tick skips it."""
     rows = [
-        Notification(user=u, type=type, title=title[:120], body=body[:300], link=link, sms_fallback=sms_fallback)
+        Notification(user=u, type=type, title=title[:120], body=body[:300], link=link, sms_fallback=sms_fallback,
+                     delivered_at=delivered_at)
         for u in users
     ]
     Notification.objects.bulk_create(rows, batch_size=500)
@@ -58,6 +61,26 @@ def push_now(user, payload, ttl):
         return False
     data = json.dumps(payload)
     return any([_push(s, data, ttl=ttl, urgent=True) for s in PushSubscription.objects.filter(user=user)])
+
+
+def push_in_background(users, payload, ttl):
+    """Push to many people without holding up the request (one slow push service must not stall it)."""
+    if not settings.VAPID_PRIVATE_KEY:
+        return
+    subs = list(PushSubscription.objects.filter(user__in=users))
+    data = json.dumps(payload)
+
+    def run():
+        from django.db import connection
+
+        try:
+            # shortcut: one thread pushing in a loop; move to the worker queue if groups reach thousands.
+            for s in subs:
+                _push(s, data, ttl=ttl, urgent=True)
+        finally:
+            connection.close()
+
+    threading.Thread(target=run, name="push", daemon=True).start()
 
 
 def deliver_pending(now=None):

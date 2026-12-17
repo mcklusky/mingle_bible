@@ -68,7 +68,7 @@ self.addEventListener("push", (event) => {
         tag: data.tag || "",
         renotify: Boolean(data.tag),
         requireInteraction: Boolean(data.call),
-        vibrate: data.call ? [800, 400, 800, 400, 800, 400, 800, 400, 800] : undefined,
+        vibrate: data.call || data.ring ? [800, 400, 800, 400, 800, 400, 800, 400, 800] : undefined,
       });
     })(),
   );
