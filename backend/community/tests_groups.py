@@ -195,6 +195,40 @@ class GroupCallTests(GroupFixture):
         n = Notification.objects.get(user=self.m_a2, title__contains="started a voice call")
         self.assertIsNotNone(n.delivered_at)
 
+    def test_ended_alert_replaces_started_alert(self):
+        import json
+        import threading
+        from unittest import mock
+
+        from django.test import override_settings
+
+        from notifications.models import PushSubscription
+
+        g = self.make_group()  # gp_admin is in the group but never joins the call
+        for u in (self.m_a1, self.m_a2):
+            self.join(u, g)
+        for u, e in ((self.m_a2, "https://push.example/joined"), (self.gp_admin, "https://push.example/away")):
+            PushSubscription.objects.create(user=u, endpoint=e, keys={"p256dh": "k", "auth": "a"})
+
+        def wait():
+            for t in threading.enumerate():
+                if t.name == "push":
+                    t.join(5)
+
+        with override_settings(VAPID_PRIVATE_KEY="key"), mock.patch("pywebpush.webpush") as webpush:
+            cid = self.client_for(self.m_a1).post(f"/api/groups/{g.id}/call/", {"video": True}, format="json").json()["id"]
+            self.client_for(self.m_a2).post(f"/api/groups/{g.id}/call/", {}, format="json")
+            wait()
+            webpush.reset_mock()
+            for u in (self.m_a1, self.m_a2):
+                self.client_for(u).post(f"/api/group-calls/{cid}/leave/")
+            self.client_for(self.m_a1).get(f"/api/groups/{g.id}/call/")  # a later look must not send it again
+            wait()
+        sent = [(c.kwargs["subscription_info"]["endpoint"], json.loads(c.kwargs["data"])) for c in webpush.call_args_list]
+        self.assertEqual([e for e, _ in sent], ["https://push.example/away"])
+        self.assertEqual((sent[0][1]["tag"], sent[0][1]["quiet"]), (f"gcall-{cid}", True))
+        self.assertIn("has ended", sent[0][1]["title"])
+
     def test_start_join_signal_leave(self):
         from datetime import timedelta
 

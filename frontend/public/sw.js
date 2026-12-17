@@ -66,7 +66,7 @@ self.addEventListener("push", (event) => {
         badge: "/icon-192.png",
         data: { link: data.link || "/notifications" },
         tag: data.tag || "",
-        renotify: Boolean(data.tag),
+        renotify: Boolean(data.tag) && !data.quiet,
         requireInteraction: Boolean(data.call),
         vibrate: data.call || data.ring ? [800, 400, 800, 400, 800, 400, 800, 400, 800] : undefined,
       });

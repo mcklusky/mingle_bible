@@ -30,8 +30,20 @@ def here(call, end_if_empty=True):
         call.save(update_fields=["recording_by", "updated_at"])
     if end_if_empty and not members and not call.ended_at:
         call.ended_at = now
-        call.save(update_fields=["ended_at", "updated_at"])
+        # Conditional update: only the request that actually ends it sends the "ended" alert.
+        if GroupCall.objects.filter(pk=call.pk, ended_at=None).update(ended_at=now, updated_at=now):
+            ended_alert(call)
     return members
+
+
+def ended_alert(call):
+    """Swap the "started a call" phone alert for "has ended", for members who never joined."""
+    group, kind = call.group, "video" if call.video else "voice"
+    joined = call.members.values("user")
+    people = group.members.filter(status__in=("active", "limited")).exclude(pk__in=joined)
+    push_in_background(people, {"title": f"{call.started_by.display_name}'s {kind} call in {group.name} has ended",
+                                "body": "", "link": f"/groups/{group.pk}", "tag": f"gcall-{call.pk}", "quiet": True},
+                       ttl=120)
 
 
 def live_call(group):
