@@ -97,3 +97,17 @@ class EventPhotoTests(EventFixture):
         self.assertEqual(hide.status_code, 200)
         self.assertEqual(self.client_for(self.m_a1).get(url).json(), [])  # its reply goes with it
         self.assertEqual(self.client_for(self.m_a2).delete(f"/api/events/photos/comments/{reply['id']}/").status_code, 404)  # not theirs
+
+    def test_photo_likes(self):
+        pid = self.upload(self.m_a1).json()["id"]
+        like = f"/api/events/photos/{pid}/like/"
+        self.assertEqual(self.client_for(self.m_a2).put(like).status_code, 204)
+        self.client_for(self.m_a2).put(like)  # twice is still one like
+        row = self.client_for(self.m_a2).get(self.url).json()["photos"][0]
+        self.assertEqual((row["like_count"], row["liked"]), (1, True))
+        self.assertFalse(self.client_for(self.m_a1).get(self.url).json()["photos"][0]["liked"])
+        self.client_for(self.m_a2).delete(like)
+        self.assertEqual(self.client_for(self.m_a2).get(self.url).json()["photos"][0]["like_count"], 0)
+        hidden = self.event(title="Not for you", audience="ward", scope_id=self.b1.id, starts_at=self.now - timedelta(hours=2))
+        p2 = EventPhoto.objects.create(event=hidden, author=self.national, file=EventPhoto.objects.get(pk=pid).file.name)
+        self.assertEqual(self.client_for(self.m_a1).put(f"/api/events/photos/{p2.id}/like/").status_code, 404)

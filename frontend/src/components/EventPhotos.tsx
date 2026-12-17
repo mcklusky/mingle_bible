@@ -1,6 +1,6 @@
 "use client";
 
-import { Flag, ImagePlus, MessageCircle, Trash2 } from "lucide-react";
+import { Flag, Heart, ImagePlus, MessageCircle, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { CommentsDrawer } from "@/components/CommentsDrawer";
@@ -14,7 +14,7 @@ import { useLoad } from "@/lib/useLoad";
 
 type Photo = {
   id: UUID; url: string; width: number | null; height: number | null; text: string; created_at: string;
-  mine: boolean; can_delete: boolean; comment_count?: number; author: { id: UUID; display_name: string; photo: string | null };
+  mine: boolean; can_delete: boolean; comment_count?: number; like_count?: number; liked?: boolean; author: { id: UUID; display_name: string; photo: string | null };
 };
 type Album = { can_upload: boolean; photos: Photo[] };
 
@@ -101,8 +101,17 @@ function Viewer({ photos, index, onIndex, onClose, onDeleted, eventId }: {
   const [reporting, setReporting] = useState(false);
   const [commenting, setCommenting] = useState(false);
   const [counts, setCounts] = useState<Record<string, number>>({});
+  const [likes, setLikes] = useState<Record<string, { liked: boolean; n: number }>>({}); // optimistic overrides
   const [busy, setBusy] = useState(false);
   const p = photos[index];
+
+  const like = likes[p.id] ?? { liked: !!p.liked, n: p.like_count ?? 0 };
+  async function toggleLike() {
+    const next = { liked: !like.liked, n: like.n + (like.liked ? -1 : 1) };
+    setLikes((l) => ({ ...l, [p.id]: next }));
+    try { await api(`/api/events/photos/${p.id}/like/`, { method: next.liked ? "PUT" : "DELETE" }); }
+    catch { setLikes((l) => ({ ...l, [p.id]: like })); }
+  }
 
   async function remove() {
     if (!confirm("Delete this photo for everyone?")) return;
@@ -123,11 +132,17 @@ function Viewer({ photos, index, onIndex, onClose, onDeleted, eventId }: {
       </>}
       footer={<>
         {p.text && <p className="text-center text-sm text-white/90">{p.text}</p>}
+        <div className="mt-2 flex gap-2">
+        <button type="button" onClick={toggleLike} aria-pressed={like.liked} aria-label={`${like.liked ? "Unlike" : "Like"} photo (${like.n})`}
+          className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-white/12 px-5 text-sm font-semibold tabular-nums hover:bg-white/20">
+          <Heart className={`size-5 ${like.liked ? "fill-orange text-orange" : ""}`} aria-hidden />{like.n || ""}
+        </button>
         <button type="button" onClick={() => setCommenting(true)}
-          className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-white/12 text-sm font-semibold hover:bg-white/20">
+          className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-white/12 text-sm font-semibold hover:bg-white/20">
           <MessageCircle className="size-5" aria-hidden />
           {(() => { const n = counts[p.id] ?? p.comment_count ?? 0; return n ? `${n} comment${n === 1 ? "" : "s"}` : "Comment"; })()}
         </button>
+        </div>
         {commenting && (
           <CommentsDrawer base={`/api/events/photos/${p.id}/comments/`} item="events/photos" reportTarget="photo_cmt" labelId={`photo-comments-${p.id}`}
             onClose={() => setCommenting(false)} onCount={(n) => setCounts((c) => ({ ...c, [p.id]: n }))} />

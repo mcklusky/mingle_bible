@@ -2,6 +2,7 @@
 add photos once it has started. The uploader or an organiser can delete one; anyone can report it, and
 moderators hide it through the usual moderation queue.
 
+Likes: PUT/DELETE /api/events/photos/<photo_id>/like/.
 Comments: GET/POST /api/events/photos/<photo_id>/comments/ {text, parent?} (flat, replies carry `parent`),
 DELETE /api/events/photos/comments/<id>/ (my own), PUT/DELETE /api/events/photos/comments/<id>/like/."""
 
@@ -22,7 +23,7 @@ from messaging.rules import blocked_ids
 from notifications import triggers
 
 from . import rules
-from .models import CheckIn, Event, EventPhoto, PhotoComment, PhotoCommentLike
+from .models import CheckIn, Event, EventPhoto, EventPhotoLike, PhotoComment, PhotoCommentLike
 
 PERMS = [IsAuthenticated, IsOnboarded]
 CAN_UPLOAD = (User.Status.ACTIVE, User.Status.LIMITED)
@@ -67,6 +68,7 @@ def _row(request, p, user, manages):
         "id": p.id, "url": request.build_absolute_uri(p.file.url), "width": p.width, "height": p.height, "text": p.text,
         "created_at": p.created_at, "mine": p.author_id == user.id, "can_delete": manages or p.author_id == user.id,
         "comment_count": getattr(p, "comment_count", 0),
+        "like_count": getattr(p, "like_count", 0), "liked": getattr(p, "liked", False),
         "author": {"id": a.id, "display_name": a.display_name, "photo": request.build_absolute_uri(a.photo.url) if a.photo else None},
     }
 
@@ -86,7 +88,9 @@ class EventPhotos(APIView):
         event, manages = self._event(request, pk)
         shown = Q(comments__status=ContentStatus.VISIBLE) & (Q(comments__parent=None) | Q(comments__parent__status=ContentStatus.VISIBLE))
         photos = (event.photos.filter(status=ContentStatus.VISIBLE).select_related("author")
-                  .annotate(comment_count=Count("comments", filter=shown, distinct=True)))
+                  .annotate(comment_count=Count("comments", filter=shown, distinct=True),
+                            like_count=Count("likes", distinct=True),
+                            liked=Exists(EventPhotoLike.objects.filter(photo=OuterRef("pk"), user=request.user))))
         return Response({"can_upload": _can_upload(request.user, event, manages),
                          "photos": [_row(request, p, request.user, manages) for p in photos]})
 
@@ -191,4 +195,20 @@ class PhotoCommentLikeView(APIView):
 
     def delete(self, request, pk):
         PhotoCommentLike.objects.filter(comment_id=pk, user=request.user).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class EventPhotoLikeView(APIView):
+    permission_classes = PERMS
+
+    def put(self, request, photo_id):
+        from community.views import require_interaction
+
+        require_interaction(request.user)
+        photo = get_object_or_404(visible_photos(request.user), pk=photo_id)
+        EventPhotoLike.objects.get_or_create(photo=photo, user=request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    def delete(self, request, photo_id):
+        EventPhotoLike.objects.filter(photo_id=photo_id, user=request.user).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)

@@ -19,7 +19,7 @@ from growth import belonging
 from org.analytics import Analytics
 from assist.views import StudyHelper
 from community.birthdays import Birthdays, WishBirthday
-from events.photos import EventPhotoDetail, EventPhotos, PhotoCommentDetail, PhotoCommentLikeView, PhotoComments
+from events.photos import EventPhotoDetail, EventPhotoLikeView, EventPhotos, PhotoCommentDetail, PhotoCommentLikeView, PhotoComments
 from messaging.suggestions import DismissSuggestion, PeopleYouMayKnow
 from org import hub
 from growth import views as growth
@@ -124,6 +124,7 @@ urlpatterns = [
     path("api/events/<uuid:pk>/photos/", EventPhotos.as_view()),
     path("api/events/<uuid:pk>/photos/<uuid:photo_id>/", EventPhotoDetail.as_view()),
     path("api/events/photos/<uuid:photo_id>/comments/", PhotoComments.as_view()),
+    path("api/events/photos/<uuid:photo_id>/like/", EventPhotoLikeView.as_view()),
     path("api/events/photos/comments/<uuid:pk>/", PhotoCommentDetail.as_view()),
     path("api/events/photos/comments/<uuid:pk>/like/", PhotoCommentLikeView.as_view()),
     path("api/birthdays/", Birthdays.as_view()),
