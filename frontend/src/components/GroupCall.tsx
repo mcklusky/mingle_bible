@@ -3,7 +3,7 @@
 import { Mic, MicOff, Phone, PhoneOff, ScreenShare, ScreenShareOff, Video, VideoOff, Volume1, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { canShareScreen, fitVideo, sendVideo, useSpeakerBoost } from "@/components/Calls";
+import { addVideoLane, canShareScreen, fitVideo, onRemoteTracks, openVideoLane, sendVideo, useSpeakerBoost } from "@/components/Calls";
 import { Avatar, Button, Notice } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 
@@ -32,6 +32,7 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
   const [inCall, setInCall] = useState<{ id: string; video: boolean }>();
   const [people, setPeople] = useState<Person[]>([]);
   const [streams, setStreams] = useState<Record<string, MediaStream>>({});
+  const [videoOn, setVideoOn] = useState<Record<string, boolean>>({}); // pictures arriving from them (camera or screen)
   const [local, setLocal] = useState<MediaStream>();
   const [muted, setMuted] = useState(false);
   const [camOff, setCamOff] = useState(false);
@@ -55,13 +56,14 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
     return () => { clearTimeout(first); clearInterval(t); };
   }, [inCall, check]);
 
-  const peer = useCallback((id: string) => {
+  const peer = useCallback((id: string, caller: boolean) => {
     let pc = peers.current.get(id);
     if (pc) return pc;
     pc = new RTCPeerConnection({ iceServers: ice.current });
     // Someone joining while I share my screen gets the screen, not my camera.
     mine.current?.getTracks().forEach((t) => pc!.addTrack(t.kind === "video" && screen.current ? screen.current : t, mine.current!));
-    pc.ontrack = (e) => setStreams((s) => ({ ...s, [id]: e.streams[0] }));
+    if (caller && mine.current) addVideoLane(pc, mine.current, screen.current);
+    onRemoteTracks(pc, (st) => setStreams((s) => ({ ...s, [id]: st })), (on) => setVideoOn((v) => (v[id] === on ? v : { ...v, [id]: on })));
     peers.current.set(id, pc);
     return pc;
   }, []);
@@ -81,7 +83,7 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
     screen.current?.stop();
     screen.current = undefined;
     setSharing(false);
-    setInCall(undefined); setPeople([]); setStreams({}); setLocal(undefined); setMuted(false); setCamOff(false); setSpeaker(false);
+    setInCall(undefined); setPeople([]); setStreams({}); setVideoOn({}); setLocal(undefined); setMuted(false); setCamOff(false); setSpeaker(false);
     setError(message);
   }, []);
 
@@ -101,7 +103,7 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
       setPeople(c.people);
       // I'm the newcomer: I call everyone already here; they only answer.
       await Promise.all(c.others.map(async (o) => {
-        const pc = peer(o.id);
+        const pc = peer(o.id, true);
         await pc.setLocalDescription(await pc.createOffer());
         await gathered(pc);
         await api(`/api/group-calls/${c.id}/signal/`, { body: { to: o.id, kind: "offer", sdp: pc.localDescription?.sdp } }).catch(() => drop(o.id));
@@ -129,8 +131,10 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
         for (const s of p.signals) {
           if (s.kind === "offer") {
             drop(s.from); // a fresh offer replaces any old connection
-            const pc = peer(s.from);
+            const pc = peer(s.from, false);
             await pc.setRemoteDescription({ type: "offer", sdp: s.sdp });
+            openVideoLane(pc);
+            if (screen.current && !mine.current?.getVideoTracks().length) sendVideo([pc], screen.current);
             await pc.setLocalDescription(await pc.createAnswer());
             await gathered(pc);
             await api(`/api/group-calls/${callId}/signal/`, { body: { to: s.from, kind: "answer", sdp: pc.localDescription?.sdp } }).catch(() => {});
@@ -214,7 +218,7 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
             {people.map((p) => {
               const isMe = p.id === me.id;
               const stream = isMe ? local : streams[p.id];
-              const showVideo = inCall.video && stream && !(isMe && camOff);
+              const showVideo = stream && (isMe ? inCall.video && !camOff : inCall.video || videoOn[p.id]);
               return (
                 <li key={p.id} className="relative grid min-h-0 place-items-center overflow-hidden rounded-2xl bg-white/10">
                   {stream && (
@@ -246,7 +250,7 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
                 <span aria-hidden>Camera</span>
               </span>
             )}
-            {inCall.video && canShareScreen() && (
+            {canShareScreen() && (
               <span className={label}>
                 <button type="button" onClick={shareScreen} aria-pressed={sharing} aria-label="Share screen"
                   className={`${round} ${sharing ? "bg-white text-navy" : "bg-white/20"}`}>{sharing ? <ScreenShareOff className="size-6" aria-hidden /> : <ScreenShare className="size-6" aria-hidden />}</button>

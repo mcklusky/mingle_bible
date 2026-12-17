@@ -56,7 +56,41 @@ export const canShareScreen = () => !!navigator.mediaDevices?.getDisplayMedia;
 
 /** Send `track` as the video on each connection instead of the camera (no renegotiation needed). */
 export function sendVideo(pcs: Iterable<RTCPeerConnection>, track: MediaStreamTrack | undefined) {
-  for (const pc of pcs) void pc.getSenders().find((s) => s.track?.kind === "video")?.replaceTrack(track ?? null).catch(() => {});
+  for (const pc of pcs) void videoLane(pc)?.sender.replaceTrack(track ?? null).catch(() => {});
+}
+
+/** The connection's video lane. Voice calls open an empty one too, so a screen can be shared without reconnecting. */
+const videoLane = (pc: RTCPeerConnection) => pc.getTransceivers().find((t) => t.receiver.track.kind === "video");
+
+/** Caller side of a voice call: add the empty video lane (or the screen, if already sharing) to the offer. */
+export function addVideoLane(pc: RTCPeerConnection, stream: MediaStream, screen?: MediaStreamTrack) {
+  if (!stream.getVideoTracks().length) pc.addTransceiver(screen ?? "video", { direction: "sendrecv", streams: [stream] });
+}
+
+/** Answer side: the offer's video lane arrives receive-only; open it both ways so either side can share. */
+export function openVideoLane(pc: RTCPeerConnection) {
+  const t = videoLane(pc);
+  if (t && t.direction === "recvonly") t.direction = "sendrecv";
+}
+
+/** Collect a connection's incoming tracks into one stream (a voice call's video lane may arrive without one),
+ * and report whether pictures are actually arriving (a stopped share leaves no "mute" event, so count frames). */
+export function onRemoteTracks(pc: RTCPeerConnection, onStream: (s: MediaStream) => void, onVideo: (on: boolean) => void) {
+  const stream = new MediaStream();
+  pc.ontrack = (e) => {
+    if (!stream.getTracks().includes(e.track)) stream.addTrack(e.track);
+    onStream(stream);
+    if (e.track.kind === "video") {
+      let last = -1;
+      const timer = setInterval(async () => {
+        if (pc.signalingState === "closed") return clearInterval(timer);
+        let frames = 0;
+        (await e.receiver.getStats()).forEach((r) => { if (r.type === "inbound-rtp") frames = r.framesDecoded ?? 0; });
+        onVideo(last >= 0 && frames > last);
+        last = frames;
+      }, 1500);
+    }
+  };
 }
 
 /** Show a shared screen (wide) whole; let cameras fill the tile. */
@@ -105,12 +139,14 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   const stream = useRef<MediaStream>(undefined);
   const screen = useRef<MediaStreamTrack>(undefined);
   const [sharing, setSharing] = useState(false);
+  const [remoteVideo, setRemoteVideo] = useState(false); // pictures arriving (camera, or a shared screen)
 
   const cleanup = useCallback((message?: string) => {
     stream.current?.getTracks().forEach((t) => t.stop());
     screen.current?.stop();
     screen.current = undefined;
     setSharing(false);
+    setRemoteVideo(false);
     pc.current?.close();
     pc.current = stream.current = undefined;
     setCall(undefined); setPhase(undefined); setLocal(undefined); setRemote(undefined);
@@ -124,7 +160,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     cleanup(message);
   }, [cleanup]);
 
-  async function connect(video: boolean) {
+  async function connect(video: boolean, caller: boolean) {
     const media = await navigator.mediaDevices.getUserMedia({
       audio: true, video: video ? { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } } : false,
     });
@@ -133,7 +169,8 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     const { ice_servers } = await api<{ ice_servers: RTCIceServer[] }>("/api/calls/ice/");
     const peer = new RTCPeerConnection({ iceServers: ice_servers });
     media.getTracks().forEach((t) => peer.addTrack(t, media));
-    peer.ontrack = (e) => setRemote(e.streams[0]);
+    if (caller) addVideoLane(peer, media);
+    onRemoteTracks(peer, setRemote, setRemoteVideo);
     peer.onconnectionstatechange = () => {
       if (peer.connectionState === "connected") { setPhase("live"); setSince((s) => s ?? Date.now()); }
       if (peer.connectionState === "failed") setNote("Connection lost. Hang up and try again.");
@@ -148,7 +185,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     setCall({ id: "", video, state: "ringing", outgoing: true, user, offer: null, answer: null });
     setPhase("calling");
     try {
-      const peer = await connect(video);
+      const peer = await connect(video, true);
       await peer.setLocalDescription(await peer.createOffer());
       await gathered(peer);
       const offer = peer.localDescription?.sdp;
@@ -165,8 +202,9 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     if (!call?.offer) return;
     setPhase("connecting");
     try {
-      const peer = await connect(call.video);
+      const peer = await connect(call.video, false);
       await peer.setRemoteDescription({ type: "offer", sdp: call.offer });
+      openVideoLane(peer);
       await peer.setLocalDescription(await peer.createAnswer());
       await gathered(peer);
       await api(`/api/calls/${call.id}/answer/`, { body: { answer: peer.localDescription?.sdp } });
@@ -246,7 +284,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   const status = phase === "incoming" ? `Incoming ${call?.video ? "video" : "voice"} call`
     : phase === "calling" ? "Calling…" : phase === "connecting" ? "Connecting…"
     : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
-  const showRemoteVideo = call?.video && remote && phase === "live";
+  const showRemoteVideo = (call?.video || remoteVideo) && remote && phase === "live";
   const round = "grid size-14 place-items-center rounded-full sm:size-16";
   const label = "flex flex-col items-center gap-1.5 text-xs text-white/90 [text-shadow:0_1px_4px_rgb(0_0_0/0.5)]";
 
@@ -306,7 +344,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
                   <span aria-hidden>Camera</span>
                 </span>
               )}
-              {call.video && phase === "live" && canShareScreen() && (
+              {phase === "live" && canShareScreen() && (
                 <span className={label}>
                   <button type="button" onClick={shareScreen} aria-pressed={sharing} aria-label="Share screen"
                     className={`${round} ${sharing ? "bg-white text-navy" : "bg-white/20"}`}>{sharing ? <ScreenShareOff className="size-6" aria-hidden /> : <ScreenShare className="size-6" aria-hidden />}</button>
