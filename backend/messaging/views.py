@@ -177,7 +177,9 @@ class Blocks(APIView):
 
 
 def message_json(m, me):
-    return {"id": str(m.pk), "mine": m.sender_id == me.pk, "text": "" if m.hidden else m.text, "hidden": m.hidden,
+    r = m.reply_to
+    quote = r and {"id": str(r.pk), "mine": r.sender_id == me.pk, "text": "" if r.hidden else r.text[:140], "hidden": r.hidden}
+    return {"reply_to": quote, "id": str(m.pk), "mine": m.sender_id == me.pk, "text": "" if m.hidden else m.text, "hidden": m.hidden,
             "created_at": m.created_at, "read": m.read_at is not None, "liked": m.liked_at is not None and not m.hidden}
 
 
@@ -219,7 +221,7 @@ class Thread(APIView):
         convo = rules.conversation_for(me, other)
         msgs = []
         if convo:
-            qs = convo.messages.all()
+            qs = convo.messages.select_related("reply_to")
             if request.query_params.get("before"):
                 qs = qs.filter(created_at__lt=request.query_params["before"])
             msgs = list(qs.order_by("-created_at")[: self.PAGE])[::-1]
@@ -232,7 +234,7 @@ class Thread(APIView):
         if other is None:
             return fail("That's you.")
         try:
-            m = rules.send(request.user, other, request.data.get("text"))
+            m = rules.send(request.user, other, request.data.get("text"), request.data.get("reply_to"))
         except rules.MessagingError as e:
             return fail(e)
         return Response(message_json(m, request.user), status=status.HTTP_201_CREATED)

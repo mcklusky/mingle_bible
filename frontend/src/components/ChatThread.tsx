@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, Flag, Heart, Maximize2, Minus, Send, ShieldOff, X } from "lucide-react";
+import { ChevronLeft, Flag, Heart, Maximize2, Minus, Reply, Send, ShieldOff, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -26,6 +26,8 @@ export function ChatThread(props: Props) {
   const router = useRouter();
   const thread = useLoad<ThreadData>(`thread-${userId}`, () => api(`/api/conversations/${userId}/`));
   const [text, setText] = useState("");
+  const [replyTo, setReplyTo] = useState<ChatMessage>();
+  const box = useRef<HTMLTextAreaElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [reporting, setReporting] = useState<ChatMessage>();
@@ -65,8 +67,9 @@ export function ChatThread(props: Props) {
     setBusy(true);
     setError(undefined);
     try {
-      await api(`/api/conversations/${userId}/`, { body: { text } });
+      await api(`/api/conversations/${userId}/`, { body: { text, reply_to: replyTo?.id } });
       setText("");
+      setReplyTo(undefined);
       thread.reload();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Not sent. Check your connection.");
@@ -127,6 +130,12 @@ export function ChatThread(props: Props) {
           <li key={m.id} className={`group flex max-w-[85%] flex-col ${m.mine ? "self-end items-end" : "self-start items-start"}`}>
             <div onDoubleClick={() => toggleLike(m)}
               className={`relative whitespace-pre-line rounded-2xl ${dock ? "px-3 py-1.5 text-sm" : "px-4 py-2"} ${m.hidden ? "italic text-slate ring-1 ring-line" : m.mine ? "bg-navy text-white" : "bg-mist text-ink"} ${(likes[m.id] ?? m.liked) && !m.hidden ? "mb-2" : ""}`}>
+              {m.reply_to && !m.hidden && (
+                <span className={`mb-1 block border-l-2 border-orange pl-2 text-xs ${m.mine ? "text-white/80" : "text-slate"}`}>
+                  <span className="block font-semibold">{m.reply_to.mine ? "You" : name}</span>
+                  <span className="line-clamp-2">{m.reply_to.hidden ? "Removed by a moderator" : m.reply_to.text}</span>
+                </span>
+              )}
               {m.hidden ? "Removed by a moderator" : m.text}
               {(likes[m.id] ?? m.liked) && !m.hidden && (
                 <span className={`absolute -bottom-2.5 ${m.mine ? "left-2" : "right-2"} grid size-5 place-items-center rounded-full bg-surface shadow-sm ring-1 ring-line`}>
@@ -137,6 +146,12 @@ export function ChatThread(props: Props) {
             <div className="flex items-center gap-2 px-1 text-xs text-slate">
               {timeAgo(m.created_at)}
               {m.mine && m.read && " · Seen"}
+              {t.connected && !m.hidden && (
+                <button type="button" onClick={() => { setReplyTo(m); box.current?.focus(); }}
+                  className="inline-flex min-h-8 items-center gap-1 hover:text-ink" aria-label="Reply to this message">
+                  <Reply className="size-3.5" aria-hidden /> Reply
+                </button>
+              )}
               {!m.mine && !m.hidden && (
                 <button type="button" onClick={() => toggleLike(m)} aria-pressed={likes[m.id] ?? !!m.liked}
                   className="inline-flex min-h-8 items-center gap-1 hover:text-ink" aria-label={(likes[m.id] ?? m.liked) ? "Unlike this message" : "Like this message"}>
@@ -166,10 +181,21 @@ export function ChatThread(props: Props) {
   );
 
   const composer = t && (t.connected ? (
-    <form onSubmit={send} className={dock ? "flex items-end gap-2 border-t border-line p-2" : "sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] -mx-4 flex items-end gap-2 border-t border-line bg-canvas px-4 py-2.5 sm:-mx-5 sm:px-5 md:bottom-0 md:mx-0 md:border-0 md:px-0"}>
+    <form onSubmit={send} className={dock ? "flex flex-wrap items-end gap-2 border-t border-line p-2" : "sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] -mx-4 flex flex-wrap items-end gap-2 border-t border-line bg-canvas px-4 py-2.5 sm:-mx-5 sm:px-5 md:bottom-0 md:mx-0 md:border-0 md:px-0"}>
+      {replyTo && (
+        <div className="flex w-full items-center gap-2 rounded-xl border-l-2 border-orange bg-mist py-1 pl-3 text-sm">
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs font-semibold text-ink">Replying to {replyTo.mine ? "yourself" : name}</span>
+            <span className="block truncate text-slate">{replyTo.text}</span>
+          </span>
+          <button type="button" onClick={() => setReplyTo(undefined)} className="grid size-11 shrink-0 place-items-center text-slate hover:text-ink" aria-label="Cancel reply">
+            <X className="size-4" aria-hidden />
+          </button>
+        </div>
+      )}
       <label className="flex-1">
         <span className="sr-only">Message {name}</span>
-        <textarea rows={1} maxLength={2000} required value={text} onChange={(e) => setText(e.target.value)} placeholder="Aa"
+        <textarea ref={box} rows={1} maxLength={2000} required value={text} onChange={(e) => setText(e.target.value)} placeholder="Aa"
           onKeyDown={(e) => { if (dock && e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
           className={`block w-full resize-none rounded-2xl border border-line bg-surface text-ink placeholder:text-slate focus:border-link focus:outline-none focus:ring-3 focus:ring-orange/25 ${dock ? "max-h-24 min-h-10 px-3 py-2 text-sm" : "max-h-40 min-h-12 resize-y px-4 py-3 text-base"}`} />
       </label>

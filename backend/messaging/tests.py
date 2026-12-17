@@ -144,3 +144,21 @@ class MessageLikeTests(MessagingFixture):
         Message.objects.filter(pk=mid).update(hidden=True)  # removed by a moderator: no heart, can't like
         self.assertFalse(self.client_for(self.m_a1).get(f"/api/conversations/{self.m_a2.id}/").json()["messages"][0]["liked"])
         self.assertEqual(self.client_for(self.m_a2).put(like).status_code, 404)
+
+
+class MessageReplyTests(MessagingFixture):
+    def test_reply_quotes_an_earlier_message_in_the_same_chat(self):
+        self.connect(self.m_a1, self.m_a2)
+        self.connect(self.m_a1, self.m_b1)
+        mid = self.send(self.m_a1, self.m_a2, "Are you coming to the fireside?").json()["id"]
+        other_chat = self.send(self.m_a1, self.m_b1, "Hi").json()["id"]
+        url = f"/api/conversations/{self.m_a1.id}/"
+        r = self.client_for(self.m_a2).post(url, {"text": "Yes!", "reply_to": mid}, format="json")
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(r.json()["reply_to"], {"id": mid, "mine": False, "text": "Are you coming to the fireside?", "hidden": False})
+        # A message from another chat (or nonsense) can't be quoted.
+        for bad in (other_chat, "nope"):
+            self.assertEqual(self.client_for(self.m_a2).post(url, {"text": "x", "reply_to": bad}, format="json").status_code, 400)
+        Message.objects.filter(pk=mid).update(hidden=True)  # the quote hides its text once a moderator removes it
+        quote = self.client_for(self.m_a1).get(f"/api/conversations/{self.m_a2.id}/").json()["messages"][1]["reply_to"]
+        self.assertEqual((quote["mine"], quote["text"], quote["hidden"]), (True, "", True))

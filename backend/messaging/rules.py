@@ -5,6 +5,7 @@
 - a daily limit on new connection requests."""
 from datetime import timedelta
 
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -116,7 +117,7 @@ def conversation_for(a, b, create=False):
     return Conversation.objects.filter(user_a=x, user_b=y).first()
 
 
-def send(user, other, text):
+def send(user, other, text, reply_to=None):
     text = (text or "").strip()
     if not text:
         raise MessagingError("Write a message first.")
@@ -127,7 +128,12 @@ def send(user, other, text):
     if not are_connected(user, other):
         raise MessagingError("You can only message people you're connected with.")
     convo = conversation_for(user, other, create=True)
-    msg = Message.objects.create(conversation=convo, sender=user, text=text)
+    if reply_to:
+        try:
+            reply_to = convo.messages.get(pk=reply_to)
+        except (Message.DoesNotExist, ValueError, ValidationError):
+            raise MessagingError("That message isn't in this chat.")
+    msg = Message.objects.create(conversation=convo, sender=user, text=text, reply_to=reply_to or None)
     Conversation.objects.filter(pk=convo.pk).update(last_message_at=msg.created_at)
     link = f"/messages/{user.pk}"
     # One unread "new message" notice per conversation, not one per message.

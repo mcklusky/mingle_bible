@@ -58,6 +58,8 @@ class Message(TimeStamped):
     text = models.TextField()
     read_at = models.DateTimeField(null=True, blank=True)
     liked_at = models.DateTimeField(null=True, blank=True, help_text="When the person it was sent to ❤️ it")
+    reply_to = models.ForeignKey("self", on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+                                 help_text="The earlier message in this chat this one answers")
     hidden = models.BooleanField(default=False, help_text="Hidden by a moderator after a report")
 
     class Meta:
