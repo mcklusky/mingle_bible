@@ -13,6 +13,7 @@ import type { ChatMessage, ThreadData } from "@/lib/types";
 import { REFRESH } from "@/lib/useBadges";
 import { useLoad } from "@/lib/useLoad";
 
+const SWIPE_REPLY = 56; // px a message is dragged right to reply to it
 const POLL_MS = 15_000; // low-data: a light check every 15 s, only while the chat is on screen
 
 type Props =
@@ -28,6 +29,8 @@ export function ChatThread(props: Props) {
   const [text, setText] = useState("");
   const [replyTo, setReplyTo] = useState<ChatMessage>();
   const box = useRef<HTMLTextAreaElement>(null);
+  const swipeStart = useRef<{ x: number; y: number; dx: number }>(undefined);
+  const [swipe, setSwipe] = useState<{ id: string; dx: number }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [reporting, setReporting] = useState<ChatMessage>();
@@ -127,8 +130,27 @@ export function ChatThread(props: Props) {
       <ol className="flex flex-1 flex-col gap-2" aria-label="Messages" aria-live="polite">
         {!t.messages.length && <li className="m-auto text-slate">Say hello 👋</li>}
         {t.messages.map((m) => (
-          <li key={m.id} className={`group flex max-w-[85%] flex-col ${m.mine ? "self-end items-end" : "self-start items-start"}`}>
-            <div onDoubleClick={() => toggleLike(m)}
+          <li key={m.id} className={`group relative flex max-w-[85%] touch-pan-y flex-col ${m.mine ? "self-end items-end" : "self-start items-start"}`}
+            onTouchStart={(e) => { if (t.connected && !m.hidden) swipeStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0 }; }}
+            onTouchMove={(e) => {
+              const s0 = swipeStart.current;
+              if (!s0) return;
+              const dx = e.touches[0].clientX - s0.x, dy = e.touches[0].clientY - s0.y;
+              if (Math.abs(dy) > Math.abs(dx) && !s0.dx) { swipeStart.current = undefined; return; } // scrolling, not swiping
+              const d = Math.max(0, Math.min(dx, 80));
+              if (d >= SWIPE_REPLY && s0.dx < SWIPE_REPLY) navigator.vibrate?.(10);
+              s0.dx = d;
+              setSwipe({ id: m.id, dx: d });
+            }}
+            onTouchEnd={() => {
+              if ((swipeStart.current?.dx ?? 0) >= SWIPE_REPLY) { setReplyTo(m); box.current?.focus(); }
+              swipeStart.current = undefined;
+              setSwipe(undefined);
+            }}>
+            {swipe?.id === m.id && (
+              <Reply className="absolute -left-7 top-2 size-5 text-slate" style={{ opacity: swipe.dx / SWIPE_REPLY }} aria-hidden />
+            )}
+            <div style={swipe?.id === m.id ? { transform: `translateX(${swipe.dx}px)` } : undefined} onDoubleClick={() => toggleLike(m)}
               className={`relative whitespace-pre-line rounded-2xl ${dock ? "px-3 py-1.5 text-sm" : "px-4 py-2"} ${m.hidden ? "italic text-slate ring-1 ring-line" : m.mine ? "bg-navy text-white" : "bg-mist text-ink"} ${(likes[m.id] ?? m.liked) && !m.hidden ? "mb-2" : ""}`}>
               {m.reply_to && !m.hidden && (
                 <span className={`mb-1 block border-l-2 border-orange pl-2 text-xs ${m.mine ? "text-white/80" : "text-slate"}`}>
