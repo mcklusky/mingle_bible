@@ -99,6 +99,19 @@ class GroupLikeTests(GroupFixture):
         self.assertEqual(self.feed(self.m_a1, f"?feed_type=group&feed_id={g.id}").json()["results"][0]["reactions"]["like"], 0)
 
 
+class GroupCommentLikeTests(GroupFixture):
+    def test_members_like_comments_on_group_posts(self):
+        g = self.make_group()
+        self.join(self.m_a1, g)
+        self.join(self.m_a2, g)
+        pid = self.post(self.m_a1, G, g.id, text="Practice at 5").json()["id"]
+        cid = self.client_for(self.m_a2).post(f"/api/posts/{pid}/comments/", {"text": "I'll be there"}, format="json").json()["id"]
+        self.assertEqual(self.client_for(self.m_a1).put(f"/api/comments/{cid}/like/").status_code, 204)
+        row = self.client_for(self.m_a1).get(f"/api/posts/{pid}/comments/").json()["results"][0]
+        self.assertEqual((row["like_count"], row["liked"]), (1, True))
+        self.assertEqual(self.client_for(self.m_b1).put(f"/api/comments/{cid}/like/").status_code, 404)  # not in the group
+
+
 class AnnouncementTests(GroupFixture):
     def test_who_can_announce(self):
         r = self.post(self.gp_admin, is_announcement=True)
