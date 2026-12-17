@@ -1,9 +1,9 @@
 "use client";
 
-import { Mic, MicOff, Phone, PhoneOff, Video, VideoOff, Volume1, Volume2 } from "lucide-react";
+import { Mic, MicOff, Phone, PhoneOff, ScreenShare, ScreenShareOff, Video, VideoOff, Volume1, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { useSpeakerBoost } from "@/components/Calls";
+import { canShareScreen, fitVideo, sendVideo, useSpeakerBoost } from "@/components/Calls";
 import { Avatar, Button, Notice } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 
@@ -21,7 +21,7 @@ function gathered(pc: RTCPeerConnection) {
 
 function Media({ stream, muted, mirror, className }: { stream: MediaStream; muted?: boolean; mirror?: boolean; className?: string }) {
   return (
-    <video autoPlay playsInline muted={muted} ref={(el) => { if (el && el.srcObject !== stream) el.srcObject = stream; }}
+    <video autoPlay playsInline muted={muted} ref={(el) => { if (el && el.srcObject !== stream) { el.srcObject = stream; if (!mirror) fitVideo(el); } }}
       className={`${className ?? ""} ${mirror ? "[transform:scaleX(-1)]" : ""}`} />
   );
 }
@@ -41,6 +41,8 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
   const peers = useRef(new Map<string, RTCPeerConnection>());
   const ice = useRef<RTCIceServer[]>([]);
   const mine = useRef<MediaStream>(undefined);
+  const screen = useRef<MediaStreamTrack>(undefined);
+  const [sharing, setSharing] = useState(false);
 
   const check = useCallback(async () => {
     try { setLive((await api<{ call: LiveCall | null }>(`/api/groups/${groupId}/call/`)).call); } catch { /* keep the last answer */ }
@@ -57,7 +59,8 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
     let pc = peers.current.get(id);
     if (pc) return pc;
     pc = new RTCPeerConnection({ iceServers: ice.current });
-    mine.current?.getTracks().forEach((t) => pc!.addTrack(t, mine.current!));
+    // Someone joining while I share my screen gets the screen, not my camera.
+    mine.current?.getTracks().forEach((t) => pc!.addTrack(t.kind === "video" && screen.current ? screen.current : t, mine.current!));
     pc.ontrack = (e) => setStreams((s) => ({ ...s, [id]: e.streams[0] }));
     peers.current.set(id, pc);
     return pc;
@@ -75,6 +78,9 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
     peers.current.clear();
     mine.current?.getTracks().forEach((t) => t.stop());
     mine.current = undefined;
+    screen.current?.stop();
+    screen.current = undefined;
+    setSharing(false);
     setInCall(undefined); setPeople([]); setStreams({}); setLocal(undefined); setMuted(false); setCamOff(false); setSpeaker(false);
     setError(message);
   }, []);
@@ -148,12 +154,32 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
 
   useSpeakerBoost(speaker, Object.values(streams));
 
+  async function shareScreen() {
+    if (screen.current) return stopShare();
+    try {
+      const track = (await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 10 } })).getVideoTracks()[0];
+      if (!mine.current) { track.stop(); return; }
+      sendVideo(peers.current.values(), track);
+      track.onended = stopShare; // the browser's own "Stop sharing" button
+      screen.current = track;
+      setSharing(true);
+    } catch { /* they closed the picker */ }
+  }
+
+  function stopShare() {
+    const track = screen.current;
+    screen.current = undefined;
+    setSharing(false);
+    track?.stop();
+    sendVideo(peers.current.values(), mine.current?.getVideoTracks()[0]);
+  }
+
   function toggle(kind: "audio" | "video") {
     (kind === "audio" ? local?.getAudioTracks() : local?.getVideoTracks())?.forEach((t) => { t.enabled = !t.enabled; });
     if (kind === "audio") setMuted((m) => !m); else setCamOff((c) => !c);
   }
 
-  const round = "grid size-16 place-items-center rounded-full";
+  const round = "grid size-14 place-items-center rounded-full sm:size-16";
   const label = "flex flex-col items-center gap-1.5 text-xs text-white/90";
   const names = (live?.people ?? []).map((p) => p.display_name.split(" ")[0]);
 
@@ -182,6 +208,7 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
         <div role="dialog" aria-modal="true" aria-label="Group call" className="fixed inset-0 z-[100] flex flex-col bg-navy px-3 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-4 text-white">
           <p className="pb-3 text-center text-sm text-white/80" aria-live="polite">
             {people.length <= 1 ? "Waiting for others to join…" : `${people.length} people in the call`}
+            {sharing && <span className="ml-2 rounded-full bg-orange px-2 py-0.5 font-semibold text-on-accent">You&apos;re sharing your screen</span>}
           </p>
           <ul className={`grid flex-1 auto-rows-fr gap-2 ${people.length > 2 ? "grid-cols-2" : "grid-cols-1"}`} aria-label="People in the call">
             {people.map((p) => {
@@ -201,7 +228,7 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
               );
             })}
           </ul>
-          <div className="flex justify-center gap-5 pt-4">
+          <div className="flex flex-wrap justify-center gap-4 pt-4">
             <span className={label}>
               <button type="button" onClick={() => toggle("audio")} aria-pressed={muted} aria-label="Mute"
                 className={`${round} ${muted ? "bg-white text-navy" : "bg-white/20"}`}>{muted ? <MicOff className="size-6" aria-hidden /> : <Mic className="size-6" aria-hidden />}</button>
@@ -217,6 +244,13 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
                 <button type="button" onClick={() => toggle("video")} aria-pressed={camOff} aria-label="Camera off"
                   className={`${round} ${camOff ? "bg-white text-navy" : "bg-white/20"}`}>{camOff ? <VideoOff className="size-6" aria-hidden /> : <Video className="size-6" aria-hidden />}</button>
                 <span aria-hidden>Camera</span>
+              </span>
+            )}
+            {inCall.video && canShareScreen() && (
+              <span className={label}>
+                <button type="button" onClick={shareScreen} aria-pressed={sharing} aria-label="Share screen"
+                  className={`${round} ${sharing ? "bg-white text-navy" : "bg-white/20"}`}>{sharing ? <ScreenShareOff className="size-6" aria-hidden /> : <ScreenShare className="size-6" aria-hidden />}</button>
+                <span aria-hidden>{sharing ? "Stop sharing" : "Share"}</span>
               </span>
             )}
             <span className={label}>

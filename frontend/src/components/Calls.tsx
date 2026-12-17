@@ -1,6 +1,6 @@
 "use client";
 
-import { Mic, MicOff, Phone, PhoneOff, Video, VideoOff, Volume1, Volume2 } from "lucide-react";
+import { Mic, MicOff, Phone, PhoneOff, ScreenShare, ScreenShareOff, Video, VideoOff, Volume1, Volume2 } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import { Avatar } from "@/components/ui";
@@ -51,6 +51,19 @@ function ring() {
   return () => { clearInterval(t); navigator.vibrate?.(0); void ctx?.close(); };
 }
 
+/** Phones' browsers can't share their screen (they can watch one); computers can. */
+export const canShareScreen = () => !!navigator.mediaDevices?.getDisplayMedia;
+
+/** Send `track` as the video on each connection instead of the camera (no renegotiation needed). */
+export function sendVideo(pcs: Iterable<RTCPeerConnection>, track: MediaStreamTrack | undefined) {
+  for (const pc of pcs) void pc.getSenders().find((s) => s.track?.kind === "video")?.replaceTrack(track ?? null).catch(() => {});
+}
+
+/** Show a shared screen (wide) whole; let cameras fill the tile. */
+export function fitVideo(el: HTMLVideoElement) {
+  el.onresize = () => { el.style.objectFit = el.videoWidth > el.videoHeight * 1.5 ? "contain" : "cover"; };
+}
+
 /** Speaker: play the other people louder (gain + limiter), and use the phone's loudspeaker output where the
  * browser lets us pick it. While on, mute the call's own media elements (the sound comes from here instead).
  * shortcut: browsers don't expose the earpiece/speaker switch itself; most phones already play web calls on the
@@ -90,9 +103,14 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   const [note, setNote] = useState<string>();
   const pc = useRef<RTCPeerConnection>(undefined);
   const stream = useRef<MediaStream>(undefined);
+  const screen = useRef<MediaStreamTrack>(undefined);
+  const [sharing, setSharing] = useState(false);
 
   const cleanup = useCallback((message?: string) => {
     stream.current?.getTracks().forEach((t) => t.stop());
+    screen.current?.stop();
+    screen.current = undefined;
+    setSharing(false);
     pc.current?.close();
     pc.current = stream.current = undefined;
     setCall(undefined); setPhase(undefined); setLocal(undefined); setRemote(undefined);
@@ -198,6 +216,26 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
 
   useSpeakerBoost(speaker, remote ? [remote] : []);
 
+  async function shareScreen() {
+    if (screen.current) return stopShare();
+    try {
+      const track = (await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 10 } })).getVideoTracks()[0];
+      if (!pc.current) { track.stop(); return; }
+      sendVideo([pc.current], track);
+      track.onended = stopShare; // the browser's own "Stop sharing" button
+      screen.current = track;
+      setSharing(true);
+    } catch { /* they closed the picker */ }
+  }
+
+  function stopShare() {
+    const track = screen.current;
+    screen.current = undefined;
+    setSharing(false);
+    track?.stop();
+    if (pc.current) sendVideo([pc.current], stream.current?.getVideoTracks()[0]);
+  }
+
   function toggle(kind: "audio" | "video") {
     const tracks = kind === "audio" ? local?.getAudioTracks() : local?.getVideoTracks();
     tracks?.forEach((t) => { t.enabled = !t.enabled; });
@@ -209,7 +247,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     : phase === "calling" ? "Calling…" : phase === "connecting" ? "Connecting…"
     : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
   const showRemoteVideo = call?.video && remote && phase === "live";
-  const round = "grid size-16 place-items-center rounded-full";
+  const round = "grid size-14 place-items-center rounded-full sm:size-16";
   const label = "flex flex-col items-center gap-1.5 text-xs text-white/90 [text-shadow:0_1px_4px_rgb(0_0_0/0.5)]";
 
   return (
@@ -222,7 +260,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         <div role="dialog" aria-modal="true" aria-label={`${call.video ? "Video" : "Voice"} call with ${call.user.display_name}`}
           className="fixed inset-0 z-[100] flex flex-col items-center justify-between bg-navy px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-16 text-white">
           {remote && (
-            <video autoPlay playsInline muted={speaker} ref={(el) => { if (el && el.srcObject !== remote) el.srcObject = remote; }}
+            <video autoPlay playsInline muted={speaker} ref={(el) => { if (el && el.srcObject !== remote) { el.srcObject = remote; fitVideo(el); } }}
               className={showRemoteVideo ? "absolute inset-0 size-full object-cover" : "hidden"} />
           )}
           <div className="relative flex flex-col items-center gap-3 text-center">
@@ -230,8 +268,9 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
             <h2 className="font-display text-2xl font-bold [text-shadow:0_1px_4px_rgb(0_0_0/0.5)]">{call.user.display_name}</h2>
             <p className="text-white/80 [text-shadow:0_1px_4px_rgb(0_0_0/0.5)]" aria-live="polite">{status}</p>
             {note && <p className="rounded-full bg-black/40 px-3 py-1 text-sm">{note}</p>}
+            {sharing && <p className="rounded-full bg-orange px-3 py-1 text-sm font-semibold text-on-accent">You&apos;re sharing your screen</p>}
           </div>
-          {call.video && local && !camOff && (
+          {call.video && local && !camOff && !sharing && (
             <video autoPlay playsInline muted ref={(el) => { if (el && el.srcObject !== local) el.srcObject = local; }}
               className="absolute bottom-36 right-4 h-40 w-28 rounded-xl object-cover ring-2 ring-white/60 [transform:scaleX(-1)]" aria-label="Your camera" />
           )}
@@ -249,7 +288,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
               </span>
             </div>
           ) : (
-            <div className="relative flex gap-5">
+            <div className="relative flex flex-wrap justify-center gap-4">
               <span className={label}>
                 <button type="button" onClick={() => toggle("audio")} aria-pressed={muted} aria-label="Mute"
                   className={`${round} ${muted ? "bg-white text-navy" : "bg-white/20"}`}>{muted ? <MicOff className="size-6" aria-hidden /> : <Mic className="size-6" aria-hidden />}</button>
@@ -265,6 +304,13 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
                   <button type="button" onClick={() => toggle("video")} aria-pressed={camOff} aria-label="Camera off"
                     className={`${round} ${camOff ? "bg-white text-navy" : "bg-white/20"}`}>{camOff ? <VideoOff className="size-6" aria-hidden /> : <Video className="size-6" aria-hidden />}</button>
                   <span aria-hidden>Camera</span>
+                </span>
+              )}
+              {call.video && phase === "live" && canShareScreen() && (
+                <span className={label}>
+                  <button type="button" onClick={shareScreen} aria-pressed={sharing} aria-label="Share screen"
+                    className={`${round} ${sharing ? "bg-white text-navy" : "bg-white/20"}`}>{sharing ? <ScreenShareOff className="size-6" aria-hidden /> : <ScreenShare className="size-6" aria-hidden />}</button>
+                  <span aria-hidden>{sharing ? "Stop sharing" : "Share"}</span>
                 </span>
               )}
               <span className={label}>
