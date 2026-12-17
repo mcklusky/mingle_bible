@@ -51,6 +51,32 @@ function ring() {
   return () => { clearInterval(t); navigator.vibrate?.(0); void ctx?.close(); };
 }
 
+/** Speaker: play the other people louder (gain + limiter), and use the phone's loudspeaker output where the
+ * browser lets us pick it. While on, mute the call's own media elements (the sound comes from here instead).
+ * shortcut: browsers don't expose the earpiece/speaker switch itself; most phones already play web calls on the
+ * loudspeaker, so this mainly makes quiet calls louder. */
+export function useSpeakerBoost(on: boolean, streams: MediaStream[]) {
+  const key = streams.map((s) => s.id).join();
+  const latest = useRef(streams);
+  useEffect(() => { latest.current = streams; });
+  useEffect(() => {
+    const withAudio = latest.current.filter((s) => s.getAudioTracks().length);
+    if (!on || !withAudio.length) return;
+    const ctx = new AudioContext();
+    const gain = ctx.createGain(), limit = ctx.createDynamicsCompressor();
+    gain.gain.value = 3;
+    gain.connect(limit).connect(ctx.destination);
+    withAudio.forEach((s) => ctx.createMediaStreamSource(s).connect(gain));
+    void ctx.resume();
+    void navigator.mediaDevices.enumerateDevices().then((ds) => {
+      const out = ds.find((d) => d.kind === "audiooutput" && /speaker/i.test(d.label));
+      const sink = (ctx as AudioContext & { setSinkId?: (id: string) => Promise<void> }).setSinkId;
+      if (out && sink) void sink.call(ctx, out.deviceId).catch(() => {});
+    }).catch(() => {});
+    return () => { void ctx.close(); };
+  }, [on, key]);
+}
+
 export function CallProvider({ children }: { children: React.ReactNode }) {
   const [call, setCall] = useState<CallInfo>();
   const [phase, setPhase] = useState<Phase>();
@@ -59,7 +85,6 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   const [muted, setMuted] = useState(false);
   const [camOff, setCamOff] = useState(false);
   const [speaker, setSpeaker] = useState(false);
-  const boost = useRef<AudioContext>(undefined);
   const [since, setSince] = useState<number>();
   const [now, setNow] = useState(0);
   const [note, setNote] = useState<string>();
@@ -171,24 +196,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(t);
   }, [since]);
 
-  // Speaker: play the other person louder (gain + limiter), and use the phone's loudspeaker output where the
-  // browser lets us pick it. shortcut: browsers don't expose the earpiece/speaker switch itself; most phones
-  // already play web calls on the loudspeaker, so this mainly makes quiet calls louder.
-  useEffect(() => {
-    if (!speaker || !remote?.getAudioTracks().length) return;
-    const ctx = new AudioContext();
-    const gain = ctx.createGain(), limit = ctx.createDynamicsCompressor();
-    gain.gain.value = 3;
-    ctx.createMediaStreamSource(remote).connect(gain).connect(limit).connect(ctx.destination);
-    void ctx.resume();
-    void navigator.mediaDevices.enumerateDevices().then((ds) => {
-      const out = ds.find((d) => d.kind === "audiooutput" && /speaker/i.test(d.label));
-      const sink = (ctx as AudioContext & { setSinkId?: (id: string) => Promise<void> }).setSinkId;
-      if (out && sink) void sink.call(ctx, out.deviceId).catch(() => {});
-    }).catch(() => {});
-    boost.current = ctx;
-    return () => { boost.current = undefined; void ctx.close(); };
-  }, [speaker, remote]);
+  useSpeakerBoost(speaker, remote ? [remote] : []);
 
   function toggle(kind: "audio" | "video") {
     const tracks = kind === "audio" ? local?.getAudioTracks() : local?.getVideoTracks();

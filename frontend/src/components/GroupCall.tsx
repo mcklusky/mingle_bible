@@ -1,8 +1,9 @@
 "use client";
 
-import { Mic, MicOff, Phone, PhoneOff, Video, VideoOff } from "lucide-react";
+import { Mic, MicOff, Phone, PhoneOff, Video, VideoOff, Volume1, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useSpeakerBoost } from "@/components/Calls";
 import { Avatar, Button, Notice } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 
@@ -34,6 +35,7 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
   const [local, setLocal] = useState<MediaStream>();
   const [muted, setMuted] = useState(false);
   const [camOff, setCamOff] = useState(false);
+  const [speaker, setSpeaker] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const peers = useRef(new Map<string, RTCPeerConnection>());
@@ -73,7 +75,7 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
     peers.current.clear();
     mine.current?.getTracks().forEach((t) => t.stop());
     mine.current = undefined;
-    setInCall(undefined); setPeople([]); setStreams({}); setLocal(undefined); setMuted(false); setCamOff(false);
+    setInCall(undefined); setPeople([]); setStreams({}); setLocal(undefined); setMuted(false); setCamOff(false); setSpeaker(false);
     setError(message);
   }, []);
 
@@ -144,6 +146,8 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
   useEffect(() => { leaveRef.current = finish; callIdRef.current = callId; }, [finish, callId]);
   useEffect(() => () => { if (mine.current) leaveRef.current(callIdRef.current); }, []);
 
+  useSpeakerBoost(speaker, Object.values(streams));
+
   function toggle(kind: "audio" | "video") {
     (kind === "audio" ? local?.getAudioTracks() : local?.getVideoTracks())?.forEach((t) => { t.enabled = !t.enabled; });
     if (kind === "audio") setMuted((m) => !m); else setCamOff((c) => !c);
@@ -187,7 +191,7 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
               return (
                 <li key={p.id} className="relative grid min-h-0 place-items-center overflow-hidden rounded-2xl bg-white/10">
                   {stream && (
-                    <Media stream={stream} muted={isMe} mirror={isMe} className={showVideo ? "absolute inset-0 size-full object-cover" : "hidden"} />
+                    <Media stream={stream} muted={isMe || speaker} mirror={isMe} className={showVideo ? "absolute inset-0 size-full object-cover" : "hidden"} />
                   )}
                   {!showVideo && <Avatar name={p.display_name} photo={p.photo} size={72} />}
                   <span className="absolute bottom-2 left-2 rounded-full bg-black/50 px-2 py-0.5 text-xs">
@@ -202,6 +206,11 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
               <button type="button" onClick={() => toggle("audio")} aria-pressed={muted} aria-label="Mute"
                 className={`${round} ${muted ? "bg-white text-navy" : "bg-white/20"}`}>{muted ? <MicOff className="size-6" aria-hidden /> : <Mic className="size-6" aria-hidden />}</button>
               <span aria-hidden>{muted ? "Muted" : "Mute"}</span>
+            </span>
+            <span className={label}>
+              <button type="button" onClick={() => setSpeaker((v) => !v)} aria-pressed={speaker} aria-label="Speaker"
+                className={`${round} ${speaker ? "bg-white text-navy" : "bg-white/20"}`}>{speaker ? <Volume2 className="size-6" aria-hidden /> : <Volume1 className="size-6" aria-hidden />}</button>
+              <span aria-hidden>Speaker</span>
             </span>
             {inCall.video && (
               <span className={label}>
