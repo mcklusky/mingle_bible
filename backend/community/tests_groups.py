@@ -111,6 +111,20 @@ class GroupCommentLikeTests(GroupFixture):
         self.assertEqual((row["like_count"], row["liked"]), (1, True))
         self.assertEqual(self.client_for(self.m_b1).put(f"/api/comments/{cid}/like/").status_code, 404)  # not in the group
 
+    def test_members_reply_to_comments_on_group_posts(self):
+        from notifications.models import Notification
+
+        g = self.make_group()
+        self.join(self.m_a1, g)
+        self.join(self.m_a2, g)
+        pid = self.post(self.m_a1, G, g.id, text="Practice at 5").json()["id"]
+        url = f"/api/posts/{pid}/comments/"
+        cid = self.client_for(self.m_a2).post(url, {"text": "Can I bring a friend?"}, format="json").json()["id"]
+        reply = self.client_for(self.m_a1).post(url, {"text": "Yes, please do!", "parent": cid}, format="json")
+        self.assertEqual((reply.status_code, reply.json()["parent"]), (201, cid))
+        self.assertTrue(Notification.objects.filter(user=self.m_a2, title__contains="replied to your comment").exists())
+        self.assertEqual(self.client_for(self.m_b1).post(url, {"text": "hi", "parent": cid}, format="json").status_code, 404)  # not in the group
+
 
 class AnnouncementTests(GroupFixture):
     def test_who_can_announce(self):
