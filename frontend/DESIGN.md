@@ -201,7 +201,7 @@ A cool navy-and-mist field with a single hot orange, plus four wristband hues th
 
 ## Layout
 
-Mobile first. Below 768px: a sticky 56px navy app bar, content in a single column with 16px gutters (20px from 640px), and a fixed white four-tab bottom bar (64px tall, safe-area padded) with 112px of bottom clearance on the page. From 768px: a 64px bar with inline search, a 240px light sidebar on the mist ground replacing the tabs, and a main column of 32px gutters capped at 1240px; ordinary pages narrow further to 768px for reading, wide pages (leader, home) use the full column. Home adds a sticky right rail from 1024px. The outer frame caps at 1680px.
+Mobile first. Below 768px: a sticky 56px navy app bar, content in a single column with 16px gutters (20px from 640px), and a fixed white five-tab bottom bar (Home, Events, Reels, Learn, Groups; 64px tall, safe-area padded) with 112px of bottom clearance on the page. From 768px: a 64px bar with inline search, a 240px light sidebar on the mist ground replacing the tabs, and a main column of 32px gutters capped at 1240px; ordinary pages narrow further to 768px for reading, wide pages (leader, home) use the full column. Home adds a sticky right rail from 1024px. The outer frame caps at 1680px.
 
 Rhythm runs on a 4px base: 8px between pills, 12px between rows and list items, 16 to 20px card padding, 20px below page titles. Leader tables use 12px cell padding with right-aligned numeric columns and scroll horizontally rather than wrap.
 
@@ -250,7 +250,7 @@ Solid, quiet and decisive.
 
 ### Navigation
 - **App bar:** navy, 56px (64px desktop), white logo, white 20px icons in 44px targets, orange unread counts ringed in navy.
-- **Bottom tabs (mobile):** white bar, hairline top border; active tab is an orange icon in a 12%-orange pill over an Ember label; inactive is slate.
+- **Bottom tabs (mobile):** five tabs (Home, Events, Reels, Learn, Groups; Reels added 2026-12-16 at the owner's request), white bar, hairline top border; active tab is an orange icon in a 12%-orange pill over an Ember label; inactive is slate.
 - **Sidebar (desktop):** light, on the mist ground (a documented deviation from the navy sidebar in the original contract); active item becomes a white card with an orange icon and ink label.
 
 ### The Pass (signature)
