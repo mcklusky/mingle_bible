@@ -68,8 +68,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   ];
 
   return (
-    <ChatDockProvider unread={badges.messages} loaded={badges.loaded}>
     <CallProvider>
+    <ChatDockProvider unread={badges.messages} loaded={badges.loaded}>
     <div className="min-h-dvh">
       <header className="sticky top-0 z-40 bg-bar text-white">
         <div className="mx-auto flex h-14 max-w-[1680px] items-center justify-between gap-2 px-3 sm:px-5 md:h-16">
@@ -146,7 +146,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </ul>
       </nav>
     </div>
-    </CallProvider>
     </ChatDockProvider>
+    </CallProvider>
   );
 }
