@@ -1,0 +1,222 @@
+"use client";
+
+import { Mic, MicOff, Phone, PhoneOff, Video, VideoOff } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { Avatar, Button, Notice } from "@/components/ui";
+import { api, ApiError } from "@/lib/api";
+
+type Person = { id: string; display_name: string; photo: string | null };
+type LiveCall = { id: string; video: boolean; people: Person[]; joined: boolean; full: boolean };
+type Poll = { ended: boolean; people: Person[]; signals: { from: string; kind: "offer" | "answer"; sdp: string }[] };
+
+function gathered(pc: RTCPeerConnection) {
+  return new Promise<void>((done) => {
+    if (pc.iceGatheringState === "complete") return done();
+    const t = setTimeout(done, 3000);
+    pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); done(); } });
+  });
+}
+
+function Media({ stream, muted, mirror, className }: { stream: MediaStream; muted?: boolean; mirror?: boolean; className?: string }) {
+  return (
+    <video autoPlay playsInline muted={muted} ref={(el) => { if (el && el.srcObject !== stream) el.srcObject = stream; }}
+      className={`${className ?? ""} ${mirror ? "[transform:scaleX(-1)]" : ""}`} />
+  );
+}
+
+/** Group voice/video call for one interest group: a banner to start or join, and the full-screen call. */
+export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
+  const [live, setLive] = useState<LiveCall | null>();
+  const [inCall, setInCall] = useState<{ id: string; video: boolean }>();
+  const [people, setPeople] = useState<Person[]>([]);
+  const [streams, setStreams] = useState<Record<string, MediaStream>>({});
+  const [local, setLocal] = useState<MediaStream>();
+  const [muted, setMuted] = useState(false);
+  const [camOff, setCamOff] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const peers = useRef(new Map<string, RTCPeerConnection>());
+  const ice = useRef<RTCIceServer[]>([]);
+  const mine = useRef<MediaStream>(undefined);
+
+  const check = useCallback(async () => {
+    try { setLive((await api<{ call: LiveCall | null }>(`/api/groups/${groupId}/call/`)).call); } catch { /* keep the last answer */ }
+  }, [groupId]);
+
+  useEffect(() => {
+    if (inCall) return;
+    const first = setTimeout(check, 0);
+    const t = setInterval(() => { if (!document.hidden) void check(); }, 10000);
+    return () => { clearTimeout(first); clearInterval(t); };
+  }, [inCall, check]);
+
+  const peer = useCallback((id: string) => {
+    let pc = peers.current.get(id);
+    if (pc) return pc;
+    pc = new RTCPeerConnection({ iceServers: ice.current });
+    mine.current?.getTracks().forEach((t) => pc!.addTrack(t, mine.current!));
+    pc.ontrack = (e) => setStreams((s) => ({ ...s, [id]: e.streams[0] }));
+    peers.current.set(id, pc);
+    return pc;
+  }, []);
+
+  const drop = useCallback((id: string) => {
+    peers.current.get(id)?.close();
+    peers.current.delete(id);
+    setStreams((s) => { const rest = { ...s }; delete rest[id]; return rest; });
+  }, []);
+
+  const finish = useCallback((callId?: string, message?: string) => {
+    if (callId) void api(`/api/group-calls/${callId}/leave/`, { method: "POST" }).catch(() => {});
+    peers.current.forEach((pc) => pc.close());
+    peers.current.clear();
+    mine.current?.getTracks().forEach((t) => t.stop());
+    mine.current = undefined;
+    setInCall(undefined); setPeople([]); setStreams({}); setLocal(undefined); setMuted(false); setCamOff(false);
+    setError(message);
+  }, []);
+
+  async function join(video: boolean) {
+    setBusy(true);
+    setError(undefined);
+    let callId: string | undefined;
+    try {
+      const c = await api<LiveCall & { others: Person[] }>(`/api/groups/${groupId}/call/`, { body: { video } });
+      callId = c.id;
+      mine.current = await navigator.mediaDevices.getUserMedia({
+        audio: true, video: c.video ? { facingMode: "user", width: { ideal: 480 }, height: { ideal: 360 } } : false,
+      });
+      setLocal(mine.current);
+      ice.current = (await api<{ ice_servers: RTCIceServer[] }>("/api/calls/ice/")).ice_servers;
+      setInCall({ id: c.id, video: c.video });
+      setPeople(c.people);
+      // I'm the newcomer: I call everyone already here; they only answer.
+      await Promise.all(c.others.map(async (o) => {
+        const pc = peer(o.id);
+        await pc.setLocalDescription(await pc.createOffer());
+        await gathered(pc);
+        await api(`/api/group-calls/${c.id}/signal/`, { body: { to: o.id, kind: "offer", sdp: pc.localDescription?.sdp } }).catch(() => drop(o.id));
+      }));
+    } catch (e) {
+      finish(callId, e instanceof ApiError ? e.message : e instanceof DOMException ? "Allow the microphone (and camera) to join the call." : "Couldn't join the call.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // While in the call: stay counted, answer newcomers' offers, take answers, and drop people who left.
+  const callId = inCall?.id;
+  useEffect(() => {
+    if (!callId) return;
+    let stopped = false;
+    const tick = async () => {
+      try {
+        const p = await api<Poll>(`/api/group-calls/${callId}/poll/`);
+        if (stopped) return;
+        if (p.ended) return finish(undefined, "The call has ended.");
+        setPeople(p.people);
+        const ids = new Set(p.people.map((x) => x.id));
+        [...peers.current.keys()].filter((id) => !ids.has(id)).forEach(drop);
+        for (const s of p.signals) {
+          if (s.kind === "offer") {
+            drop(s.from); // a fresh offer replaces any old connection
+            const pc = peer(s.from);
+            await pc.setRemoteDescription({ type: "offer", sdp: s.sdp });
+            await pc.setLocalDescription(await pc.createAnswer());
+            await gathered(pc);
+            await api(`/api/group-calls/${callId}/signal/`, { body: { to: s.from, kind: "answer", sdp: pc.localDescription?.sdp } }).catch(() => {});
+          } else {
+            const pc = peers.current.get(s.from);
+            if (pc && !pc.remoteDescription) await pc.setRemoteDescription({ type: "answer", sdp: s.sdp });
+          }
+        }
+      } catch { /* a missed poll is fine */ }
+    };
+    void tick();
+    const t = setInterval(tick, 1500);
+    return () => { stopped = true; clearInterval(t); };
+  }, [callId, peer, drop, finish]);
+
+  // Leaving the page leaves the call.
+  const leaveRef = useRef(finish);
+  const callIdRef = useRef<string>(undefined);
+  useEffect(() => { leaveRef.current = finish; callIdRef.current = callId; }, [finish, callId]);
+  useEffect(() => () => { if (mine.current) leaveRef.current(callIdRef.current); }, []);
+
+  function toggle(kind: "audio" | "video") {
+    (kind === "audio" ? local?.getAudioTracks() : local?.getVideoTracks())?.forEach((t) => { t.enabled = !t.enabled; });
+    if (kind === "audio") setMuted((m) => !m); else setCamOff((c) => !c);
+  }
+
+  const round = "grid size-16 place-items-center rounded-full";
+  const label = "flex flex-col items-center gap-1.5 text-xs text-white/90";
+  const names = (live?.people ?? []).map((p) => p.display_name.split(" ")[0]);
+
+  return (
+    <>
+      {!inCall && (
+        <div className="flex flex-wrap items-center gap-2">
+          {live && !live.joined ? (
+            <>
+              <p className="flex-1 text-sm font-semibold text-ink">
+                <span className="mr-1.5 inline-block size-2 animate-pulse rounded-full bg-red-600 align-middle" aria-hidden />
+                {live.video ? "Video" : "Voice"} call going on · {names.slice(0, 3).join(", ")}{names.length > 3 ? ` +${names.length - 3}` : ""}
+              </p>
+              <Button busy={busy} disabled={live.full} onClick={() => join(live.video)}>{live.full ? "Call is full" : "Join call"}</Button>
+            </>
+          ) : (
+            <>
+              <Button variant="ghost" busy={busy} onClick={() => join(false)}><Phone className="size-4" aria-hidden /> Group voice call</Button>
+              <Button variant="ghost" busy={busy} onClick={() => join(true)}><Video className="size-4" aria-hidden /> Group video call</Button>
+            </>
+          )}
+          {error && <div className="w-full"><Notice tone="warn">{error}</Notice></div>}
+        </div>
+      )}
+      {inCall && (
+        <div role="dialog" aria-modal="true" aria-label="Group call" className="fixed inset-0 z-[100] flex flex-col bg-navy px-3 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-4 text-white">
+          <p className="pb-3 text-center text-sm text-white/80" aria-live="polite">
+            {people.length <= 1 ? "Waiting for others to join…" : `${people.length} people in the call`}
+          </p>
+          <ul className={`grid flex-1 auto-rows-fr gap-2 ${people.length > 2 ? "grid-cols-2" : "grid-cols-1"}`} aria-label="People in the call">
+            {people.map((p) => {
+              const isMe = p.id === me.id;
+              const stream = isMe ? local : streams[p.id];
+              const showVideo = inCall.video && stream && !(isMe && camOff);
+              return (
+                <li key={p.id} className="relative grid min-h-0 place-items-center overflow-hidden rounded-2xl bg-white/10">
+                  {stream && (
+                    <Media stream={stream} muted={isMe} mirror={isMe} className={showVideo ? "absolute inset-0 size-full object-cover" : "hidden"} />
+                  )}
+                  {!showVideo && <Avatar name={p.display_name} photo={p.photo} size={72} />}
+                  <span className="absolute bottom-2 left-2 rounded-full bg-black/50 px-2 py-0.5 text-xs">
+                    {isMe ? "You" : p.display_name}{!isMe && !stream ? " · connecting…" : ""}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="flex justify-center gap-5 pt-4">
+            <span className={label}>
+              <button type="button" onClick={() => toggle("audio")} aria-pressed={muted} aria-label="Mute"
+                className={`${round} ${muted ? "bg-white text-navy" : "bg-white/20"}`}>{muted ? <MicOff className="size-6" aria-hidden /> : <Mic className="size-6" aria-hidden />}</button>
+              <span aria-hidden>{muted ? "Muted" : "Mute"}</span>
+            </span>
+            {inCall.video && (
+              <span className={label}>
+                <button type="button" onClick={() => toggle("video")} aria-pressed={camOff} aria-label="Camera off"
+                  className={`${round} ${camOff ? "bg-white text-navy" : "bg-white/20"}`}>{camOff ? <VideoOff className="size-6" aria-hidden /> : <Video className="size-6" aria-hidden />}</button>
+                <span aria-hidden>Camera</span>
+              </span>
+            )}
+            <span className={label}>
+              <button type="button" onClick={() => finish(inCall.id)} className={`${round} bg-red-600`} aria-label="Leave call"><PhoneOff className="size-7" aria-hidden /></button>
+              <span aria-hidden>Leave</span>
+            </span>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

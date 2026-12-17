@@ -156,3 +156,32 @@ class Call(TimeStamped):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class GroupCall(TimeStamped):
+    """A voice/video call inside an interest group. Everyone connects to everyone (mesh), so it's capped
+    at MAX_PEOPLE. Newcomers send offers to the people already there; those people only answer."""
+
+    MAX_PEOPLE = 6
+    group = models.ForeignKey("community.Group", on_delete=models.CASCADE, related_name="calls")
+    started_by = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="+")
+    video = models.BooleanField(default=False)
+    ended_at = models.DateTimeField(null=True, blank=True)
+
+
+class GroupCallMember(TimeStamped):
+    call = models.ForeignKey(GroupCall, on_delete=models.CASCADE, related_name="members")
+    user = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="+")
+    left_at = models.DateTimeField(null=True, blank=True)
+    last_seen = models.DateTimeField()
+
+
+class CallSignal(TimeStamped):
+    """An offer or answer from one person in a group call to another, picked up by polling."""
+
+    call = models.ForeignKey(GroupCall, on_delete=models.CASCADE, related_name="signals")
+    sender = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="+")
+    recipient = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="+")
+    kind = models.CharField(max_length=6, choices=[("offer", "offer"), ("answer", "answer")])
+    sdp = models.TextField()
+    delivered = models.BooleanField(default=False)

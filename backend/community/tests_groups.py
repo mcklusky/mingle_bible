@@ -165,3 +165,55 @@ class PrivateGroupTests(GroupFixture):
         self.assertEqual(r.status_code, 200, r.content)
         self.assertTrue(GroupMembership.objects.filter(group=g, user=self.m_a1).exists())
         self.assertEqual(admin.get(f"/api/groups/{g.id}/join-requests/").json(), [])
+
+
+class GroupCallTests(GroupFixture):
+    SDP = "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\n"
+
+    def test_start_join_signal_leave(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from messaging.models import GroupCall, GroupCallMember
+        from notifications.models import Notification
+
+        g = self.make_group()
+        for u in (self.m_a1, self.m_a2):
+            self.join(u, g)
+        url = f"/api/groups/{g.id}/call/"
+        # Not a member: can't see or start the call.
+        self.assertEqual(self.client_for(self.m_b1).get(url).status_code, 404)
+        r = self.client_for(self.m_a1).post(url, {"video": True}, format="json")
+        self.assertEqual((r.status_code, r.json()["others"], r.json()["video"]), (201, [], True))
+        cid = r.json()["id"]
+        self.assertTrue(Notification.objects.filter(user=self.m_a2, title__contains="started a video call").exists())
+        # The second person joins and is told who to call; they send an offer, the first person picks it up.
+        r = self.client_for(self.m_a2).post(url, {}, format="json")
+        self.assertEqual(([p["id"] for p in r.json()["others"]], r.json()["id"]), ([str(self.m_a1.id)], cid))
+        sig = f"/api/group-calls/{cid}/signal/"
+        self.assertEqual(self.client_for(self.m_a2).post(sig, {"to": str(self.m_a1.id), "kind": "offer", "sdp": self.SDP}, format="json").status_code, 201)
+        self.assertEqual(self.client_for(self.m_a2).post(sig, {"to": str(self.m_a1.id), "kind": "offer", "sdp": "<x>"}, format="json").status_code, 400)
+        poll = self.client_for(self.m_a1).get(f"/api/group-calls/{cid}/poll/").json()
+        self.assertEqual((len(poll["people"]), poll["signals"][0]["from"], poll["signals"][0]["kind"]), (2, str(self.m_a2.id), "offer"))
+        self.assertEqual(self.client_for(self.m_a1).get(f"/api/group-calls/{cid}/poll/").json()["signals"], [])  # delivered once
+        # Someone whose phone stopped polling drops out; the last to leave ends the call.
+        GroupCallMember.objects.filter(user=self.m_a2).update(last_seen=timezone.now() - timedelta(minutes=1))
+        self.assertEqual(len(self.client_for(self.m_a1).get(url).json()["call"]["people"]), 1)
+        self.client_for(self.m_a1).post(f"/api/group-calls/{cid}/leave/")
+        self.assertIsNone(self.client_for(self.m_a1).get(url).json()["call"])
+        self.assertIsNotNone(GroupCall.objects.get(pk=cid).ended_at)
+
+    def test_call_is_capped(self):
+        from messaging.models import GroupCall, GroupCallMember
+
+        g = self.make_group()
+        self.join(self.m_a1, g)
+        cid = self.client_for(self.m_a1).post(f"/api/groups/{g.id}/call/", {}, format="json").json()["id"]
+        from django.utils import timezone
+        call = GroupCall.objects.get(pk=cid)
+        for u in (self.m_a2, self.rep_a1, self.stake_leader, self.national, self.moderator_b):
+            GroupCallMember.objects.create(call=call, user=u, last_seen=timezone.now())
+        r = self.client_for(self.gp_admin).post(f"/api/groups/{g.id}/call/", {}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("full", r.json()["detail"])

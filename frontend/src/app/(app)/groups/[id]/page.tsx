@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 
 import { Feed } from "@/components/Feed";
+import { GroupCall } from "@/components/GroupCall";
 import { useAuth } from "@/components/Providers";
 import { Button, Card, ErrorState, LinkButton, Notice, Spinner } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -59,6 +60,7 @@ export default function GroupPage() {
           {g.can_manage && <LinkButton variant="navy" href={`/groups/${g.id}/manage`}>Manage group</LinkButton>}
         </div>
         {error && <Notice tone="warn">{error}</Notice>}
+        {g.my_role && me && canJoin && <GroupCall groupId={g.id} me={{ id: me.id, display_name: me.display_name, photo: me.photo }} />}
       </Card>
       {!g.my_role && g.is_private && g.my_join_request_status === "pending" && <Notice>Your request is waiting for a group admin to review.</Notice>}
       {!g.my_role && g.is_private && g.my_join_request_status === "rejected" && <Notice tone="warn">Your previous request was declined. You can request to join again.</Notice>}

@@ -24,7 +24,7 @@ from messaging.suggestions import DismissSuggestion, PeopleYouMayKnow
 from org import hub
 from growth import views as growth
 from learning import views as learning
-from messaging import calls
+from messaging import calls, group_calls
 from messaging import views as messaging
 from moderation import views as moderation
 from notifications import views as notifications
@@ -120,6 +120,10 @@ urlpatterns = [
     path("api/messages/<uuid:pk>/report/", messaging.ReportMessage.as_view()),
     path("api/messages/<uuid:pk>/reaction/", messaging.ReactToMessage.as_view()),
     path("api/calls/", calls.StartCall.as_view()),
+    path("api/groups/<uuid:pk>/call/", group_calls.GroupCallView.as_view()),
+    path("api/group-calls/<uuid:pk>/poll/", group_calls.GroupCallPoll.as_view()),
+    path("api/group-calls/<uuid:pk>/signal/", group_calls.GroupCallSignal.as_view()),
+    path("api/group-calls/<uuid:pk>/leave/", group_calls.LeaveGroupCall.as_view()),
     path("api/calls/ice/", calls.IceServers.as_view()),
     path("api/calls/incoming/", calls.IncomingCall.as_view()),
     path("api/calls/<uuid:pk>/", calls.CallDetail.as_view()),
