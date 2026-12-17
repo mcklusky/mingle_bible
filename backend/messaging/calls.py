@@ -1,0 +1,156 @@
+"""Voice and video calls between connected people (WebRTC, signalled over plain HTTP polling)."""
+import base64
+import hashlib
+import hmac
+import time
+
+from django.conf import settings
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from rest_framework import status
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from notifications.models import Notification
+from notifications.service import notify
+
+from . import rules
+from .models import Call
+from .views import PERMS, fail, other_user, person
+
+S = Call.State
+LIVE = (S.RINGING, S.ACTIVE)
+MAX_SDP = 20_000
+
+
+def expire_ringing():
+    """Calls nobody answered within RING_SECONDS become missed (checked lazily on every poll)."""
+    cutoff = timezone.now() - timezone.timedelta(seconds=Call.RING_SECONDS)
+    for c in Call.objects.filter(state=S.RINGING, created_at__lt=cutoff).select_related("caller"):
+        finish(c, S.MISSED)
+
+
+def finish(c, state):
+    c.state, c.ended_at = state, timezone.now()
+    c.save(update_fields=["state", "ended_at", "updated_at"])
+    if state == S.MISSED:
+        kind = "video" if c.video else "voice"
+        notify([c.callee], Notification.Type.MESSAGE, f"Missed {kind} call from {c.caller.display_name}", "", f"/messages/{c.caller_id}")
+
+
+def call_json(c, me, request):
+    other = c.callee if c.caller_id == me.pk else c.caller
+    return {"id": str(c.pk), "video": c.video, "state": c.state, "outgoing": c.caller_id == me.pk,
+            "user": person(other, request), "offer": c.offer if c.callee_id == me.pk else None,
+            "answer": c.answer if c.caller_id == me.pk else None, "answered_at": c.answered_at}
+
+
+def ice_servers(user):
+    """STUN, plus our own TURN relay (coturn, shared-secret REST credentials valid for 6 hours) when configured."""
+    servers = [{"urls": "stun:stun.l.google.com:19302"}]
+    if settings.TURN_SECRET and settings.TURN_HOST:
+        username = f"{int(time.time()) + 6 * 3600}:{user.pk}"
+        credential = base64.b64encode(hmac.new(settings.TURN_SECRET.encode(), username.encode(), hashlib.sha1).digest()).decode()
+        # shortcut: plain TURN on 3478 (UDP+TCP); add TURNS on 443 if networks that block it turn up.
+        servers.append({"urls": [f"turn:{settings.TURN_HOST}:3478?transport=udp", f"turn:{settings.TURN_HOST}:3478?transport=tcp"],
+                        "username": username, "credential": credential})
+    return servers
+
+
+def sdp(request, key):
+    value = request.data.get(key)
+    if not isinstance(value, str) or not value.startswith("v=0") or len(value) > MAX_SDP:
+        return None
+    return value
+
+
+class StartCall(APIView):
+    """POST /api/calls/ {user, video, offer}: ring someone I'm connected with."""
+
+    permission_classes = PERMS
+
+    def post(self, request):
+        other = other_user(request.user, request.data.get("user"))
+        if other is None:
+            return fail("That's you.")
+        if request.user.status not in rules.CAN_MESSAGE:
+            return fail("Your account can't make calls right now.")
+        if not rules.are_connected(request.user, other):
+            return fail("You can only call people you're connected with.")
+        offer = sdp(request, "offer")
+        if not offer:
+            return fail("The call couldn't start. Try again.")
+        expire_ringing()
+        if Call.objects.filter(state__in=LIVE).filter(Q(caller=other) | Q(callee=other)).exists():
+            return fail(f"{other.display_name} is on another call.")
+        Call.objects.filter(state__in=LIVE).filter(Q(caller=request.user) | Q(callee=request.user)).update(
+            state=S.ENDED, ended_at=timezone.now())
+        c = Call.objects.create(caller=request.user, callee=other, video=bool(request.data.get("video")), offer=offer)
+        return Response(call_json(c, request.user, request), status=status.HTTP_201_CREATED)
+
+
+class IceServers(APIView):
+    permission_classes = PERMS
+
+    def get(self, request):
+        return Response({"ice_servers": ice_servers(request.user)})
+
+
+class IncomingCall(APIView):
+    """GET /api/calls/incoming/: the call ringing for me right now, if any (polled while the app is open)."""
+
+    permission_classes = PERMS
+
+    def get(self, request):
+        expire_ringing()
+        c = (Call.objects.filter(callee=request.user, state=S.RINGING).exclude(caller_id__in=rules.blocked_ids(request.user))
+             .select_related("caller").first())
+        return Response({"call": call_json(c, request.user, request) if c else None})
+
+
+def my_call(request, pk):
+    return get_object_or_404(Call.objects.filter(Q(caller=request.user) | Q(callee=request.user)).select_related("caller", "callee"), pk=pk)
+
+
+class CallDetail(APIView):
+    """GET /api/calls/<id>/: state (and the answer, for the caller)."""
+
+    permission_classes = PERMS
+
+    def get(self, request, pk):
+        expire_ringing()
+        return Response(call_json(my_call(request, pk), request.user, request))
+
+
+class AnswerCall(APIView):
+    permission_classes = PERMS
+
+    def post(self, request, pk):
+        c = my_call(request, pk)
+        if c.callee_id != request.user.pk:
+            return fail("Only the person being called can answer.")
+        answer = sdp(request, "answer")
+        if not answer:
+            return fail("The call couldn't connect. Try again.")
+        expire_ringing()
+        c.refresh_from_db()
+        if c.state != S.RINGING:
+            return fail("This call has ended.")
+        c.state, c.answer, c.answered_at = S.ACTIVE, answer, timezone.now()
+        c.save(update_fields=["state", "answer", "answered_at", "updated_at"])
+        return Response(call_json(c, request.user, request))
+
+
+class EndCall(APIView):
+    """POST /api/calls/<id>/end/: hang up, decline (callee while ringing) or cancel (caller while ringing)."""
+
+    permission_classes = PERMS
+
+    def post(self, request, pk):
+        c = my_call(request, pk)
+        if c.state == S.RINGING:
+            finish(c, S.DECLINED if c.callee_id == request.user.pk else S.MISSED)
+        elif c.state == S.ACTIVE:
+            finish(c, S.ENDED)
+        return Response(call_json(c, request.user, request))

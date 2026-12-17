@@ -1,10 +1,11 @@
 "use client";
 
-import { ChevronLeft, Flag, ImagePlus, Maximize2, Mic, Minus, Reply, Send, ShieldOff, SmilePlus, Trash2, X } from "lucide-react";
+import { ChevronLeft, Flag, ImagePlus, Maximize2, Mic, Minus, Phone, Reply, Send, ShieldOff, SmilePlus, Trash2, Video, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { useCalls } from "@/components/Calls";
 import { REPORT_REASONS } from "@/components/Feed";
 import { Lightbox } from "@/components/Lightbox";
 import { REACTIONS } from "@/components/Reactions";
@@ -28,6 +29,7 @@ export function ChatThread(props: Props) {
   const { userId, variant } = props;
   const dock = variant === "dock";
   const router = useRouter();
+  const calls = useCalls();
   const thread = useLoad<ThreadData>(`thread-${userId}`, () => api(`/api/conversations/${userId}/`));
   const [text, setText] = useState("");
   const [replyTo, setReplyTo] = useState<ChatMessage>();
@@ -194,6 +196,8 @@ export function ChatThread(props: Props) {
         {t && <Avatar name={name} photo={t.user.photo} size={32} />}
         <h2 className="truncate text-sm font-bold">{name}</h2>
       </Link>
+      {t?.connected && <button type="button" onClick={() => calls.start(t.user, false)} aria-label={`Voice call ${name}`} className="grid size-9 place-items-center rounded-full text-slate hover:bg-mist hover:text-ink"><Phone className="size-4" /></button>}
+      {t?.connected && <button type="button" onClick={() => calls.start(t.user, true)} aria-label={`Video call ${name}`} className="grid size-9 place-items-center rounded-full text-slate hover:bg-mist hover:text-ink"><Video className="size-4" /></button>}
       <button type="button" onClick={props.onMinimize} aria-label={`Minimise chat with ${name}`} className="grid size-9 place-items-center rounded-full text-slate hover:bg-mist hover:text-ink"><Minus className="size-4" /></button>
       <Link href={`/messages/${userId}`} aria-label={`Open full chat with ${name}`} className="grid size-9 place-items-center rounded-full text-slate hover:bg-mist hover:text-ink"><Maximize2 className="size-4" /></Link>
       <button type="button" onClick={props.onClose} aria-label={`Close chat with ${name}`} className="grid size-9 place-items-center rounded-full text-slate hover:bg-mist hover:text-ink"><X className="size-4" /></button>
@@ -205,6 +209,10 @@ export function ChatThread(props: Props) {
       </Link>
       {t && <Avatar name={name} photo={t.user.photo} />}
       <h1 className="flex-1 truncate font-display text-lg font-bold">{name}</h1>
+      {t?.connected && (<>
+        <button type="button" onClick={() => calls.start(t.user, false)} aria-label={`Voice call ${name}`} className="grid size-11 place-items-center rounded-full text-navy hover:bg-mist"><Phone className="size-5" aria-hidden /></button>
+        <button type="button" onClick={() => calls.start(t.user, true)} aria-label={`Video call ${name}`} className="grid size-11 place-items-center rounded-full text-navy hover:bg-mist"><Video className="size-5" aria-hidden /></button>
+      </>)}
       {t && <Button variant="danger" size="sm" onClick={block} aria-label="Block this person"><ShieldOff className="size-4" aria-hidden /> Block</Button>}
     </div>
   );

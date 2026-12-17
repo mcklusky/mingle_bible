@@ -126,6 +126,10 @@ CSRF_TRUSTED_ORIGINS = [FRONTEND_URL]  # Django admin login behind the proxy
 # Web push (VAPID). Generate once with `.venv/Scripts/vapid --gen --applicationServerKey`:
 # VAPID_PRIVATE_KEY = path to private_key.pem, VAPID_PUBLIC_KEY = the printed application server key. Empty = push off.
 VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY", "")
+
+# Calls: our coturn relay (deploy/turnserver.conf). Empty = STUN only (calls fail on many mobile networks).
+TURN_HOST = os.environ.get("TURN_HOST", "")
+TURN_SECRET = os.environ.get("TURN_SECRET", "")
 VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "")
 VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT", "mailto:admin@example.com")
 

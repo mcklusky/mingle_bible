@@ -64,6 +64,14 @@ services:
       - caddy:/data
     depends_on: [api, frontend]
 
+  turn:
+    # Call relay (see deploy/turnserver.conf). Host networking so the relay ports reach it directly.
+    image: coturn/coturn:4.6
+    restart: unless-stopped
+    network_mode: host
+    volumes: [./deploy/turnserver.conf:/etc/coturn/turnserver.conf:ro]
+    command: ["-c", "/etc/coturn/turnserver.conf", "--static-auth-secret=${TURN_SECRET}", "--external-ip=${TURN_EXTERNAL_IP}"]
+
   backup:
     image: postgres:16-alpine
     restart: unless-stopped

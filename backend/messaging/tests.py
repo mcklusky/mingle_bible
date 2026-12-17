@@ -4,6 +4,7 @@ from unittest import mock
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
+from django.utils import timezone
 
 from community.tests import jpeg
 from events.models import CheckIn, Registration
@@ -11,7 +12,7 @@ from events.tests import EventFixture
 from notifications.models import Notification
 
 from . import rules
-from .models import Connection, Message, MessageReport
+from .models import Block, Connection, Message, MessageReport
 
 
 class MessagingFixture(EventFixture):
@@ -261,3 +262,55 @@ class MessageVideoTests(MessagingFixture):
         Message.objects.filter(pk=got["id"]).update(hidden=True)
         hidden = [x for x in self.client_for(self.m_a2).get(f"/api/conversations/{self.m_a1.id}/").json()["messages"] if x["id"] == got["id"]][0]
         self.assertEqual((hidden["video"], hidden["video_state"]), (None, ""))
+
+
+class CallTests(MessagingFixture):
+    OFFER = "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\n"
+
+    def start(self, a, b, **extra):
+        return self.client_for(a).post("/api/calls/", {"user": str(b.id), "video": True, "offer": self.OFFER, **extra}, format="json")
+
+    def test_ring_answer_hang_up(self):
+        # Not connected: can't call.
+        self.assertEqual(self.start(self.m_a1, self.m_a2).status_code, 400)
+        self.connect(self.m_a1, self.m_a2)
+        r = self.start(self.m_a1, self.m_a2)
+        self.assertEqual((r.status_code, r.json()["state"], r.json()["video"]), (201, "ringing", True))
+        cid = r.json()["id"]
+        inc = self.client_for(self.m_a2).get("/api/calls/incoming/").json()["call"]
+        self.assertEqual((inc["id"], inc["offer"], inc["user"]["id"]), (cid, self.OFFER, str(self.m_a1.id)))
+        # Only the callee answers; strangers can't see the call.
+        self.assertEqual(self.client_for(self.m_a1).post(f"/api/calls/{cid}/answer/", {"answer": self.OFFER}, format="json").status_code, 400)
+        self.assertEqual(self.client_for(self.friend).get(f"/api/calls/{cid}/").status_code, 404)
+        r = self.client_for(self.m_a2).post(f"/api/calls/{cid}/answer/", {"answer": "v=0\r\nanswer"}, format="json")
+        self.assertEqual(r.json()["state"], "active")
+        self.assertEqual(self.client_for(self.m_a1).get(f"/api/calls/{cid}/").json()["answer"], "v=0\r\nanswer")
+        self.assertIsNone(self.client_for(self.m_a2).get("/api/calls/incoming/").json()["call"])
+        self.assertEqual(self.client_for(self.m_a2).post(f"/api/calls/{cid}/end/").json()["state"], "ended")
+        self.assertEqual(self.client_for(self.m_a1).get(f"/api/calls/{cid}/").json()["state"], "ended")
+
+    def test_decline_missed_and_blocked(self):
+        from datetime import timedelta
+
+        from .models import Call
+
+        self.connect(self.m_a1, self.m_a2)
+        cid = self.start(self.m_a1, self.m_a2).json()["id"]
+        self.assertEqual(self.client_for(self.m_a2).post(f"/api/calls/{cid}/end/").json()["state"], "declined")
+        # Unanswered for 45 s: missed, with a notification.
+        cid = self.start(self.m_a1, self.m_a2, video=False).json()["id"]
+        Call.objects.filter(pk=cid).update(created_at=timezone.now() - timedelta(seconds=60))
+        self.assertIsNone(self.client_for(self.m_a2).get("/api/calls/incoming/").json()["call"])
+        self.assertEqual(Call.objects.get(pk=cid).state, "missed")
+        self.assertTrue(Notification.objects.filter(user=self.m_a2, title__startswith="Missed voice call").exists())
+        # Bad offer, or blocked: refused.
+        self.assertEqual(self.start(self.m_a1, self.m_a2, offer="<script>").status_code, 400)
+        Block.objects.create(blocker=self.m_a2, blocked=self.m_a1)
+        self.assertEqual(self.start(self.m_a1, self.m_a2).status_code, 404)
+
+    def test_turn_credentials(self):
+        with override_settings(TURN_HOST="turn.example", TURN_SECRET="s3cret"):
+            servers = self.client_for(self.m_a1).get("/api/calls/ice/").json()["ice_servers"]
+        turn = servers[-1]
+        self.assertTrue(turn["urls"][0].startswith("turn:turn.example:3478"))
+        self.assertTrue(turn["username"].endswith(f":{self.m_a1.id}") and turn["credential"])

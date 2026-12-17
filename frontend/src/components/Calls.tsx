@@ -1,0 +1,230 @@
+"use client";
+
+import { Mic, MicOff, Phone, PhoneOff, Video, VideoOff } from "lucide-react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+
+import { Avatar } from "@/components/ui";
+import { api, ApiError } from "@/lib/api";
+
+type Person = { id: string; display_name: string; photo: string | null };
+type CallInfo = {
+  id: string; video: boolean; state: string; outgoing: boolean; user: Person;
+  offer: string | null; answer: string | null;
+};
+type Phase = "incoming" | "calling" | "connecting" | "live";
+
+const CallContext = createContext<{ start: (user: Person, video: boolean) => void } | null>(null);
+
+export function useCalls() {
+  const ctx = useContext(CallContext);
+  if (!ctx) throw new Error("useCalls outside CallProvider");
+  return ctx;
+}
+
+const ENDED: Record<string, string> = { ended: "Call ended", missed: "No answer", declined: "Call declined" };
+
+/** Wait until the browser has found its network routes, so the offer/answer carries them (no trickle ICE). */
+function gathered(pc: RTCPeerConnection) {
+  return new Promise<void>((done) => {
+    if (pc.iceGatheringState === "complete") return done();
+    const t = setTimeout(done, 3000);
+    pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); done(); } });
+  });
+}
+
+/** A soft two-beep ring plus vibration while a call is ringing in. */
+function ring() {
+  let ctx: AudioContext | undefined;
+  try { ctx = new AudioContext(); } catch { /* no audio */ }
+  const beep = () => {
+    navigator.vibrate?.([400, 200, 400]);
+    if (!ctx) return;
+    for (const at of [0, 0.5]) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = 480; g.gain.value = 0.15;
+      o.connect(g).connect(ctx.destination);
+      o.start(ctx.currentTime + at); o.stop(ctx.currentTime + at + 0.35);
+    }
+  };
+  beep();
+  const t = setInterval(beep, 2500);
+  return () => { clearInterval(t); navigator.vibrate?.(0); void ctx?.close(); };
+}
+
+export function CallProvider({ children }: { children: React.ReactNode }) {
+  const [call, setCall] = useState<CallInfo>();
+  const [phase, setPhase] = useState<Phase>();
+  const [local, setLocal] = useState<MediaStream>();
+  const [remote, setRemote] = useState<MediaStream>();
+  const [muted, setMuted] = useState(false);
+  const [camOff, setCamOff] = useState(false);
+  const [since, setSince] = useState<number>();
+  const [now, setNow] = useState(0);
+  const [note, setNote] = useState<string>();
+  const pc = useRef<RTCPeerConnection>(undefined);
+  const stream = useRef<MediaStream>(undefined);
+
+  const cleanup = useCallback((message?: string) => {
+    stream.current?.getTracks().forEach((t) => t.stop());
+    pc.current?.close();
+    pc.current = stream.current = undefined;
+    setCall(undefined); setPhase(undefined); setLocal(undefined); setRemote(undefined);
+    setMuted(false); setCamOff(false); setSince(undefined);
+    setNote(message);
+    if (message) setTimeout(() => setNote(undefined), 3000);
+  }, []);
+
+  const hangUp = useCallback((id: string | undefined, message = "Call ended") => {
+    if (id) void api(`/api/calls/${id}/end/`, { method: "POST" }).catch(() => {});
+    cleanup(message);
+  }, [cleanup]);
+
+  async function connect(video: boolean) {
+    const media = await navigator.mediaDevices.getUserMedia({
+      audio: true, video: video ? { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } } : false,
+    });
+    stream.current = media;
+    setLocal(media);
+    const { ice_servers } = await api<{ ice_servers: RTCIceServer[] }>("/api/calls/ice/");
+    const peer = new RTCPeerConnection({ iceServers: ice_servers });
+    media.getTracks().forEach((t) => peer.addTrack(t, media));
+    peer.ontrack = (e) => setRemote(e.streams[0]);
+    peer.onconnectionstatechange = () => {
+      if (peer.connectionState === "connected") { setPhase("live"); setSince((s) => s ?? Date.now()); }
+      if (peer.connectionState === "failed") setNote("Connection lost. Hang up and try again.");
+    };
+    pc.current = peer;
+    return peer;
+  }
+
+  const start = useCallback(async (user: Person, video: boolean) => {
+    if (pc.current || call) return;
+    setNote(undefined);
+    setCall({ id: "", video, state: "ringing", outgoing: true, user, offer: null, answer: null });
+    setPhase("calling");
+    try {
+      const peer = await connect(video);
+      await peer.setLocalDescription(await peer.createOffer());
+      await gathered(peer);
+      const offer = peer.localDescription?.sdp;
+      if (pc.current !== peer) return; // hung up meanwhile
+      const created = await api<CallInfo>("/api/calls/", { body: { user: user.id, video, offer } });
+      if (pc.current !== peer) { void api(`/api/calls/${created.id}/end/`, { method: "POST" }).catch(() => {}); return; }
+      setCall(created);
+    } catch (e) {
+      cleanup(e instanceof ApiError ? e.message : e instanceof DOMException ? `Allow the microphone${video ? " and camera" : ""} to call.` : "The call couldn't start.");
+    }
+  }, [call, cleanup]);
+
+  async function accept() {
+    if (!call?.offer) return;
+    setPhase("connecting");
+    try {
+      const peer = await connect(call.video);
+      await peer.setRemoteDescription({ type: "offer", sdp: call.offer });
+      await peer.setLocalDescription(await peer.createAnswer());
+      await gathered(peer);
+      await api(`/api/calls/${call.id}/answer/`, { body: { answer: peer.localDescription?.sdp } });
+    } catch (e) {
+      hangUp(call.id, e instanceof ApiError ? e.message : e instanceof DOMException ? `Allow the microphone${call.video ? " and camera" : ""} to answer.` : "The call couldn't connect.");
+    }
+  }
+
+  // Something ringing for me? Checked every 4 s while the app is open and I'm not on a call.
+  useEffect(() => {
+    if (call) return;
+    const check = async () => {
+      if (document.hidden) return;
+      try {
+        const r = await api<{ call: CallInfo | null }>("/api/calls/incoming/");
+        if (r.call) { setCall(r.call); setPhase("incoming"); }
+      } catch { /* offline: try again next time */ }
+    };
+    const t = setInterval(check, 4000);
+    return () => clearInterval(t);
+  }, [call]);
+
+  // Follow the current call: the answer arriving, or the other person hanging up.
+  const id = call?.id;
+  useEffect(() => {
+    if (!id) return;
+    const t = setInterval(async () => {
+      try {
+        const c = await api<CallInfo>(`/api/calls/${id}/`);
+        if (ENDED[c.state]) return hangUp(undefined, ENDED[c.state]);
+        const peer = pc.current;
+        if (c.outgoing && c.answer && peer && !peer.remoteDescription) {
+          await peer.setRemoteDescription({ type: "answer", sdp: c.answer });
+          setPhase("connecting");
+        }
+      } catch { /* a missed poll is fine */ }
+    }, 1500);
+    return () => clearInterval(t);
+  }, [id, hangUp]);
+
+  useEffect(() => (phase === "incoming" ? ring() : undefined), [phase]);
+  useEffect(() => {
+    if (!since) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [since]);
+
+  function toggle(kind: "audio" | "video") {
+    const tracks = kind === "audio" ? local?.getAudioTracks() : local?.getVideoTracks();
+    tracks?.forEach((t) => { t.enabled = !t.enabled; });
+    if (kind === "audio") setMuted((m) => !m); else setCamOff((c) => !c);
+  }
+
+  const secs = since ? Math.max(0, Math.floor((now - since) / 1000)) : 0;
+  const status = phase === "incoming" ? `Incoming ${call?.video ? "video" : "voice"} call`
+    : phase === "calling" ? "Calling…" : phase === "connecting" ? "Connecting…"
+    : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
+  const showRemoteVideo = call?.video && remote && phase === "live";
+  const round = "grid size-16 place-items-center rounded-full";
+
+  return (
+    <CallContext.Provider value={{ start }}>
+      {children}
+      {note && !call && (
+        <div role="status" className="fixed inset-x-0 top-20 z-[100] mx-auto w-fit rounded-full bg-ink px-4 py-2 text-sm text-white shadow-lg">{note}</div>
+      )}
+      {call && (
+        <div role="dialog" aria-modal="true" aria-label={`${call.video ? "Video" : "Voice"} call with ${call.user.display_name}`}
+          className="fixed inset-0 z-[100] flex flex-col items-center justify-between bg-navy px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-16 text-white">
+          {remote && (
+            <video autoPlay playsInline ref={(el) => { if (el && el.srcObject !== remote) el.srcObject = remote; }}
+              className={showRemoteVideo ? "absolute inset-0 size-full object-cover" : "hidden"} />
+          )}
+          <div className="relative flex flex-col items-center gap-3 text-center">
+            {!showRemoteVideo && <Avatar name={call.user.display_name} photo={call.user.photo} size={112} />}
+            <h2 className="font-display text-2xl font-bold [text-shadow:0_1px_4px_rgb(0_0_0/0.5)]">{call.user.display_name}</h2>
+            <p className="text-white/80 [text-shadow:0_1px_4px_rgb(0_0_0/0.5)]" aria-live="polite">{status}</p>
+            {note && <p className="rounded-full bg-black/40 px-3 py-1 text-sm">{note}</p>}
+          </div>
+          {call.video && local && !camOff && (
+            <video autoPlay playsInline muted ref={(el) => { if (el && el.srcObject !== local) el.srcObject = local; }}
+              className="absolute bottom-36 right-4 h-40 w-28 rounded-xl object-cover ring-2 ring-white/60 [transform:scaleX(-1)]" aria-label="Your camera" />
+          )}
+          {phase === "incoming" ? (
+            <div className="relative flex gap-16">
+              <button type="button" onClick={() => hangUp(call.id, "")} className={`${round} bg-red-600`} aria-label="Decline"><PhoneOff className="size-7" aria-hidden /></button>
+              <button type="button" onClick={accept} className={`${round} bg-green-600`} aria-label="Answer">
+                {call.video ? <Video className="size-7" aria-hidden /> : <Phone className="size-7" aria-hidden />}
+              </button>
+            </div>
+          ) : (
+            <div className="relative flex gap-6">
+              <button type="button" onClick={() => toggle("audio")} aria-pressed={muted} aria-label={muted ? "Unmute" : "Mute"}
+                className={`${round} ${muted ? "bg-white text-navy" : "bg-white/20"}`}>{muted ? <MicOff className="size-6" aria-hidden /> : <Mic className="size-6" aria-hidden />}</button>
+              {call.video && (
+                <button type="button" onClick={() => toggle("video")} aria-pressed={camOff} aria-label={camOff ? "Turn camera on" : "Turn camera off"}
+                  className={`${round} ${camOff ? "bg-white text-navy" : "bg-white/20"}`}>{camOff ? <VideoOff className="size-6" aria-hidden /> : <Video className="size-6" aria-hidden />}</button>
+              )}
+              <button type="button" onClick={() => hangUp(call.id || undefined)} className={`${round} bg-red-600`} aria-label="Hang up"><PhoneOff className="size-7" aria-hidden /></button>
+            </div>
+          )}
+        </div>
+      )}
+    </CallContext.Provider>
+  );
+}

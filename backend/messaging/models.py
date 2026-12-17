@@ -130,3 +130,29 @@ class SuggestionDismissal(TimeStamped):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["user", "dismissed"], name="one_dismissal_per_pair")]
+
+
+class Call(TimeStamped):
+    """A one-to-one voice or video call. The browsers talk directly (WebRTC); the server only passes the
+    offer/answer between them and keeps the state. ICE candidates are bundled into the SDP (no trickle)."""
+
+    RING_SECONDS = 45
+
+    class State(models.TextChoices):
+        RINGING = "ringing"
+        ACTIVE = "active"
+        ENDED = "ended"
+        MISSED = "missed"
+        DECLINED = "declined"
+
+    caller = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="+")
+    callee = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="+")
+    video = models.BooleanField(default=False)
+    state = models.CharField(max_length=10, choices=State.choices, default=State.RINGING, db_index=True)
+    offer = models.TextField()
+    answer = models.TextField(blank=True)
+    answered_at = models.DateTimeField(null=True, blank=True)
+    ended_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
