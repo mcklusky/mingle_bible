@@ -128,22 +128,23 @@ class PeopleYouMayKnowTests(MessagingFixture):
         self.assertEqual(self.names(self.friend), [])  # limited and never checked in: can't send requests yet
 
 
-class MessageLikeTests(MessagingFixture):
-    def test_recipient_likes_a_message_and_both_see_it(self):
+class MessageReactionTests(MessagingFixture):
+    def test_both_people_react_and_see_each_others_reactions(self):
         self.connect(self.m_a1, self.m_a2)
         mid = self.send(self.m_a1, self.m_a2, "See you Sunday").json()["id"]
-        like = f"/api/messages/{mid}/like/"
-        self.assertEqual(self.client_for(self.m_a1).put(like).status_code, 404)  # can't like your own message
-        self.assertEqual(self.client_for(self.m_b1).put(like).status_code, 404)  # not in this chat
-        r = self.client_for(self.m_a2).put(like)
-        self.assertEqual((r.status_code, r.json()["liked"]), (200, True))
-        sender_view = self.client_for(self.m_a1).get(f"/api/conversations/{self.m_a2.id}/").json()["messages"][0]
-        self.assertTrue(sender_view["liked"])
-        self.assertFalse(self.client_for(self.m_a2).delete(like).json()["liked"])
-        self.client_for(self.m_a2).put(like)
-        Message.objects.filter(pk=mid).update(hidden=True)  # removed by a moderator: no heart, can't like
-        self.assertFalse(self.client_for(self.m_a1).get(f"/api/conversations/{self.m_a2.id}/").json()["messages"][0]["liked"])
-        self.assertEqual(self.client_for(self.m_a2).put(like).status_code, 404)
+        url = f"/api/messages/{mid}/reaction/"
+        self.assertEqual(self.client_for(self.m_b1).put(url, {"type": "love"}, format="json").status_code, 404)  # not in this chat
+        self.assertEqual(self.client_for(self.m_a2).put(url, {"type": "angry"}, format="json").status_code, 400)
+        self.client_for(self.m_a2).put(url, {"type": "love"}, format="json")
+        r = self.client_for(self.m_a2).put(url, {"type": "haha"}, format="json")  # changing it replaces, not adds
+        self.assertEqual(r.json()["reactions"], [{"type": "haha", "mine": True}])
+        self.client_for(self.m_a1).put(url, {"type": "pray"}, format="json")  # the sender can react too
+        seen = self.client_for(self.m_a1).get(f"/api/conversations/{self.m_a2.id}/").json()["messages"][0]["reactions"]
+        self.assertCountEqual(seen, [{"type": "haha", "mine": False}, {"type": "pray", "mine": True}])
+        self.assertEqual(self.client_for(self.m_a2).delete(url).json()["reactions"], [{"type": "pray", "mine": False}])
+        Message.objects.filter(pk=mid).update(hidden=True)  # removed by a moderator: reactions hidden, can't react
+        self.assertEqual(self.client_for(self.m_a1).get(f"/api/conversations/{self.m_a2.id}/").json()["messages"][0]["reactions"], [])
+        self.assertEqual(self.client_for(self.m_a2).put(url, {"type": "love"}, format="json").status_code, 404)
 
 
 class MessageReplyTests(MessagingFixture):

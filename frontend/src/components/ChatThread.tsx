@@ -1,19 +1,21 @@
 "use client";
 
-import { ChevronLeft, Flag, Heart, Maximize2, Minus, Reply, Send, ShieldOff, X } from "lucide-react";
+import { ChevronLeft, Flag, Maximize2, Minus, Reply, Send, ShieldOff, SmilePlus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { REPORT_REASONS } from "@/components/Feed";
+import { REACTIONS } from "@/components/Reactions";
 import { Avatar, Button, ErrorState, Notice, Spinner } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
-import type { ChatMessage, ThreadData } from "@/lib/types";
+import type { ChatMessage, ReactionType, ThreadData } from "@/lib/types";
 import { REFRESH } from "@/lib/useBadges";
 import { useLoad } from "@/lib/useLoad";
 
 const SWIPE_REPLY = 56; // px a message is dragged right to reply to it
+const EMOJI = Object.fromEntries(REACTIONS.map((x) => [x.type, x.emoji])) as Record<ReactionType, string>;
 const POLL_MS = 15_000; // low-data: a light check every 15 s, only while the chat is on screen
 
 type Props =
@@ -34,7 +36,8 @@ export function ChatThread(props: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [reporting, setReporting] = useState<ChatMessage>();
-  const [likes, setLikes] = useState<Record<string, boolean>>({}); // optimistic, until the next poll
+  const [myReaction, setMyReaction] = useState<Record<string, ReactionType | null>>({}); // optimistic, until the next poll
+  const [tray, setTray] = useState<string>(); // message whose emoji tray is open
   const [notice, setNotice] = useState<string>();
   const end = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -56,12 +59,22 @@ export function ChatThread(props: Props) {
   const t = thread.data;
   const name = t?.user.display_name ?? "Chat";
 
-  async function toggleLike(m: ChatMessage) {
-    if (m.mine || m.hidden) return;
-    const liked = !(likes[m.id] ?? m.liked);
-    setLikes((l) => ({ ...l, [m.id]: liked }));
-    try { await api(`/api/messages/${m.id}/like/`, { method: liked ? "PUT" : "DELETE" }); }
-    catch { setLikes((l) => ({ ...l, [m.id]: !liked })); }
+  const mineOf = (m: ChatMessage) => (m.id in myReaction ? myReaction[m.id] : m.reactions?.find((x) => x.mine)?.type ?? null);
+  /** Everyone's reactions on a message, with mine swapped for the optimistic one. */
+  const reactionsOf = (m: ChatMessage) => {
+    const mine = mineOf(m);
+    return [...(m.reactions ?? []).filter((x) => !x.mine).map((x) => x.type), ...(mine ? [mine] : [])];
+  };
+
+  /** Pick an emoji; picking the one you already have removes it. */
+  async function react(m: ChatMessage, type: ReactionType) {
+    if (m.hidden) return;
+    setTray(undefined);
+    const before = mineOf(m);
+    const next = before === type ? null : type;
+    setMyReaction((r) => ({ ...r, [m.id]: next }));
+    try { await api(`/api/messages/${m.id}/reaction/`, next ? { method: "PUT", body: { type: next } } : { method: "DELETE" }); }
+    catch { setMyReaction((r) => ({ ...r, [m.id]: before })); }
   }
 
   async function send(e: React.FormEvent) {
@@ -150,8 +163,8 @@ export function ChatThread(props: Props) {
             {swipe?.id === m.id && (
               <Reply className="absolute -left-7 top-2 size-5 text-slate" style={{ opacity: swipe.dx / SWIPE_REPLY }} aria-hidden />
             )}
-            <div style={swipe?.id === m.id ? { transform: `translateX(${swipe.dx}px)` } : undefined} onDoubleClick={() => toggleLike(m)}
-              className={`relative whitespace-pre-line rounded-2xl ${dock ? "px-3 py-1.5 text-sm" : "px-4 py-2"} ${m.hidden ? "italic text-slate ring-1 ring-line" : m.mine ? "bg-navy text-white" : "bg-mist text-ink"} ${(likes[m.id] ?? m.liked) && !m.hidden ? "mb-2" : ""}`}>
+            <div style={swipe?.id === m.id ? { transform: `translateX(${swipe.dx}px)` } : undefined} onDoubleClick={() => react(m, "love")}
+              className={`relative whitespace-pre-line rounded-2xl ${dock ? "px-3 py-1.5 text-sm" : "px-4 py-2"} ${m.hidden ? "italic text-slate ring-1 ring-line" : m.mine ? "bg-navy text-white" : "bg-mist text-ink"} ${reactionsOf(m).length && !m.hidden ? "mb-2" : ""}`}>
               {m.reply_to && !m.hidden && (
                 <span className={`mb-1 block border-l-2 border-orange pl-2 text-xs ${m.mine ? "text-white/80" : "text-slate"}`}>
                   <span className="block font-semibold">{m.reply_to.mine ? "You" : name}</span>
@@ -159,9 +172,11 @@ export function ChatThread(props: Props) {
                 </span>
               )}
               {m.hidden ? "Removed by a moderator" : m.text}
-              {(likes[m.id] ?? m.liked) && !m.hidden && (
-                <span className={`absolute -bottom-2.5 ${m.mine ? "left-2" : "right-2"} grid size-5 place-items-center rounded-full bg-surface shadow-sm ring-1 ring-line`}>
-                  <Heart className="size-3 fill-orange text-orange" aria-hidden /><span className="sr-only">Liked</span>
+              {!m.hidden && reactionsOf(m).length > 0 && (
+                <span className={`absolute -bottom-2.5 ${m.mine ? "left-2" : "right-2"} flex h-5 items-center gap-0.5 rounded-full bg-surface px-1 text-xs leading-none shadow-sm ring-1 ring-line`}>
+                  {[...new Set(reactionsOf(m))].map((x) => <span key={x} aria-hidden>{EMOJI[x]}</span>)}
+                  {reactionsOf(m).length > 1 && <span className="text-[10px] text-slate" aria-hidden>2</span>}
+                  <span className="sr-only">Reactions: {reactionsOf(m).map((x) => REACTIONS.find((y) => y.type === x)?.label).join(", ")}</span>
                 </span>
               )}
             </div>
@@ -174,10 +189,10 @@ export function ChatThread(props: Props) {
                   <Reply className="size-3.5" aria-hidden /> Reply
                 </button>
               )}
-              {!m.mine && !m.hidden && (
-                <button type="button" onClick={() => toggleLike(m)} aria-pressed={likes[m.id] ?? !!m.liked}
-                  className="inline-flex min-h-8 items-center gap-1 hover:text-ink" aria-label={(likes[m.id] ?? m.liked) ? "Unlike this message" : "Like this message"}>
-                  <Heart className={`size-3.5 ${(likes[m.id] ?? m.liked) ? "fill-orange text-orange" : ""}`} aria-hidden /> {(likes[m.id] ?? m.liked) ? "Liked" : "Like"}
+              {!m.hidden && (
+                <button type="button" onClick={() => setTray(tray === m.id ? undefined : m.id)} aria-expanded={tray === m.id}
+                  className="inline-flex min-h-8 items-center gap-1 hover:text-ink" aria-label="React to this message">
+                  {mineOf(m) ? <span aria-hidden>{EMOJI[mineOf(m)!]}</span> : <SmilePlus className="size-3.5" aria-hidden />} React
                 </button>
               )}
               {!m.mine && !m.hidden && (
@@ -186,6 +201,17 @@ export function ChatThread(props: Props) {
                 </button>
               )}
             </div>
+            {tray === m.id && (
+              <div role="toolbar" aria-label="Reactions" onKeyDown={(e) => e.key === "Escape" && setTray(undefined)}
+                className="mt-1 flex w-max rounded-full bg-surface p-1 shadow-[0_8px_24px_-8px_rgb(10_36_99_/_0.3)] ring-1 ring-line">
+                {REACTIONS.map((x) => (
+                  <button key={x.type} type="button" onClick={() => react(m, x.type)} aria-label={x.label} aria-pressed={mineOf(m) === x.type}
+                    className={`grid size-9 place-items-center rounded-full text-[22px] leading-none hover:bg-mist ${mineOf(m) === x.type ? "bg-mist" : ""}`}>
+                    <span aria-hidden>{x.emoji}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </li>
         ))}
         <div ref={end} />

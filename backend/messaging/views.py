@@ -11,11 +11,11 @@ from rest_framework.views import APIView
 from accounts.models import User
 from accounts.permissions import MODERATOR_ROLES, IsOnboarded, scoped_places
 from community import rules as community_rules
-from community.models import ContentStatus
+from community.models import ContentStatus, Reaction
 from moderation.models import Report, audit
 
 from . import rules
-from .models import Block, Connection, Conversation, Message, MessageReport
+from .models import Block, Connection, Conversation, Message, MessageReaction, MessageReport
 
 PERMS = [IsAuthenticated, IsOnboarded]
 C = Connection.Status
@@ -180,7 +180,8 @@ def message_json(m, me):
     r = m.reply_to
     quote = r and {"id": str(r.pk), "mine": r.sender_id == me.pk, "text": "" if r.hidden else r.text[:140], "hidden": r.hidden}
     return {"reply_to": quote, "id": str(m.pk), "mine": m.sender_id == me.pk, "text": "" if m.hidden else m.text, "hidden": m.hidden,
-            "created_at": m.created_at, "read": m.read_at is not None, "liked": m.liked_at is not None and not m.hidden}
+            "created_at": m.created_at, "read": m.read_at is not None,
+            "reactions": [] if m.hidden else [{"type": x.type, "mine": x.user_id == me.pk} for x in m.reactions.all()]}
 
 
 class ConversationList(APIView):
@@ -221,7 +222,7 @@ class Thread(APIView):
         convo = rules.conversation_for(me, other)
         msgs = []
         if convo:
-            qs = convo.messages.select_related("reply_to")
+            qs = convo.messages.select_related("reply_to").prefetch_related("reactions")
             if request.query_params.get("before"):
                 qs = qs.filter(created_at__lt=request.query_params["before"])
             msgs = list(qs.order_by("-created_at")[: self.PAGE])[::-1]
@@ -240,30 +241,30 @@ class Thread(APIView):
         return Response(message_json(m, request.user), status=status.HTTP_201_CREATED)
 
 
-class LikeMessage(APIView):
-    """PUT/DELETE /api/messages/<id>/like/ — the person a message was sent to can ❤️ it (both see the heart)."""
+class ReactToMessage(APIView):
+    """PUT {type} / DELETE /api/messages/<id>/reaction/ — either person in the chat can react once to any message."""
 
     permission_classes = PERMS
 
     def _message(self, request, pk):
         me = request.user
         msg = get_object_or_404(Message.objects.filter(Q(conversation__user_a=me) | Q(conversation__user_b=me), hidden=False)
-                                .exclude(sender=me), pk=pk)
-        if msg.sender_id in rules.blocked_ids(me):
+                                .select_related("conversation"), pk=pk)
+        if msg.conversation.other(me).pk in rules.blocked_ids(me):
             raise Http404
         return msg
 
     def put(self, request, pk):
         msg = self._message(request, pk)
-        if msg.liked_at is None:
-            msg.liked_at = timezone.now()
-            msg.save(update_fields=["liked_at", "updated_at"])
+        kind = request.data.get("type")
+        if kind not in Reaction.Type.values:
+            return fail("Pick a reaction.")
+        MessageReaction.objects.update_or_create(message=msg, user=request.user, defaults={"type": kind})
         return Response(message_json(msg, request.user))
 
     def delete(self, request, pk):
         msg = self._message(request, pk)
-        msg.liked_at = None
-        msg.save(update_fields=["liked_at", "updated_at"])
+        MessageReaction.objects.filter(message=msg, user=request.user).delete()
         return Response(message_json(msg, request.user))
 
 

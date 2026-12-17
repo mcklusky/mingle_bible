@@ -117,7 +117,7 @@ urlpatterns = [
     path("api/conversations/", messaging.ConversationList.as_view()),
     path("api/conversations/<uuid:user_id>/", messaging.Thread.as_view()),
     path("api/messages/<uuid:pk>/report/", messaging.ReportMessage.as_view()),
-    path("api/messages/<uuid:pk>/like/", messaging.LikeMessage.as_view()),
+    path("api/messages/<uuid:pk>/reaction/", messaging.ReactToMessage.as_view()),
     path("api/service-hours/", faith.MyHours.as_view()),
     path("api/service-hours/review/", faith.HoursReview.as_view()),
     path("api/service-hours/<uuid:pk>/", faith.HoursReview.as_view()),
