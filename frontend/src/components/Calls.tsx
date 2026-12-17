@@ -1,6 +1,6 @@
 "use client";
 
-import { Mic, MicOff, Phone, PhoneOff, Video, VideoOff } from "lucide-react";
+import { Mic, MicOff, Phone, PhoneOff, Video, VideoOff, Volume1, Volume2 } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import { Avatar } from "@/components/ui";
@@ -58,6 +58,8 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   const [remote, setRemote] = useState<MediaStream>();
   const [muted, setMuted] = useState(false);
   const [camOff, setCamOff] = useState(false);
+  const [speaker, setSpeaker] = useState(false);
+  const boost = useRef<AudioContext>(undefined);
   const [since, setSince] = useState<number>();
   const [now, setNow] = useState(0);
   const [note, setNote] = useState<string>();
@@ -69,7 +71,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     pc.current?.close();
     pc.current = stream.current = undefined;
     setCall(undefined); setPhase(undefined); setLocal(undefined); setRemote(undefined);
-    setMuted(false); setCamOff(false); setSince(undefined);
+    setMuted(false); setCamOff(false); setSpeaker(false); setSince(undefined);
     setNote(message);
     if (message) setTimeout(() => setNote(undefined), 3000);
   }, []);
@@ -169,6 +171,25 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(t);
   }, [since]);
 
+  // Speaker: play the other person louder (gain + limiter), and use the phone's loudspeaker output where the
+  // browser lets us pick it. shortcut: browsers don't expose the earpiece/speaker switch itself; most phones
+  // already play web calls on the loudspeaker, so this mainly makes quiet calls louder.
+  useEffect(() => {
+    if (!speaker || !remote?.getAudioTracks().length) return;
+    const ctx = new AudioContext();
+    const gain = ctx.createGain(), limit = ctx.createDynamicsCompressor();
+    gain.gain.value = 3;
+    ctx.createMediaStreamSource(remote).connect(gain).connect(limit).connect(ctx.destination);
+    void ctx.resume();
+    void navigator.mediaDevices.enumerateDevices().then((ds) => {
+      const out = ds.find((d) => d.kind === "audiooutput" && /speaker/i.test(d.label));
+      const sink = (ctx as AudioContext & { setSinkId?: (id: string) => Promise<void> }).setSinkId;
+      if (out && sink) void sink.call(ctx, out.deviceId).catch(() => {});
+    }).catch(() => {});
+    boost.current = ctx;
+    return () => { boost.current = undefined; void ctx.close(); };
+  }, [speaker, remote]);
+
   function toggle(kind: "audio" | "video") {
     const tracks = kind === "audio" ? local?.getAudioTracks() : local?.getVideoTracks();
     tracks?.forEach((t) => { t.enabled = !t.enabled; });
@@ -181,6 +202,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
   const showRemoteVideo = call?.video && remote && phase === "live";
   const round = "grid size-16 place-items-center rounded-full";
+  const label = "flex flex-col items-center gap-1.5 text-xs text-white/90 [text-shadow:0_1px_4px_rgb(0_0_0/0.5)]";
 
   return (
     <CallContext.Provider value={{ start }}>
@@ -192,7 +214,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         <div role="dialog" aria-modal="true" aria-label={`${call.video ? "Video" : "Voice"} call with ${call.user.display_name}`}
           className="fixed inset-0 z-[100] flex flex-col items-center justify-between bg-navy px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-16 text-white">
           {remote && (
-            <video autoPlay playsInline ref={(el) => { if (el && el.srcObject !== remote) el.srcObject = remote; }}
+            <video autoPlay playsInline muted={speaker} ref={(el) => { if (el && el.srcObject !== remote) el.srcObject = remote; }}
               className={showRemoteVideo ? "absolute inset-0 size-full object-cover" : "hidden"} />
           )}
           <div className="relative flex flex-col items-center gap-3 text-center">
@@ -207,20 +229,41 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
           )}
           {phase === "incoming" ? (
             <div className="relative flex gap-16">
-              <button type="button" onClick={() => hangUp(call.id, "")} className={`${round} bg-red-600`} aria-label="Decline"><PhoneOff className="size-7" aria-hidden /></button>
-              <button type="button" onClick={accept} className={`${round} bg-green-600`} aria-label="Answer">
-                {call.video ? <Video className="size-7" aria-hidden /> : <Phone className="size-7" aria-hidden />}
-              </button>
+              <span className={label}>
+                <button type="button" onClick={() => hangUp(call.id, "")} className={`${round} bg-red-600`} aria-label="Decline"><PhoneOff className="size-7" aria-hidden /></button>
+                <span aria-hidden>Decline</span>
+              </span>
+              <span className={label}>
+                <button type="button" onClick={accept} className={`${round} bg-green-600`} aria-label="Answer">
+                  {call.video ? <Video className="size-7" aria-hidden /> : <Phone className="size-7" aria-hidden />}
+                </button>
+                <span aria-hidden>Answer</span>
+              </span>
             </div>
           ) : (
-            <div className="relative flex gap-6">
-              <button type="button" onClick={() => toggle("audio")} aria-pressed={muted} aria-label={muted ? "Unmute" : "Mute"}
-                className={`${round} ${muted ? "bg-white text-navy" : "bg-white/20"}`}>{muted ? <MicOff className="size-6" aria-hidden /> : <Mic className="size-6" aria-hidden />}</button>
+            <div className="relative flex gap-5">
+              <span className={label}>
+                <button type="button" onClick={() => toggle("audio")} aria-pressed={muted} aria-label="Mute"
+                  className={`${round} ${muted ? "bg-white text-navy" : "bg-white/20"}`}>{muted ? <MicOff className="size-6" aria-hidden /> : <Mic className="size-6" aria-hidden />}</button>
+                <span aria-hidden>{muted ? "Muted" : "Mute"}</span>
+              </span>
+              <span className={label}>
+                <button type="button" onClick={() => setSpeaker((v) => !v)} aria-pressed={speaker} aria-label="Speaker"
+                  className={`${round} ${speaker ? "bg-white text-navy" : "bg-white/20"}`}>{speaker ? <Volume2 className="size-6" aria-hidden /> : <Volume1 className="size-6" aria-hidden />}</button>
+                <span aria-hidden>Speaker</span>
+              </span>
               {call.video && (
-                <button type="button" onClick={() => toggle("video")} aria-pressed={camOff} aria-label={camOff ? "Turn camera on" : "Turn camera off"}
-                  className={`${round} ${camOff ? "bg-white text-navy" : "bg-white/20"}`}>{camOff ? <VideoOff className="size-6" aria-hidden /> : <Video className="size-6" aria-hidden />}</button>
+                <span className={label}>
+                  <button type="button" onClick={() => toggle("video")} aria-pressed={camOff} aria-label="Camera off"
+                    className={`${round} ${camOff ? "bg-white text-navy" : "bg-white/20"}`}>{camOff ? <VideoOff className="size-6" aria-hidden /> : <Video className="size-6" aria-hidden />}</button>
+                  <span aria-hidden>Camera</span>
+                </span>
               )}
-              <button type="button" onClick={() => hangUp(call.id || undefined)} className={`${round} bg-red-600`} aria-label="Hang up"><PhoneOff className="size-7" aria-hidden /></button>
+              <span className={label}>
+                <button type="button" onClick={() => hangUp(call.id || undefined, phase === "calling" ? "Call cancelled" : "Call ended")} className={`${round} bg-red-600`}
+                  aria-label={phase === "calling" ? "Cancel call" : "Hang up"}><PhoneOff className="size-7" aria-hidden /></button>
+                <span aria-hidden>{phase === "calling" ? "Cancel" : "End"}</span>
+              </span>
             </div>
           )}
         </div>
