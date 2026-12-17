@@ -83,6 +83,22 @@ class GroupTests(GroupFixture):
         self.assertEqual(self.client_for(self.m_a1).post(f"/api/groups/{g.id}/leave/").status_code, 204)
 
 
+class GroupLikeTests(GroupFixture):
+    def test_members_like_group_posts(self):
+        g = self.make_group()
+        self.join(self.m_a1, g)
+        self.join(self.m_a2, g)
+        pid = self.post(self.m_a1, G, g.id, text="Practice at 5").json()["id"]
+        r = self.client_for(self.m_a2).put(f"/api/posts/{pid}/reaction/", {"type": "like"}, format="json")
+        self.assertEqual(r.status_code, 200)
+        row = self.feed(self.m_a1, f"?feed_type=group&feed_id={g.id}").json()["results"][0]
+        self.assertEqual(row["reactions"]["like"], 1)
+        # someone outside the group can't see the post, so can't like it
+        self.assertEqual(self.client_for(self.m_b1).put(f"/api/posts/{pid}/reaction/", {"type": "like"}, format="json").status_code, 404)
+        self.client_for(self.m_a2).delete(f"/api/posts/{pid}/reaction/")
+        self.assertEqual(self.feed(self.m_a1, f"?feed_type=group&feed_id={g.id}").json()["results"][0]["reactions"]["like"], 0)
+
+
 class AnnouncementTests(GroupFixture):
     def test_who_can_announce(self):
         r = self.post(self.gp_admin, is_announcement=True)
