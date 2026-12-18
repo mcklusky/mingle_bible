@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { CallingSelect } from "@/components/CallingSelect";
 import { InstallApp } from "@/components/InstallApp";
+import { RingtonePicker } from "@/components/RingtonePicker";
 import { ShareApp } from "@/components/ShareApp";
 import { BuddyToggle } from "@/components/Pathway";
 import { ThemePicker } from "@/components/ThemePicker";
@@ -167,6 +168,7 @@ export default function ProfilePage() {
           )}
         </Field>
         <div className="mt-5"><ThemePicker /></div>
+        <div className="mt-5"><RingtonePicker /></div>
       </Card>
 
       <ChangePhone onChanged={setMe} />

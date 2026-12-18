@@ -33,30 +33,67 @@ function gathered(pc: RTCPeerConnection) {
 }
 
 /** A soft two-beep ring plus vibration while a call is ringing in. */
+/** One note: soft attack, fade over `decay` s, plus a faint overtone for a bell-like edge. */
+function note(ctx: AudioContext, hz: number, at: number, vol: number, decay: number, overtone = 0) {
+  for (const [mult, v] of [[1, vol], [4, overtone]] as const) {
+    if (!v) continue;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = hz * mult;
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(v, at + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + decay);
+    o.connect(g).connect(ctx.destination);
+    o.start(at); o.stop(at + decay + 0.02);
+  }
+}
+
+/** Ringtones people can pick on their profile (saved on this device). Each plays one ~1.5 s round. */
+const TUNES = {
+  bells: { label: "Bells", play: (ctx: AudioContext, t: number) => {
+    const tune = [659, 784, 1047, 784];
+    tune.concat(tune).forEach((hz, i) => note(ctx, hz, t + i * 0.17 + (i >= tune.length ? 0.25 : 0), 0.35, 0.4, 0.05));
+  } },
+  classic: { label: "Classic phone", play: (ctx: AudioContext, t: number) => {
+    for (const at of [0, 0.6]) for (const hz of [400, 450]) note(ctx, hz, t + at, 0.2, 0.45);
+  } },
+  chime: { label: "Chime", play: (ctx: AudioContext, t: number) => {
+    [1319, 1047, 880, 659].forEach((hz, i) => note(ctx, hz, t + i * 0.28, 0.3, 0.9, 0.03));
+  } },
+  soft: { label: "Soft", play: (ctx: AudioContext, t: number) => {
+    [523, 659, 523, 659].forEach((hz, i) => note(ctx, hz, t + i * 0.35, 0.18, 0.6));
+  } },
+  silent: { label: "Vibrate only", play: () => {} },
+};
+export type Ringtone = keyof typeof TUNES;
+export const RINGTONES = Object.entries(TUNES).map(([value, t]) => ({ value: value as Ringtone, label: t.label }));
+const RINGTONE_KEY = "mb.ringtone";
+export function readRingtone(): Ringtone {
+  const v = localStorage.getItem(RINGTONE_KEY);
+  return v && v in TUNES ? (v as Ringtone) : "bells";
+}
+export const saveRingtone = (r: Ringtone) => localStorage.setItem(RINGTONE_KEY, r);
+
+/** Play one round of a ringtone, for the picker's preview button. */
+export function previewRingtone(r: Ringtone) {
+  navigator.vibrate?.([400, 200, 400]);
+  let ctx: AudioContext;
+  try { ctx = new AudioContext(); } catch { return; }
+  TUNES[r].play(ctx, ctx.currentTime + 0.05);
+  setTimeout(() => void ctx.close(), 2500);
+}
+
 function ring() {
   let ctx: AudioContext | undefined;
   try { ctx = new AudioContext(); } catch { /* no audio */ }
+  const tune = TUNES[readRingtone()];
   // Opened from a notification, the browser may start audio paused until the first tap.
   const wake = () => void ctx?.resume();
   document.addEventListener("pointerdown", wake, { once: true });
-  // A short bell-like tune (E5 G5 C6 G5, twice), repeated: soft attack, quick fade, like a marimba.
-  const TUNE = [659, 784, 1047, 784];
   const play = () => {
     navigator.vibrate?.([400, 200, 400, 200, 400]);
     if (!ctx) return;
     wake();
-    TUNE.concat(TUNE).forEach((hz, i) => {
-      const at = ctx.currentTime + i * 0.17 + (i >= TUNE.length ? 0.25 : 0);
-      for (const [mult, vol] of [[1, 0.35], [4, 0.05]] as const) {
-        const o = ctx.createOscillator(), g = ctx.createGain();
-        o.frequency.value = hz * mult;
-        g.gain.setValueAtTime(0.0001, at);
-        g.gain.exponentialRampToValueAtTime(vol, at + 0.01);
-        g.gain.exponentialRampToValueAtTime(0.0001, at + 0.4);
-        o.connect(g).connect(ctx.destination);
-        o.start(at); o.stop(at + 0.42);
-      }
-    });
+    tune.play(ctx, ctx.currentTime);
   };
   play();
   const t = setInterval(play, 3000);
