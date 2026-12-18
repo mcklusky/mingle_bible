@@ -144,6 +144,29 @@ def send_sunday_cfm(now=None):
         return notify(users, T.COME_FOLLOW_ME, title, body, "/learn")
 
 
+def send_conference_reminders(now=None):
+    """The day before General Conference, from 9 am (Accra time): one reminder to every active member."""
+    from accounts.models import User
+    from common.church_broadcasts import upcoming
+
+    local = timezone.localtime(now or timezone.now())
+    if not 9 <= local.hour < 21:
+        return 0
+    tomorrow = (local + timedelta(days=1)).date().isoformat()
+    sent = 0
+    for e in upcoming(local.date()):  # cached; read before taking row locks
+        if "general conference" not in e["title"].lower() or e["start"] != tomorrow:
+            continue
+        title = f"Tomorrow: {e['title']}"
+        when = f" Sessions start at {e['time']} Utah time." if e["time"] else ""
+        with transaction.atomic():
+            users = list(User.objects.select_for_update().filter(status=User.Status.ACTIVE))
+            if Notification.objects.filter(type=T.CHURCH_BROADCAST, title=title).exists():
+                continue
+            sent += notify(users, T.CHURCH_BROADCAST, title, f"Watch it live online with the Church.{when}", "/events")
+    return sent
+
+
 def send_due_reminders(now=None):
     """Queue 24 h and 2 h reminders for confirmed registrants. Each (event, kind) is sent at most once;
     if both are due (event created late), only the 2 h one goes out."""
