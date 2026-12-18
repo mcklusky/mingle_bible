@@ -63,6 +63,30 @@ function ring() {
   return () => { clearInterval(t); document.removeEventListener("pointerdown", wake); navigator.vibrate?.(0); void ctx?.close(); };
 }
 
+/** What the caller hears while it rings: the familiar double ring (400 + 450 Hz, on 0.4 s, off 0.2 s, on 0.4 s, off 2 s). */
+function ringback() {
+  let ctx: AudioContext | undefined;
+  try { ctx = new AudioContext(); } catch { return () => {}; }
+  const play = () => {
+    for (const at of [0, 0.6]) {
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, ctx.currentTime + at);
+      g.gain.linearRampToValueAtTime(0.08, ctx.currentTime + at + 0.02);
+      g.gain.setValueAtTime(0.08, ctx.currentTime + at + 0.38);
+      g.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + at + 0.4);
+      g.connect(ctx.destination);
+      for (const hz of [400, 450]) {
+        const o = ctx.createOscillator();
+        o.frequency.value = hz;
+        o.connect(g); o.start(ctx.currentTime + at); o.stop(ctx.currentTime + at + 0.42);
+      }
+    }
+  };
+  play();
+  const t = setInterval(play, 3000);
+  return () => { clearInterval(t); void ctx?.close(); };
+}
+
 /** Phones' browsers can't share their screen (they can watch one); computers can. */
 export const canShareScreen = () => !!navigator.mediaDevices?.getDisplayMedia;
 
@@ -294,7 +318,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(t);
   }, [id, hangUp]);
 
-  useEffect(() => (phase === "incoming" ? ring() : undefined), [phase]);
+  useEffect(() => (phase === "incoming" ? ring() : phase === "calling" ? ringback() : undefined), [phase]);
   useEffect(() => {
     if (!since) return;
     const t = setInterval(() => setNow(Date.now()), 1000);
