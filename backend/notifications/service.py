@@ -161,8 +161,11 @@ def send_conference_reminders(now=None):
             continue
         title = f"Tomorrow: {e['title']}"
         when = f" Sessions start at {e['time']} Utah time." if e["time"] else ""
+        who = User.objects.filter(status=User.Status.ACTIVE)
+        if "relief society" in e["title"].lower():
+            who = who.filter(gender="female")  # members who haven't said get none
         with transaction.atomic():
-            users = list(User.objects.select_for_update().filter(status=User.Status.ACTIVE))
+            users = list(who.select_for_update())
             if Notification.objects.filter(type=T.CHURCH_BROADCAST, title=title).exists():
                 continue
             sent += notify(users, T.CHURCH_BROADCAST, title, f"Watch it live online with the Church.{when}", "/events")

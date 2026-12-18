@@ -22,6 +22,7 @@ export type Me = {
   language: "en" | "tw" | "gaa";
   membership_type: "" | "member" | "friend";
   calling: string;
+  gender: "" | "female" | "male";
   ward: UUID | null;
   stake: UUID | null;
   home_gathering_place: UUID | null;

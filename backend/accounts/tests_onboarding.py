@@ -56,7 +56,7 @@ class OnboardingTests(OrgFixture):
         data = {
             "date_of_birth": "2000-05-01", "accept_terms": True, "accept_guidelines": True, "membership_type": "member",
             "ward": str(self.a1.id), "home_gathering_place": str(self.gp.id), "first_name": " Ama ",
-            "calling": "ysa_rep",
+            "calling": "ysa_rep", "gender": "female",
         }
         data.update(kw)
         return {k: v for k, v in data.items() if v is not None}
@@ -87,6 +87,13 @@ class OnboardingTests(OrgFixture):
         r = self.c.patch("/api/me/", {"calling": "bishop"}, format="json")
         self.assertEqual(r.json()["calling"], "bishop")
         self.assertEqual(self.c.patch("/api/me/", {"calling": "pope"}, format="json").status_code, 400)
+
+    def test_gender_required_saved_and_editable(self):
+        self.assertEqual(self.c.post("/api/onboarding/", self.payload(gender=None), format="json").status_code, 400)
+        self.assertEqual(self.c.post("/api/onboarding/", self.payload(gender="other"), format="json").status_code, 400)
+        r = self.c.post("/api/onboarding/", self.payload(), format="json")
+        self.assertEqual(r.json()["gender"], "female")
+        self.assertEqual(self.c.patch("/api/me/", {"gender": "male"}, format="json").json()["gender"], "male")
 
     def test_friends_have_no_calling(self):
         body = self.payload(membership_type="friend", ward=None, calling="bishop")

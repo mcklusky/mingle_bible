@@ -54,6 +54,8 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStamped):
     guidelines_accepted_at = models.DateTimeField(null=True, blank=True, help_text="When they agreed to the community guidelines at sign-up")
     membership_type = models.CharField(max_length=10, choices=Membership.choices, blank=True)
     calling = models.CharField(max_length=30, choices=callings.CHOICES, blank=True, help_text="Members only; empty = not answered")
+    gender = models.CharField(max_length=6, choices=[("female", "Female"), ("male", "Male")], blank=True,
+                              help_text="Private: only the member sees it; used for Relief Society reminders. Empty = not answered")
     ward = models.ForeignKey(Ward, on_delete=models.PROTECT, null=True, blank=True, related_name="users")
     home_gathering_place = models.ForeignKey(
         GatheringPlace, on_delete=models.PROTECT, null=True, blank=True, related_name="users"

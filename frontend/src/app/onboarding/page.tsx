@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { CallingSelect } from "@/components/CallingSelect";
+import { GenderPicker } from "@/components/GenderPicker";
 import { useAuth } from "@/components/Providers";
 import { Button, Field, inputClass, Spinner } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -32,6 +33,7 @@ export default function OnboardingPage() {
   const [calling, setCalling] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  const [gender, setGender] = useState("");
   const [interests, setInterests] = useState<string[]>([]);
   const [learnMore, setLearnMore] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -71,7 +73,7 @@ export default function OnboardingPage() {
           ...(kind === "member" && ward === NEW_WARD
             ? { stake, new_ward_name: newWard, new_ward_type: newWardType }
             : { ward: kind === "member" ? ward : undefined }),
-          home_gathering_place: place, calling: kind === "member" ? calling : "", first_name: firstName, last_name: lastName, interests,
+          home_gathering_place: place, calling: kind === "member" ? calling : "", first_name: firstName, last_name: lastName, gender, interests,
           wants_to_learn_more: kind === "friend" && learnMore, invite_code: invite || undefined,
         },
       });
@@ -192,6 +194,7 @@ export default function OnboardingPage() {
       <Field label="Last name (optional)">
         {(id) => <input id={id} className={inputClass} autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} />}
       </Field>
+      <GenderPicker value={gender} onChange={setGender} error={errors.gender} />
       {!!interestList.data?.length && (
         <fieldset>
           <legend className="mb-2 text-sm font-semibold">What are you into? (optional)</legend>
@@ -210,7 +213,7 @@ export default function OnboardingPage() {
         </fieldset>
       )}
       {errors.detail && <p role="alert" className="text-sm font-medium text-red-300">{errors.detail}</p>}
-      <Button full variant="accent" busy={busy} disabled={!firstName.trim()} onClick={submit}>Finish</Button>
+      <Button full variant="accent" busy={busy} disabled={!firstName.trim() || !gender} onClick={submit}>Finish</Button>
     </section>,
   ];
 

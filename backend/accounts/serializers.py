@@ -57,7 +57,7 @@ class MeSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             "id", "phone", "email", "first_name", "last_name", "display_name", "bio", "photo",
-            "interests", "calling", "privacy_show_phone", "celebrate_birthday", "sms_event_updates", "wants_to_learn_more", "language",
+            "interests", "calling", "gender", "privacy_show_phone", "celebrate_birthday", "sms_event_updates", "wants_to_learn_more", "language",
             "membership_type", "ward", "stake", "home_gathering_place", "status", "suspended_until", "onboarded", "approval", "roles",
         ]
         # Email changes go through /api/me/email/ (two codes); real names through /api/me/name-change/ once approved.
@@ -122,6 +122,7 @@ class OnboardingSerializer(serializers.Serializer):
     display_name = serializers.CharField(max_length=60, required=False, allow_blank=True)
     interests = serializers.PrimaryKeyRelatedField(many=True, queryset=Interest.objects.all(), required=False)
     calling = serializers.ChoiceField(choices=callings.CHOICES, required=False, allow_blank=True)
+    gender = serializers.ChoiceField(choices=User._meta.get_field("gender").choices)
 
     def validate_date_of_birth(self, dob):
         today = timezone.localdate()
@@ -185,6 +186,7 @@ class OnboardingSerializer(serializers.Serializer):
         user.invited_by = d.get("invite_code")
         user.wants_to_learn_more = d["wants_to_learn_more"]
         user.calling = d.get("calling", "")
+        user.gender = d["gender"]
         user.first_name = d["first_name"].strip()
         user.last_name = d.get("last_name", "").strip()
         user.display_name = d.get("display_name", "").strip() or user.first_name

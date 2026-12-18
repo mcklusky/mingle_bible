@@ -241,13 +241,18 @@ class ConferenceReminderTests(FeedFixture):
             {"title": "2027 Worldwide Relief Society Devotional", "start": "2027-04-03", "end": "2027-04-03", "time": "", "url": "v", "summary": ""},
             {"title": "RootsTech 2027", "start": "2027-04-03", "end": "2027-04-05", "time": "", "url": "w", "summary": ""},
         ]
-        active = User.objects.filter(status=User.Status.ACTIVE).count()
+        active = User.objects.filter(status=User.Status.ACTIVE)
+        woman = active.first()
+        woman.gender = "female"
+        woman.save(update_fields=["gender"])
+        active = active.count()
         with mock.patch("common.church_broadcasts.upcoming", return_value=events):
             self.assertEqual(send_conference_reminders(datetime(2027, 4, 2, 8, 59, tzinfo=accra)), 0)  # before 9
             self.assertEqual(send_conference_reminders(datetime(2027, 4, 1, 10, 0, tzinfo=accra)), 0)  # two days before
-            self.assertEqual(send_conference_reminders(datetime(2027, 4, 2, 9, 0, tzinfo=accra)), 2 * active)
+            self.assertEqual(send_conference_reminders(datetime(2027, 4, 2, 9, 0, tzinfo=accra)), active + 1)  # Relief Society: women only
             self.assertEqual(send_conference_reminders(datetime(2027, 4, 2, 15, 0, tzinfo=accra)), 0)  # already sent
         n = Notification.objects.filter(type=Notification.Type.CHURCH_BROADCAST)
         self.assertEqual(set(n.values_list("title", flat=True)),
                          {"Tomorrow: April 2027 General Conference", "Tomorrow: 2027 Worldwide Relief Society Devotional"})  # not RootsTech
         self.assertIn("10:00 AM Utah time", n.filter(title__contains="General Conference").first().body)
+        self.assertEqual(list(n.filter(title__contains="Relief Society").values_list("user", flat=True)), [woman.pk])

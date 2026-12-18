@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { CallingSelect } from "@/components/CallingSelect";
+import { GenderPicker } from "@/components/GenderPicker";
 import { InstallApp } from "@/components/InstallApp";
 import { RingtonePicker } from "@/components/RingtonePicker";
 import { ShareApp } from "@/components/ShareApp";
@@ -37,6 +38,7 @@ export default function ProfilePage() {
     celebrate_birthday: me?.celebrate_birthday ?? false,
     sms_event_updates: me?.sms_event_updates ?? false,
     calling: me?.calling ?? "",
+    gender: me?.gender ?? "",
   }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState(false);
@@ -136,6 +138,7 @@ export default function ProfilePage() {
           <Field label="About me" error={errors.bio} hint="Up to 300 characters.">
             {(id, desc) => <textarea id={id} aria-describedby={desc} rows={3} maxLength={300} className={`${inputClass} py-3`} value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} />}
           </Field>
+          <GenderPicker value={form.gender} onChange={(gender) => setForm({ ...form, gender })} error={errors.gender} />
           {me.membership_type === "member" && <CallingSelect value={form.calling} onChange={(calling) => setForm({ ...form, calling })} error={errors.calling} />}
           <LockedRow label="Email" value={me.email || "Not set"} hint="Change it below. We'll send a code to the new and the current address." />
           <label className="flex items-start gap-3">
