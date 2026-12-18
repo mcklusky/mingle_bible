@@ -90,14 +90,17 @@ export default function HomePage() {
         )}
       </section>
 
-      <FeaturedEvents exclude={mine[0]?.id} className="lg:hidden" />
-      {member && <PathwayCard />}
-      <ChurchNewsCard />
-      <YsaResources compact />
-      <ShareApp />
       {hasLeaderTools(me) && <LinkButton variant="secondary" href="/leader" full className="md:hidden"><ShieldCheck className="size-5" aria-hidden /> {t("leaderTools")}</LinkButton>}
 
-      <HomeFeed me={me} />
+      {/* Info cards sit between posts rather than all above the feed. */}
+      <HomeFeed me={me} extras={[
+        <FeaturedEvents key="events" exclude={mine[0]?.id} className="lg:hidden" />,
+        me.status !== "pending" && <PeopleYouMayKnow key="people" />,
+        <ChurchNewsCard key="news" />,
+        <YsaResources key="ysa" compact />,
+        member && <PathwayCard key="pathway" />,
+        <ShareApp key="share" />,
+      ]} />
     </div>
     <aside className="hidden lg:sticky lg:top-24 lg:block">
       <FeaturedEvents exclude={mine[0]?.id} />
@@ -158,7 +161,7 @@ function EmptyPass({ error, canCheckIn }: { error?: string; canCheckIn: boolean 
   );
 }
 
-function HomeFeed({ me }: { me: Me }) {
+function HomeFeed({ me, extras }: { me: Me; extras: React.ReactNode[] }) {
   const t = useT();
   // Ward and stake feeds are for approved members (community/rules.py); the API still decides.
   const member = me.membership_type === "member" && me.status !== "pending";
@@ -168,7 +171,7 @@ function HomeFeed({ me }: { me: Me }) {
   const feeds = all.filter((f) => f.id);
   const [type, setType] = useState(feeds[0]?.type);
   const feed = feeds.find((f) => f.type === type) ?? feeds[0];
-  if (!feed) return null;
+  if (!feed) return <div className="space-y-3">{extras}</div>;
 
   return (
     <section aria-labelledby="feed">
@@ -178,7 +181,7 @@ function HomeFeed({ me }: { me: Me }) {
           {feeds.map((f) => <Chip key={f.type} active={f.type === feed.type} onClick={() => setType(f.type)}>{f.label}</Chip>)}
         </div>
       )}
-      <Feed key={feed.type} feedType={feed.type} feedId={feed.id!} canAnnounce={isLeader(me)} extra={me.status !== "pending" && <PeopleYouMayKnow />} />
+      <Feed key={feed.type} feedType={feed.type} feedId={feed.id!} canAnnounce={isLeader(me)} extra={extras} />
     </section>
   );
 }

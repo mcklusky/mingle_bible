@@ -2,7 +2,7 @@
 
 import { Flag, ImagePlus, Megaphone, MessageCircle, Pin, SendHorizontal, Share2, X } from "lucide-react";
 import Link from "next/link";
-import { Fragment, useRef, useState } from "react";
+import { Children, Fragment, useRef, useState } from "react";
 
 import { api, ApiError } from "@/lib/api";
 import { shrinkImage } from "@/lib/shrinkImage";
@@ -25,7 +25,7 @@ export const REPORT_REASONS = [
   ["other", "Something else"],
 ] as const;
 
-/** `extra` (e.g. People you may know) goes after the second post, or at the end of a shorter feed. */
+/** `extra` cards (e.g. People you may know, news) go one after every second post; any left over follow the last post. */
 export function Feed({ feedType, feedId, canAnnounce, extra }: { feedType: Post["feed_type"]; feedId: string; canAnnounce?: boolean; extra?: React.ReactNode }) {
   const key = `${feedType}:${feedId}`;
   const [more, setMore] = useState<{ next: string | null; extra: Post[] }>({ next: null, extra: [] });
@@ -49,6 +49,9 @@ export function Feed({ feedType, feedId, canAnnounce, extra }: { feedType: Post[
   }
 
   const posts = [...(feed.data?.pinned ?? []), ...(feed.data?.results ?? []), ...more.extra];
+  const extras = Children.toArray(extra);
+  const between = (i: number) => (i % 2 === 1 ? extras[(i - 1) / 2] : undefined); // after posts 2, 4, 6…
+  const leftover = extras.slice(Math.floor(posts.length / 2));
 
   return (
     <div className="space-y-3">
@@ -59,15 +62,19 @@ export function Feed({ feedType, feedId, canAnnounce, extra }: { feedType: Post[
       ) : feed.error ? (
         <ErrorState error={feed.error} onRetry={feed.reload} />
       ) : posts.length === 0 ? (
-        <EmptyState icon={<MessageCircle className="size-8" />} title="No posts yet" body="Be the first to say hello." />
+        <>
+          <EmptyState icon={<MessageCircle className="size-8" />} title="No posts yet" body="Be the first to say hello." />
+          {extras}
+        </>
       ) : (
         <ul className="space-y-3">
           {posts.map((p, i) => (
             <Fragment key={p.id}>
               <PostCard post={p} onRemoved={feed.reload} />
-              {i === Math.min(1, posts.length - 1) && extra}
+              {between(i) && <li className="empty:hidden">{between(i)}</li>}
             </Fragment>
           ))}
+          {leftover.map((x, k) => <li key={k} className="empty:hidden">{x}</li>)}
         </ul>
       )}
       {more.next && <Button variant="ghost" full busy={loadingMore} onClick={loadMore}>Show more</Button>}
