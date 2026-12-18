@@ -8,6 +8,14 @@ import { type CfmWeek, cfmWeek, HANDBOOK_URL, localDay, weekDates } from "@/lib/
 
 const SHOWN_KEY = "mb.cfm.shown";
 const FROM_HOUR = 6;
+const SUNDAY_HOUR = 8; // a second reminder before church
+
+/** Which reminder is due now: one a day from 6 am, plus a second on Sunday from 8 am. null before 6 am. */
+function slot(now = new Date()) {
+  if (now.getHours() < FROM_HOUR) return null;
+  const day = localDay(now);
+  return now.getDay() === 0 && now.getHours() >= SUNDAY_HOUR ? `${day}-sunday` : day;
+}
 
 function Lesson({ w }: { w: CfmWeek }) {
   return (
@@ -50,24 +58,26 @@ export function HandbookLink() {
   );
 }
 
-/** Once a day from 6 am (phone time), a pop-up with this week's lesson. Closing it hides it until tomorrow. */
+/** Once a day from 6 am (phone time), and again on Sunday from 8 am, a pop-up with this week's lesson.
+ *  Closing it hides it until the next reminder. */
 export function ComeFollowMePopup() {
   const [w, setW] = useState<CfmWeek | null>(null);
 
   useEffect(() => {
     const check = () => {
-      const now = new Date();
-      if (document.hidden || now.getHours() < FROM_HOUR || localStorage.getItem(SHOWN_KEY) === localDay(now)) return;
+      const due = slot();
+      if (document.hidden || !due || localStorage.getItem(SHOWN_KEY) === due) return;
       const week = cfmWeek();
       if (week) setW(week);
     };
     const t = setTimeout(check, 1500); // let the page settle first
+    const every = setInterval(check, 60_000); // the app may be open when 8 am Sunday comes
     document.addEventListener("visibilitychange", check);
-    return () => { clearTimeout(t); document.removeEventListener("visibilitychange", check); };
+    return () => { clearTimeout(t); clearInterval(every); document.removeEventListener("visibilitychange", check); };
   }, []);
 
   if (!w) return null;
-  const close = () => { localStorage.setItem(SHOWN_KEY, localDay()); setW(null); };
+  const close = () => { localStorage.setItem(SHOWN_KEY, slot() ?? localDay()); setW(null); };
   return (
     <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/50 p-4 sm:items-center" onClick={close}>
       <div role="dialog" aria-modal="true" aria-label="This week's Come Follow Me lesson" onClick={(e) => e.stopPropagation()}
