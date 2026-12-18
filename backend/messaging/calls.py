@@ -16,7 +16,7 @@ from notifications.models import Notification
 from notifications.service import push_now
 
 from . import rules
-from .models import Call, Conversation, GroupCall, Message
+from .models import Call, Connection, Conversation, GroupCall, Message
 from .views import PERMS, fail, other_user, person
 
 S = Call.State
@@ -123,7 +123,8 @@ class IncomingCall(APIView):
     """GET /api/calls/incoming/: the call ringing for me right now, if any (polled while the app is open),
     and a group call that just started in one of my groups and I haven't joined (rings in the app too).
     latest_message: my newest unread message's id, so the app can play the message tone when a new one lands.
-    latest_notification: the same for notifications (not message ones: those already have the message tone)."""
+    latest_notification: the same for notifications (not message ones: those already have the message tone).
+    latest_request: the newest connection request waiting for me."""
 
     permission_classes = PERMS
 
@@ -145,7 +146,10 @@ class IncomingCall(APIView):
                   .order_by("-created_at").values_list("id", flat=True).first())
         note = (Notification.objects.filter(user=request.user, read_at=None).exclude(type=Notification.Type.MESSAGE)
                 .order_by("-created_at").values_list("id", flat=True).first())
+        req = (Connection.objects.filter(addressee=request.user, status=Connection.Status.PENDING)
+               .order_by("-created_at").values_list("id", flat=True).first())
         return Response({
+            "latest_request": str(req) if req else None,
             "latest_message": str(latest) if latest else None,
             "latest_notification": str(note) if note else None,
             "call": call_json(c, request.user, request) if c else None,

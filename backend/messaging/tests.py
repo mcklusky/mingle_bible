@@ -317,6 +317,15 @@ class CallTests(MessagingFixture):
         n.save()
         self.assertIsNone(latest())
 
+    def test_incoming_reports_newest_connection_request(self):
+        latest = lambda u: self.client_for(u).get("/api/calls/incoming/").json()["latest_request"]
+        self.assertIsNone(latest(self.m_a2))
+        cid = self.client_for(self.m_a1).post("/api/connections/", {"user_id": str(self.m_a2.id)}, format="json").json()["id"]
+        self.assertEqual(latest(self.m_a2), cid)
+        self.assertIsNone(latest(self.m_a1))  # not for the person asking
+        self.client_for(self.m_a2).post(f"/api/connections/{cid}/", {"action": "accept"}, format="json")
+        self.assertIsNone(latest(self.m_a2))  # accepted: nothing waiting any more
+
     def test_ring_answer_hang_up(self):
         # Not connected: can't call.
         self.assertEqual(self.start(self.m_a1, self.m_a2).status_code, 400)
