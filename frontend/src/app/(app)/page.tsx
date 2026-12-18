@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { DateStub, KIND_BAND, liveLabel } from "@/components/EventCard";
 import { FeaturedEvents } from "@/components/FeaturedEvents";
+import { GenderNudge } from "@/components/GenderNudge";
 import { InstallApp } from "@/components/InstallApp";
 import { Feed } from "@/components/Feed";
 import { Birthdays } from "@/components/Birthdays";
@@ -59,6 +60,7 @@ export default function HomePage() {
       </header>
       <StatusBar />
       <InstallApp dismissable />
+      <GenderNudge />
 
       {me.status === "pending" && (!me.approval || me.approval.decision === "applied") && (
         <Notice>Your membership is waiting for a leader to approve it. Meanwhile you can browse public events and read the feed.</Notice>
