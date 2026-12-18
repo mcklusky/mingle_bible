@@ -75,6 +75,16 @@ class StatusTests(FeedFixture):
         self.assertNotIn(str(self.m_a1.id), self.people(self.m_a2))
         self.assertEqual(Report.objects.get(target_id=sid).status, Report.Status.ACTIONED)
 
+    def test_incoming_reports_newest_status_comment(self):
+        sid = self.add(self.m_a1).json()["id"]
+        latest = lambda u: self.client_for(u).get("/api/calls/incoming/").json()["latest_status_comment"]
+        url = f"/api/statuses/{sid}/comments/"
+        self.client_for(self.m_a1).post(url, {"text": "Mine"}, format="json")  # my own comment doesn't count
+        self.assertIsNone(latest(self.m_a1))
+        cid = self.client_for(self.m_a2).post(url, {"text": "Love this"}, format="json").json()["id"]
+        self.assertEqual(latest(self.m_a1), cid)
+        self.assertIsNone(latest(self.m_a2))  # not their status
+
     def test_comments_replies_likes_reports(self):
         from notifications.models import Notification
 
