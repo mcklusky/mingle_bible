@@ -227,7 +227,12 @@ class GroupCallTests(GroupFixture):
         sent = [(c.kwargs["subscription_info"]["endpoint"], json.loads(c.kwargs["data"])) for c in webpush.call_args_list]
         self.assertEqual([e for e, _ in sent], ["https://push.example/away"])
         self.assertEqual((sent[0][1]["tag"], sent[0][1]["quiet"]), (f"gcall-{cid}", True))
-        self.assertIn("has ended", sent[0][1]["title"])
+        self.assertEqual(sent[0][1]["title"], "Missed video call in Choir")
+        # In the Notifications list too, for the member who missed it only.
+        from notifications.models import Notification
+        missed = Notification.objects.filter(title="Missed video call in Choir")
+        self.assertEqual(list(missed.values_list("user", flat=True)), [self.gp_admin.pk])
+        self.assertIsNotNone(missed.get().delivered_at)
 
     def test_start_join_signal_leave(self):
         from datetime import timedelta

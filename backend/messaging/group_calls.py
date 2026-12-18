@@ -37,13 +37,14 @@ def here(call, end_if_empty=True):
 
 
 def ended_alert(call):
-    """Swap the "started a call" phone alert for "has ended", for members who never joined."""
+    """Members who never joined get a missed-call notification; on their phone it quietly replaces "started a call"."""
     group, kind = call.group, "video" if call.video else "voice"
     joined = call.members.values("user")
     people = group.members.filter(status__in=("active", "limited")).exclude(pk__in=joined)
-    push_in_background(people, {"title": f"{call.started_by.display_name}'s {kind} call in {group.name} has ended",
-                                "body": "", "link": f"/groups/{group.pk}", "tag": f"gcall-{call.pk}", "quiet": True},
-                       ttl=120)
+    title, body, link = f"Missed {kind} call in {group.name}", f"Started by {call.started_by.display_name}.", f"/groups/{group.pk}"
+    notify(people, Notification.Type.ANNOUNCEMENT, title, body, link, delivered_at=timezone.now())
+    push_in_background(people, {"title": title, "body": body, "link": link, "tag": f"gcall-{call.pk}", "quiet": True},
+                       ttl=24 * 3600)
 
 
 def live_call(group):
