@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Activity, ArrowDownRight, ArrowUpRight, BarChart3, CalendarPlus, CheckCircle2, ChevronRight, HeartHandshake, Pencil, ScanLine,
+  Activity, ArrowDownRight, ArrowUpRight, BarChart3, CalendarPlus, CheckCircle2, ChevronRight, HeartHandshake, Megaphone, Pencil, ScanLine,
   ShieldCheck, Sprout, Store, UserCheck, UserPlus,
 } from "lucide-react";
 import Link from "next/link";
@@ -145,7 +145,12 @@ export default function LeaderPage() {
 
   return (
     <div className="space-y-6">
-      <PageTitle action={runsEvents && <LinkButton href="/leader/events/new"><CalendarPlus className="size-4" aria-hidden /> New event</LinkButton>}>
+      <PageTitle action={runsEvents && (
+        <div className="flex flex-wrap gap-2">
+          <LinkButton href="/?announce" variant="secondary"><Megaphone className="size-4" aria-hidden /> New announcement</LinkButton>
+          <LinkButton href="/leader/events/new"><CalendarPlus className="size-4" aria-hidden /> New event</LinkButton>
+        </div>
+      )}>
         Leader dashboard
       </PageTitle>
 

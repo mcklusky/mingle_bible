@@ -2,7 +2,7 @@
 
 import { Flag, ImagePlus, Megaphone, MessageCircle, Pin, SendHorizontal, Share2, X } from "lucide-react";
 import Link from "next/link";
-import { Children, Fragment, useRef, useState } from "react";
+import { Children, Fragment, useCallback, useRef, useState } from "react";
 
 import { api, ApiError } from "@/lib/api";
 import { shrinkImage } from "@/lib/shrinkImage";
@@ -26,7 +26,7 @@ export const REPORT_REASONS = [
 ] as const;
 
 /** `extra` cards (e.g. People you may know, news) go one after every second post; any left over follow the last post. */
-export function Feed({ feedType, feedId, canAnnounce, extra }: { feedType: Post["feed_type"]; feedId: string; canAnnounce?: boolean; extra?: React.ReactNode }) {
+export function Feed({ feedType, feedId, canAnnounce, startAnnounce, extra }: { feedType: Post["feed_type"]; feedId: string; canAnnounce?: boolean; startAnnounce?: boolean; extra?: React.ReactNode }) {
   const key = `${feedType}:${feedId}`;
   const [more, setMore] = useState<{ next: string | null; extra: Post[] }>({ next: null, extra: [] });
   const feed = useLoad<FeedPage>(key, async () => {
@@ -56,7 +56,7 @@ export function Feed({ feedType, feedId, canAnnounce, extra }: { feedType: Post[
   return (
     <div className="space-y-3">
       <StaleNotice show={feed.stale} />
-      <Composer feedType={feedType} feedId={feedId} canAnnounce={canAnnounce} onPosted={feed.reload} />
+      <Composer feedType={feedType} feedId={feedId} canAnnounce={canAnnounce} startAnnounce={startAnnounce} onPosted={feed.reload} />
       {feed.loading && !feed.data ? (
         <Spinner />
       ) : feed.error ? (
@@ -82,17 +82,21 @@ export function Feed({ feedType, feedId, canAnnounce, extra }: { feedType: Post[
   );
 }
 
-function Composer({ feedType, feedId, canAnnounce, onPosted }: {
-  feedType: Post["feed_type"]; feedId: string; canAnnounce?: boolean; onPosted: () => void;
+function Composer({ feedType, feedId, canAnnounce, startAnnounce, onPosted }: {
+  feedType: Post["feed_type"]; feedId: string; canAnnounce?: boolean; startAnnounce?: boolean; onPosted: () => void;
 }) {
   const { me } = useAuth();
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
-  const [announce, setAnnounce] = useState(false);
+  const [announce, setAnnounce] = useState(Boolean(canAnnounce && startAnnounce));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "info" | "warn"; text: string }>();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(canAnnounce && startAnnounce));
   const fileInput = useRef<HTMLInputElement>(null);
+  // From Leader tools' "New announcement": bring the box into view, ready to type.
+  const box = useCallback((el: HTMLTextAreaElement | null) => {
+    if (el && canAnnounce && startAnnounce) { el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); }
+  }, [canAnnounce, startAnnounce]);
 
   if (!me || me.status === "pending" || me.status === "suspended") return null;
 
@@ -127,7 +131,7 @@ function Composer({ feedType, feedId, canAnnounce, onPosted }: {
         <div className="flex items-start gap-3">
           <Avatar name={me.display_name || me.first_name} photo={me.photo} />
           <label htmlFor="composer" className="sr-only">Write a post</label>
-          <textarea id="composer" rows={open || text ? 3 : 1} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} onFocus={() => setOpen(true)}
+          <textarea ref={box} id="composer" rows={open || text ? 3 : 1} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} onFocus={() => setOpen(true)}
             placeholder={`What's on your mind, ${(me.first_name || me.display_name).split(" ")[0]}?`}
             className={`${open || text ? "" : "overflow-hidden text-ellipsis whitespace-nowrap"} block min-h-11 w-full resize-none rounded-2xl border border-line bg-canvas px-4 py-2.5 text-base text-ink placeholder:text-slate transition-colors focus:border-link focus:bg-surface focus:outline-none focus:ring-3 focus:ring-orange/25`} />
         </div>
