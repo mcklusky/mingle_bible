@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 
 import "@/components/InstallApp"; // starts listening for the install prompt early
 import { api, ApiError, tokens, type Tokens } from "@/lib/api";
-import { applyTheme, readTheme } from "@/lib/theme";
+import { applyTheme, readTheme, saveTheme } from "@/lib/theme";
 import type { Me } from "@/lib/types";
 import { clearSaved } from "@/lib/useLoad";
 
@@ -34,6 +34,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const setMe = useCallback((m: Me) => {
     setMeState(m);
     localStorage.setItem(ME_CACHE, JSON.stringify(m));
+    // The account's appearance follows the member to every device.
+    if (m.theme && m.theme !== readTheme()) saveTheme(m.theme);
   }, []);
 
   const signOut = useCallback(() => {

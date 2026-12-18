@@ -23,6 +23,7 @@ export type Me = {
   membership_type: "" | "member" | "friend";
   calling: string;
   gender: "" | "female" | "male";
+  theme: "" | "light" | "dark" | "system";
   ward: UUID | null;
   stake: UUID | null;
   home_gathering_place: UUID | null;

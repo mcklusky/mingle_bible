@@ -68,6 +68,8 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStamped):
     privacy_show_phone = models.BooleanField(default=False)
     celebrate_birthday = models.BooleanField(default=False, help_text="Show the day (never the year) to my gathering place on my birthday")
     sms_event_updates = models.BooleanField(default=False, help_text="Receive event reminders and cancellation texts when push is unavailable")
+    theme = models.CharField(max_length=6, choices=[("light", "Light"), ("dark", "Dark"), ("system", "Auto")], blank=True,
+                             help_text="Appearance; empty = not chosen, each device keeps its own")
     language = models.CharField(max_length=3, choices=[("en", "English"), ("tw", "Twi"), ("gaa", "Ga")], default="en")
     last_seen_at = models.DateTimeField(null=True, blank=True)
     # Random, opaque check-in credential (see accounts/qr.py). Never shown in admin or logs.

@@ -57,7 +57,7 @@ class MeSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             "id", "phone", "email", "first_name", "last_name", "display_name", "bio", "photo",
-            "interests", "calling", "gender", "privacy_show_phone", "celebrate_birthday", "sms_event_updates", "wants_to_learn_more", "language",
+            "interests", "calling", "gender", "privacy_show_phone", "celebrate_birthday", "sms_event_updates", "wants_to_learn_more", "language", "theme",
             "membership_type", "ward", "stake", "home_gathering_place", "status", "suspended_until", "onboarded", "approval", "roles",
         ]
         # Email changes go through /api/me/email/ (two codes); real names through /api/me/name-change/ once approved.

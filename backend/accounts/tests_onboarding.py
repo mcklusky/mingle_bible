@@ -95,6 +95,12 @@ class OnboardingTests(OrgFixture):
         self.assertEqual(r.json()["gender"], "female")
         self.assertEqual(self.c.patch("/api/me/", {"gender": "male"}, format="json").json()["gender"], "male")
 
+    def test_theme_saved_to_account(self):
+        self.c.post("/api/onboarding/", self.payload(), format="json")
+        self.assertEqual(self.c.get("/api/me/").json()["theme"], "")
+        self.assertEqual(self.c.patch("/api/me/", {"theme": "dark"}, format="json").json()["theme"], "dark")
+        self.assertEqual(self.c.patch("/api/me/", {"theme": "purple"}, format="json").status_code, 400)
+
     def test_friends_have_no_calling(self):
         body = self.payload(membership_type="friend", ward=None, calling="bishop")
         r = self.c.post("/api/onboarding/", body, format="json")
