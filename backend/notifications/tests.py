@@ -227,7 +227,7 @@ class SundayComeFollowMeTests(FeedFixture):
 
 
 class ConferenceReminderTests(FeedFixture):
-    def test_day_before_general_conference_once(self):
+    def test_day_before_conferences_and_devotionals_once(self):
         from datetime import datetime
         from unittest import mock
         from zoneinfo import ZoneInfo
@@ -239,13 +239,15 @@ class ConferenceReminderTests(FeedFixture):
         events = [
             {"title": "April 2027 General Conference", "start": "2027-04-03", "end": "2027-04-04", "time": "10:00 AM", "url": "u", "summary": ""},
             {"title": "2027 Worldwide Relief Society Devotional", "start": "2027-04-03", "end": "2027-04-03", "time": "", "url": "v", "summary": ""},
+            {"title": "RootsTech 2027", "start": "2027-04-03", "end": "2027-04-05", "time": "", "url": "w", "summary": ""},
         ]
         active = User.objects.filter(status=User.Status.ACTIVE).count()
         with mock.patch("common.church_broadcasts.upcoming", return_value=events):
             self.assertEqual(send_conference_reminders(datetime(2027, 4, 2, 8, 59, tzinfo=accra)), 0)  # before 9
             self.assertEqual(send_conference_reminders(datetime(2027, 4, 1, 10, 0, tzinfo=accra)), 0)  # two days before
-            self.assertEqual(send_conference_reminders(datetime(2027, 4, 2, 9, 0, tzinfo=accra)), active)
+            self.assertEqual(send_conference_reminders(datetime(2027, 4, 2, 9, 0, tzinfo=accra)), 2 * active)
             self.assertEqual(send_conference_reminders(datetime(2027, 4, 2, 15, 0, tzinfo=accra)), 0)  # already sent
         n = Notification.objects.filter(type=Notification.Type.CHURCH_BROADCAST)
-        self.assertEqual(set(n.values_list("title", flat=True)), {"Tomorrow: April 2027 General Conference"})
-        self.assertIn("10:00 AM Utah time", n.first().body)
+        self.assertEqual(set(n.values_list("title", flat=True)),
+                         {"Tomorrow: April 2027 General Conference", "Tomorrow: 2027 Worldwide Relief Society Devotional"})  # not RootsTech
+        self.assertIn("10:00 AM Utah time", n.filter(title__contains="General Conference").first().body)

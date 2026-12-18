@@ -1,6 +1,7 @@
 """Create notifications (notify) and deliver them (deliver_pending, send_due_reminders), run from notify_tick."""
 import json
 import logging
+import re
 import threading
 from datetime import timedelta
 
@@ -145,7 +146,8 @@ def send_sunday_cfm(now=None):
 
 
 def send_conference_reminders(now=None):
-    """The day before General Conference, from 9 am (Accra time): one reminder to every active member."""
+    """The day before General Conference or a worldwide devotional, from 9 am (Accra time): one reminder to
+    every active member per event."""
     from accounts.models import User
     from common.church_broadcasts import upcoming
 
@@ -155,7 +157,7 @@ def send_conference_reminders(now=None):
     tomorrow = (local + timedelta(days=1)).date().isoformat()
     sent = 0
     for e in upcoming(local.date()):  # cached; read before taking row locks
-        if "general conference" not in e["title"].lower() or e["start"] != tomorrow:
+        if not re.search(r"conference|devotional", e["title"], re.I) or e["start"] != tomorrow:  # not RootsTech
             continue
         title = f"Tomorrow: {e['title']}"
         when = f" Sessions start at {e['time']} Utah time." if e["time"] else ""
