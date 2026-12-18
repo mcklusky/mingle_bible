@@ -172,10 +172,12 @@ function HomeFeed({ me, extras }: { me: Me; extras: React.ReactNode[] }) {
   const all: Choice[] = [{ type: "gathering_place", id: me.home_gathering_place, label: "Gathering place" }];
   if (member) all.push({ type: "ward", id: me.ward, label: "My ward" }, { type: "stake", id: me.stake, label: "My stake" });
   const feeds = all.filter((f) => f.id);
-  // "?announce" comes from Leader tools: open the ward feed with Announcement ticked.
-  const announce = useSearchParams().has("announce");
+  // "?announce=ward|stake" comes from Leader tools: open that feed with Announcement ticked.
+  const target = useSearchParams().get("announce");
+  const announce = target !== null;
+  const wanted = target === "stake" ? "stake" : "ward";
   const [chosen, setType] = useState<Post["feed_type"]>();
-  const type = chosen ?? (announce && feeds.some((f) => f.type === "ward") ? "ward" : feeds[0]?.type);
+  const type = chosen ?? (announce && feeds.some((f) => f.type === wanted) ? wanted : feeds[0]?.type);
   const feed = feeds.find((f) => f.type === type) ?? feeds[0];
   if (!feed) return <div className="space-y-3">{extras}</div>;
 
@@ -187,7 +189,7 @@ function HomeFeed({ me, extras }: { me: Me; extras: React.ReactNode[] }) {
           {feeds.map((f) => <Chip key={f.type} active={f.type === feed.type} onClick={() => setType(f.type)}>{f.label}</Chip>)}
         </div>
       )}
-      <Feed key={`${feed.type}${announce}`} feedType={feed.type} feedId={feed.id!} canAnnounce={isLeader(me)} startAnnounce={announce} extra={extras} />
+      <Feed key={`${feed.type}${target}`} feedType={feed.type} feedId={feed.id!} canAnnounce={isLeader(me)} startAnnounce={announce} extra={extras} />
     </section>
   );
 }

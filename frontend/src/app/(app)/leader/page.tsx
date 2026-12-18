@@ -147,8 +147,9 @@ export default function LeaderPage() {
     <div className="space-y-6">
       <PageTitle action={runsEvents && (
         <div className="flex flex-wrap gap-2">
-          <LinkButton href="/?announce" variant="secondary"><Megaphone className="size-4" aria-hidden /> New announcement</LinkButton>
-          <LinkButton href="/leader/events/new"><CalendarPlus className="size-4" aria-hidden /> New event</LinkButton>
+          <LinkButton href="/?announce=ward" variant="secondary" size="sm"><Megaphone className="size-4" aria-hidden /> Ward announcement</LinkButton>
+          <LinkButton href="/?announce=stake" variant="secondary" size="sm"><Megaphone className="size-4" aria-hidden /> Stake announcement</LinkButton>
+          <LinkButton href="/leader/events/new" size="sm"><CalendarPlus className="size-4" aria-hidden /> New event</LinkButton>
         </div>
       )}>
         Leader dashboard
