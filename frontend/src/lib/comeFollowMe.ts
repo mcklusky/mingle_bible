@@ -4,6 +4,7 @@ import { api } from "@/lib/api";
 export type CfmWeek = { week: number; start: string; end: string; title: string; reading: string; url: string; upcoming: boolean };
 
 export const HANDBOOK_URL = "https://www.churchofjesuschrist.org/study/manual/general-handbook?lang=eng";
+export const PREACH_MY_GOSPEL_URL = "https://www.churchofjesuschrist.org/study/manual/preach-my-gospel-2023?lang=eng";
 
 /** Today's date on this phone, as YYYY-MM-DD. */
 export const localDay = (d = new Date()) => d.toLocaleDateString("en-CA");

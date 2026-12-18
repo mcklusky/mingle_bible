@@ -4,7 +4,7 @@ import { Award, BookOpen, CalendarClock, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
-import { ComeFollowMeCard, HandbookLink } from "@/components/ComeFollowMe";
+import { ChurchBookLinks, ComeFollowMeCard } from "@/components/ComeFollowMe";
 import { CoverImage } from "@/components/CoverImage";
 import { useAuth } from "@/components/Providers";
 import { Card, Chip, EmptyState, ErrorState, LinkButton, PageTitle, Spinner, StaleNotice } from "@/components/ui";
@@ -39,7 +39,7 @@ export default function LearnPage() {
       <Link href="/scriptures" className="flex min-h-11 items-center justify-between rounded-[var(--radius-card)] bg-surface px-4 py-3 font-semibold ring-1 ring-line hover:ring-slate/40">
         <span className="flex items-center gap-2"><BookOpen className="size-5 text-orange-deep" aria-hidden /> Scriptures</span> <span aria-hidden>→</span>
       </Link>
-      <HandbookLink />
+      <ChurchBookLinks />
 
       {!!rota.data?.length && (
         <Card className="space-y-2">

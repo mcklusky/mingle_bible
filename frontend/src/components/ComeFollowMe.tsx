@@ -4,7 +4,7 @@ import { BookOpen, ExternalLink, MessageCircle, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
-import { type CfmWeek, cfmWeek, HANDBOOK_URL, localDay, weekDates } from "@/lib/comeFollowMe";
+import { type CfmWeek, cfmWeek, HANDBOOK_URL, localDay, PREACH_MY_GOSPEL_URL, weekDates } from "@/lib/comeFollowMe";
 
 const SHOWN_KEY = "mb.cfm.shown";
 const FROM_HOUR = 6;
@@ -49,13 +49,18 @@ export function ComeFollowMeCard() {
   );
 }
 
-export function HandbookLink() {
+/** Links to Church books on the Church's own site, which always shows the latest edition. */
+export function ChurchBookLinks() {
   return (
-    <a href={HANDBOOK_URL} target="_blank" rel="noopener"
-      className="flex min-h-11 items-center justify-between rounded-[var(--radius-card)] bg-surface px-4 py-3 font-semibold ring-1 ring-line hover:ring-slate/40">
-      <span className="flex items-center gap-2"><BookOpen className="size-5 text-orange-deep" aria-hidden /> General Handbook</span>
-      <ExternalLink className="size-4 text-slate" aria-hidden />
-    </a>
+    <>
+      {[["General Handbook", HANDBOOK_URL], ["Preach My Gospel", PREACH_MY_GOSPEL_URL]].map(([name, url]) => (
+        <a key={name} href={url} target="_blank" rel="noopener"
+          className="flex min-h-11 items-center justify-between rounded-[var(--radius-card)] bg-surface px-4 py-3 font-semibold ring-1 ring-line hover:ring-slate/40">
+          <span className="flex items-center gap-2"><BookOpen className="size-5 text-orange-deep" aria-hidden /> {name}</span>
+          <ExternalLink className="size-4 text-slate" aria-hidden />
+        </a>
+      ))}
+    </>
   );
 }
 
