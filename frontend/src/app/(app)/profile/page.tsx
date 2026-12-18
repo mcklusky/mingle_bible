@@ -1,6 +1,10 @@
 "use client";
 
-import { Camera, Download, Lock, LogOut } from "lucide-react";
+import {
+  Bell, Briefcase, Camera, Check, ChevronDown, Download, GraduationCap, HandHeart, KeyRound, LayoutGrid, Lock, LogOut,
+  ArrowRightLeft, BadgeCheck, Mail, MessageSquareText, Pencil, Phone, ShieldAlert, ShieldCheck, SlidersHorizontal, Stamp, Trash2, TreePine, UserPen, UserRound, Volume2,
+} from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -12,13 +16,15 @@ import { ShareApp } from "@/components/ShareApp";
 import { BuddyToggle } from "@/components/Pathway";
 import { ThemePicker } from "@/components/ThemePicker";
 import { useAuth } from "@/components/Providers";
-import { Avatar, Button, Card, Field, inputClass, LinkButton, Notice, PageTitle } from "@/components/ui";
+import { Avatar, Badge, Button, Field, inputClass, Notice, PageTitle } from "@/components/ui";
 import { api, ApiError, download } from "@/lib/api";
 import { shrinkImage } from "@/lib/shrinkImage";
 import { LANGUAGES, type Lang, useT } from "@/lib/i18n";
 import { hasLeaderTools } from "@/lib/roles";
 import type { GatheringPlace, Me, Named } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
+
+import { ActionRow, Section, SwitchRow } from "@/components/SettingsRows";
 
 const STATUS: Record<Me["status"], string> = {
   active: "Active member",
@@ -28,18 +34,22 @@ const STATUS: Record<Me["status"], string> = {
   deleted: "Deleted",
 };
 
+/** The editable profile fields, as the form holds them. */
+const fromMe = (me: Me | null) => ({
+  display_name: me?.display_name ?? "", first_name: me?.first_name ?? "", last_name: me?.last_name ?? "",
+  bio: me?.bio ?? "", privacy_show_phone: me?.privacy_show_phone ?? false,
+  celebrate_birthday: me?.celebrate_birthday ?? false,
+  sms_event_updates: me?.sms_event_updates ?? false,
+  calling: me?.calling ?? "",
+  gender: me?.gender ?? "",
+});
+
 export default function ProfilePage() {
   const { me, setMe, signOut } = useAuth();
   const t = useT();
   const router = useRouter();
-  const [form, setForm] = useState(() => ({
-    display_name: me?.display_name ?? "", first_name: me?.first_name ?? "", last_name: me?.last_name ?? "",
-    bio: me?.bio ?? "", privacy_show_phone: me?.privacy_show_phone ?? false,
-    celebrate_birthday: me?.celebrate_birthday ?? false,
-    sms_event_updates: me?.sms_event_updates ?? false,
-    calling: me?.calling ?? "",
-    gender: me?.gender ?? "",
-  }));
+  const [form, setForm] = useState(() => fromMe(me));
+  const nameInput = useRef<HTMLInputElement>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -47,9 +57,18 @@ export default function ProfilePage() {
   const photoInput = useRef<HTMLInputElement>(null);
   const [exporting, setExporting] = useState(false);
 
+  useEffect(() => {
+    if (!saved) return;
+    const t = setTimeout(() => setSaved(false), 2500);
+    return () => clearTimeout(t);
+  }, [saved]);
+
   if (!me) return null;
   // Real name is locked once a leader has approved the account (decision 063).
   const nameLocked = me.status !== "pending";
+  const dirty = JSON.stringify(form) !== JSON.stringify(fromMe(me));
+  const edit = (patch: Partial<typeof form>) => { setForm({ ...form, ...patch }); setSaved(false); };
+  const discard = () => { setForm(fromMe(me)); setErrors({}); };
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -58,7 +77,9 @@ export default function ProfilePage() {
     setSaved(false);
     try {
       const { first_name, last_name, ...rest } = form;
-      setMe(await api<Me>("/api/me/", { method: "PATCH", body: nameLocked ? rest : { ...rest, first_name, last_name } }));
+      const updated = await api<Me>("/api/me/", { method: "PATCH", body: nameLocked ? rest : { ...rest, first_name, last_name } });
+      setMe(updated);
+      setForm(fromMe(updated));
       setSaved(true);
     } catch (err) {
       if (err instanceof ApiError && err.data && typeof err.data === "object") {
@@ -95,109 +116,161 @@ export default function ProfilePage() {
     }
   }
 
-  const text = (name: keyof typeof form, label: string, opts: { type?: string; autoComplete?: string } = {}) => (
+  const text = (name: "display_name" | "first_name" | "last_name", label: string, opts: { autoComplete?: string; ref?: React.Ref<HTMLInputElement> } = {}) => (
     <Field label={label} error={errors[name]}>
       {(id, desc) => (
-        <input id={id} aria-describedby={desc} aria-invalid={!!errors[name]} className={inputClass} type={opts.type ?? "text"} autoComplete={opts.autoComplete}
-          value={String(form[name])} onChange={(e) => setForm({ ...form, [name]: e.target.value })} />
+        <input id={id} ref={opts.ref} aria-describedby={desc} aria-invalid={!!errors[name]} className={inputClass} autoComplete={opts.autoComplete}
+          value={form[name]} onChange={(e) => edit({ [name]: e.target.value })} />
       )}
     </Field>
   );
+  const toggle = (name: "privacy_show_phone" | "celebrate_birthday" | "sms_event_updates") => (v: boolean) => edit({ [name]: v });
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-5xl pb-24">
       <PageTitle>{t("myProfile")}</PageTitle>
-      <Card className="flex items-center gap-4">
-        <div className="relative">
-          <Avatar name={me.display_name} photo={me.photo} size={72} />
+
+      {/* Header: who you are, at a glance. */}
+      <section className="surface-card mb-4 flex items-center gap-4 rounded-2xl p-4">
+        <div className="relative shrink-0">
+          <Avatar name={me.display_name} photo={me.photo} size={64} />
           <button type="button" onClick={() => photoInput.current?.click()} disabled={photoBusy} aria-label="Change photo"
-            className="absolute -bottom-1 -right-1 grid size-9 place-items-center rounded-full bg-orange text-on-accent ring-2 ring-white">
+            className="absolute -bottom-1 -right-1 grid size-8 place-items-center rounded-full bg-orange text-on-accent ring-2 ring-surface disabled:opacity-60">
             <Camera className="size-4" aria-hidden />
           </button>
           <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => e.target.files?.[0] && uploadPhoto(e.target.files[0])} />
         </div>
-        <div className="min-w-0">
-          <p className="truncate font-display text-lg font-bold">{me.display_name}</p>
-          <p className="text-sm text-slate">{me.phone}</p>
-          <p className="text-sm font-semibold text-orange-deep">{STATUS[me.status]}</p>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-display text-lg font-bold leading-tight">{me.display_name}</p>
+          <p className="truncate text-sm text-slate">{me.phone}</p>
+          <Badge tone={me.status === "active" ? "success" : me.status === "suspended" ? "danger" : "neutral"} className="mt-1">{STATUS[me.status]}</Badge>
         </div>
-      </Card>
-      {errors.photo && <Notice tone="warn">{errors.photo}</Notice>}
+        <Button variant="ghost" size="sm" onClick={() => nameInput.current?.focus()} className="shrink-0">
+          <Pencil className="size-4" aria-hidden /> <span className="hidden sm:inline">Edit profile</span><span className="sm:hidden">Edit</span>
+        </Button>
+      </section>
+      {errors.photo && <div className="mb-4"><Notice tone="warn">{errors.photo}</Notice></div>}
 
-      <Card as="section">
-        <form onSubmit={save} className="space-y-4">
-          {text("display_name", "Name people see")}
-          {nameLocked ? (
-            <LockedRow label="Real name" value={`${me.first_name} ${me.last_name}`.trim() || "Not set"} hint="Changes need a leader's approval. Use Request a name change below." />
-          ) : (
-            <>
-              {text("first_name", "First name", { autoComplete: "given-name" })}
-              {text("last_name", "Last name", { autoComplete: "family-name" })}
-            </>
-          )}
-          <Field label="About me" error={errors.bio} hint="Up to 300 characters.">
-            {(id, desc) => <textarea id={id} aria-describedby={desc} rows={3} maxLength={300} className={`${inputClass} py-3`} value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} />}
-          </Field>
-          <GenderPicker value={form.gender} onChange={(gender) => setForm({ ...form, gender })} error={errors.gender} />
-          {me.membership_type === "member" && <CallingSelect value={form.calling} onChange={(calling) => setForm({ ...form, calling })} error={errors.calling} />}
-          <LockedRow label="Email" value={me.email || "Not set"} hint="Change it below. We'll send a code to the new and the current address." />
-          <label className="flex items-start gap-3">
-            <input type="checkbox" className="mt-1 size-5 accent-orange" checked={form.privacy_show_phone} onChange={(e) => setForm({ ...form, privacy_show_phone: e.target.checked })} />
-            <span className="text-sm text-slate">Let event organisers see my phone number</span>
-          </label>
-          <label className="flex items-start gap-3">
-            <input type="checkbox" className="mt-1 size-5 accent-orange" checked={form.celebrate_birthday} onChange={(e) => setForm({ ...form, celebrate_birthday: e.target.checked })} />
-            <span className="text-sm text-slate">Celebrate my birthday with my gathering place. They see the day, never the year or my age.</span>
-          </label>
-          <label className="flex items-start gap-3">
-            <input type="checkbox" className="mt-1 size-5 accent-orange" checked={form.sms_event_updates} onChange={(e) => setForm({ ...form, sms_event_updates: e.target.checked })} />
-            <span className="text-sm text-slate">Send me event reminders and cancellation texts if push notifications don&apos;t reach me</span>
-          </label>
-          {saved && <Notice>Saved.</Notice>}
-          <Button type="submit" full busy={busy}>{t("saveChanges")}</Button>
-        </form>
-      </Card>
+      <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start lg:gap-4 lg:space-y-0">
+        <div className="space-y-4">
+          <Section title="Personal information" icon={UserRound}>
+            <form id="profile-form" onSubmit={save} className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                {text("display_name", "Name people see", { ref: nameInput })}
+                {nameLocked ? (
+                  <LockedRow label="Real name" value={`${me.first_name} ${me.last_name}`.trim() || "Not set"} hint="Changes need a leader's approval." />
+                ) : (
+                  <>
+                    {text("first_name", "First name", { autoComplete: "given-name" })}
+                    {text("last_name", "Last name", { autoComplete: "family-name" })}
+                  </>
+                )}
+              </div>
+              <Field label="About me" error={errors.bio} hint={`${form.bio.length}/300`}>
+                {(id, desc) => <textarea id={id} aria-describedby={desc} rows={2} maxLength={300} className={`${inputClass} min-h-0 py-2.5`} value={form.bio} onChange={(e) => edit({ bio: e.target.value })} />}
+              </Field>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <GenderPicker value={form.gender} onChange={(gender) => edit({ gender })} error={errors.gender} />
+                {me.membership_type === "member" && <CallingSelect value={form.calling} onChange={(calling) => edit({ calling })} error={errors.calling} />}
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <LockedRow label="Email" value={me.email || "Not set"} hint="Change it under Account." />
+                <LockedRow label="Phone" value={me.phone} hint="Change it under Account." />
+              </div>
+            </form>
+          </Section>
 
-      <InstallApp />
-      <ShareApp />
+          <Section title="Account" icon={KeyRound} flush>
+            <ChangePhone onChanged={setMe} />
+            <ChangeEmail current={me.email} onChanged={setMe} />
+            {nameLocked && <NameChange me={me} onChanged={setMe} />}
+            <WardTransfer />
+            <MemberConversion />
+          </Section>
 
-      <Card as="section">
-        <Field label={t("language")} error={errors.language} hint="Twi and Ga cover the main menus for now; the rest stays in English.">
-          {(id, desc) => (
-            <select id={id} aria-describedby={desc} className={inputClass} value={me.language}
-              onChange={(e) => api<Me>("/api/me/", { method: "PATCH", body: { language: e.target.value as Lang } }).then(setMe, () => setErrors({ language: "Couldn't change the language. Try again." }))}>
-              {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
-            </select>
-          )}
-        </Field>
-        <div className="mt-5"><ThemePicker /></div>
-        <div className="mt-5"><RingtonePicker /></div>
-      </Card>
+          <Section title="Tools" icon={LayoutGrid}>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-3">
+              {[
+                ...(hasLeaderTools(me) ? [{ href: "/leader", label: t("leaderTools"), Icon: ShieldCheck }] : []),
+                { href: "/passport", label: "My Passport", Icon: Stamp },
+                { href: "/service", label: "Service hours", Icon: HandHeart },
+                { href: "/family", label: "Family history", Icon: TreePine },
+                { href: "/career", label: "Career hub", Icon: Briefcase },
+                { href: "/mentors", label: "Mentors", Icon: GraduationCap },
+                { href: "/feedback", label: t("sendFeedback"), Icon: MessageSquareText },
+              ].map(({ href, label, Icon }) => (
+                <Link key={href} href={href}
+                  className="flex min-h-[4.5rem] flex-col items-start justify-between gap-2 rounded-xl bg-mist/60 p-3 text-sm font-semibold ring-1 ring-line transition-colors hover:bg-mist">
+                  <Icon className="size-5 text-orange-deep" aria-hidden /> {label}
+                </Link>
+              ))}
+            </div>
+          </Section>
+        </div>
 
-      <ChangePhone onChanged={setMe} />
-      <ChangeEmail current={me.email} onChanged={setMe} />
-      {nameLocked && <NameChange me={me} onChanged={setMe} />}
-      <WardTransfer />
-      <MemberConversion />
+        <div className="space-y-4">
+          <Section title="Privacy and notifications" icon={Bell} flush>
+            <SwitchRow label="Show my phone to event organisers" checked={form.privacy_show_phone} onChange={toggle("privacy_show_phone")} />
+            <SwitchRow label="Celebrate my birthday" hint="Your gathering place sees the day, never the year or your age." checked={form.celebrate_birthday} onChange={toggle("celebrate_birthday")} />
+            <SwitchRow label="Event texts as a backup" hint="Reminders and cancellations by SMS if push notifications don't reach you." checked={form.sms_event_updates} onChange={toggle("sms_event_updates")} />
+            {me.status === "active" && <BuddyToggle />}
+          </Section>
 
-      {hasLeaderTools(me) && <LinkButton variant="navy" href="/leader" className="w-full">{t("leaderTools")}</LinkButton>}
-      {me.status === "active" && <BuddyToggle />}
-      <div className="grid grid-cols-2 gap-2">
-        <LinkButton variant="ghost" href="/passport">My Passport</LinkButton>
-        <LinkButton variant="ghost" href="/service">Service hours</LinkButton>
-        <LinkButton variant="ghost" href="/family" className="col-span-2">Family history</LinkButton>
-        <LinkButton variant="ghost" href="/career">Career hub</LinkButton>
-        <LinkButton variant="ghost" href="/mentors">Mentors</LinkButton>
+          <Section title="Preferences" icon={SlidersHorizontal}>
+            <div className="space-y-4">
+              <Field label={t("language")} error={errors.language} hint="Twi and Ga cover the main menus for now.">
+                {(id, desc) => (
+                  <select id={id} aria-describedby={desc} className={inputClass} value={me.language}
+                    onChange={(e) => api<Me>("/api/me/", { method: "PATCH", body: { language: e.target.value as Lang } }).then(setMe, () => setErrors({ language: "Couldn't change the language. Try again." }))}>
+                    {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
+                  </select>
+                )}
+              </Field>
+              <ThemePicker />
+              <details className="group rounded-xl ring-1 ring-line">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-semibold">
+                  <span className="flex items-center gap-2"><Volume2 className="size-4 text-orange-deep" aria-hidden /> Sounds</span>
+                  <ChevronDown className="size-4 text-slate transition-transform group-open:rotate-180" aria-hidden />
+                </summary>
+                <div className="border-t border-line"><RingtonePicker /></div>
+              </details>
+            </div>
+          </Section>
+
+          <InstallApp />
+          <ShareApp />
+
+          <Section title="Your data and account" icon={ShieldAlert} tone="danger" flush>
+            <button type="button" disabled={exporting} onClick={exportData}
+              className="flex min-h-12 w-full items-center gap-3 px-4 text-left text-sm font-semibold hover:bg-mist/60 disabled:opacity-60">
+              <Download className="size-4 text-slate" aria-hidden /> {exporting ? "Preparing your data…" : "Download my data"}
+            </button>
+            {errors.export && <div className="px-4 pb-3"><Notice tone="warn">{errors.export}</Notice></div>}
+            <button type="button" onClick={() => { signOut(); router.replace("/login"); }}
+              className="flex min-h-12 w-full items-center gap-3 px-4 text-left text-sm font-semibold hover:bg-mist/60">
+              <LogOut className="size-4 text-slate" aria-hidden /> {t("logOut")}
+            </button>
+            <DeleteAccount phone={me.phone} onDeleted={() => { signOut(); router.replace("/login"); }} />
+          </Section>
+        </div>
       </div>
-      <LinkButton variant="ghost" href="/feedback" className="w-full">{t("sendFeedback")}</LinkButton>
-      <Button variant="ghost" full busy={exporting} onClick={exportData}>
-        <Download className="size-4" aria-hidden /> Download my data
-      </Button>
-      {errors.export && <Notice tone="warn">{errors.export}</Notice>}
-      <Button variant="danger" full onClick={() => { signOut(); router.replace("/login"); }}>
-        <LogOut className="size-4" aria-hidden /> {t("logOut")}
-      </Button>
-      <DeleteAccount phone={me.phone} onDeleted={() => { signOut(); router.replace("/login"); }} />
+
+      {/* Save bar: appears when the profile form has unsaved changes, above the bottom menu on phones. */}
+      {(dirty || saved) && (
+        <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 px-3 md:bottom-6">
+          <div role="status" className="mx-auto flex max-w-xl items-center gap-2 rounded-2xl bg-navy px-4 py-2.5 text-white shadow-lg">
+            {dirty ? (
+              <>
+                <p className="min-w-0 flex-1 truncate text-sm font-semibold">Unsaved changes</p>
+                <button type="button" onClick={discard} className="min-h-10 rounded-lg px-3 text-sm font-semibold text-white/80 hover:bg-white/10">Discard</button>
+                <Button type="submit" form="profile-form" variant="accent" size="sm" busy={busy} className="min-h-10">{t("saveChanges")}</Button>
+              </>
+            ) : (
+              <p className="flex flex-1 items-center gap-2 text-sm font-semibold"><Check className="size-4" aria-hidden /> Saved</p>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -210,6 +283,7 @@ function WardTransfer() {
   const [place, setPlace] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [open, setOpen] = useState(false);
   const request = useLoad<{ request: { ward: string; stake: string; gathering_place: string; status: string; reason: string } | null }>(
     me?.membership_type === "member" ? "my-ward-change" : null,
     () => api<{ request: { ward: string; stake: string; gathering_place: string; status: string; reason: string } | null }>("/api/me/ward-change/"),
@@ -253,8 +327,8 @@ function WardTransfer() {
   }
 
   return (
-    <Card as="section" className="space-y-3">
-      <h2 className="font-display text-lg font-bold">Change ward</h2>
+    <ActionRow icon={ArrowRightLeft} title="Change ward" description="Move to another ward. A leader there approves it." open={open || request.data?.request?.status === "pending"}
+      status={request.data?.request?.status === "pending" ? "Request waiting for a leader." : undefined} onToggle={() => setOpen(!open)}>
       {request.data?.request?.status === "pending" ? (
         <>
           <Notice>Your request to move to {request.data.request.ward} ward ({request.data.request.stake}) at {request.data.request.gathering_place} is waiting for destination leaders. Your current ward access stays in place until they decide.</Notice>
@@ -283,7 +357,7 @@ function WardTransfer() {
         </>
       )}
       {request.error && <Notice tone="warn">Couldn&apos;t load your transfer request. Refresh to try again.</Notice>}
-    </Card>
+    </ActionRow>
   );
 }
 
@@ -295,6 +369,7 @@ function MemberConversion() {
   const [place, setPlace] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [open, setOpen] = useState(false);
   const request = useLoad<{ request: { ward: string; stake: string; gathering_place: string; status: string; reason: string } | null }>(
     me?.membership_type === "friend" ? "my-member-conversion" : null,
     () => api<{ request: { ward: string; stake: string; gathering_place: string; status: string; reason: string } | null }>("/api/me/member-conversion/"),
@@ -338,8 +413,8 @@ function MemberConversion() {
   }
 
   return (
-    <Card as="section" className="space-y-3">
-      <h2 className="font-display text-lg font-bold">Become a member</h2>
+    <ActionRow icon={BadgeCheck} title="Become a member" description="Ask to join a ward as a member." open={open || request.data?.request?.status === "pending"}
+      status={request.data?.request?.status === "pending" ? "Request waiting for a leader." : undefined} onToggle={() => setOpen(!open)}>
       {request.data?.request?.status === "pending" ? (
         <>
           <Notice>Your request for {request.data.request.ward} ward ({request.data.request.stake}) is waiting for destination leaders. You keep your friend access until they decide.</Notice>
@@ -368,7 +443,7 @@ function MemberConversion() {
         </>
       )}
       {request.error && <Notice tone="warn">Couldn&apos;t load your conversion request. Refresh to try again.</Notice>}
-    </Card>
+    </ActionRow>
   );
 }
 
@@ -405,14 +480,15 @@ function DeleteAccount({ phone, onDeleted }: { phone: string; onDeleted: () => v
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="w-full py-3 text-sm font-semibold text-slate underline">
-        Delete my account
+      <button type="button" onClick={() => setOpen(true)}
+        className="flex min-h-12 w-full items-center gap-3 px-4 text-left text-sm font-semibold text-red-300 hover:bg-red-500/10">
+        <Trash2 className="size-4" aria-hidden /> Delete my account
       </button>
     );
   }
   return (
-    <Card as="section" className="space-y-3">
-      <h2 className="font-display text-lg font-bold">Delete my account</h2>
+    <div className="space-y-3 p-4">
+      <h3 className="font-semibold text-red-300">Delete my account</h3>
       <p className="text-sm text-slate">
         Your profile, photo, posts and comments are removed and you leave your groups and upcoming events.
         Past attendance is kept only as anonymous numbers. This can&apos;t be undone.
@@ -437,7 +513,7 @@ function DeleteAccount({ phone, onDeleted }: { phone: string; onDeleted: () => v
         </form>
       )}
       {error && !sentTo && <Notice tone="warn">{error}</Notice>}
-    </Card>
+    </div>
   );
 }
 
@@ -472,18 +548,11 @@ function ChangePhone({ onChanged }: { onChanged: (me: Me) => void }) {
     }
   }
 
-  if (!open) {
-    return (
-      <>
-        {done && <Notice>Phone number changed.</Notice>}
-        <Button variant="ghost" full onClick={() => { setOpen(true); setDone(false); }}>Change phone number</Button>
-      </>
-    );
-  }
+  const close = () => { setOpen(false); setSentTo(""); setCode(""); setErrors({}); };
   return (
-    <Card as="section">
+    <ActionRow icon={Phone} title="Change phone number" description="We'll text a code to the new number." open={open}
+      status={done ? "Phone number changed." : undefined} onToggle={() => (open ? close() : (setOpen(true), setDone(false)))}>
       <form onSubmit={submit} className="space-y-3">
-        <h2 className="font-display text-lg font-bold">Change phone number</h2>
         <Field label="New phone number" error={errors.phone}>
           {(id, desc) => (
             <input id={id} aria-describedby={desc} aria-invalid={!!errors.phone} className={inputClass} type="tel" inputMode="tel"
@@ -499,12 +568,12 @@ function ChangePhone({ onChanged }: { onChanged: (me: Me) => void }) {
           </Field>
         )}
         {!sentTo && errors.code && <Notice tone="warn">{errors.code}</Notice>}
-        <div className="flex gap-2">
-          <Button type="button" variant="ghost" full onClick={() => { setOpen(false); setSentTo(""); setCode(""); setErrors({}); }}>Cancel</Button>
-          <Button type="submit" full busy={busy}>{sentTo ? "Confirm" : "Send code"}</Button>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="quiet" onClick={close}>Cancel</Button>
+          <Button type="submit" busy={busy}>{sentTo ? "Confirm" : "Send code"}</Button>
         </div>
       </form>
-    </Card>
+    </ActionRow>
   );
 }
 
@@ -512,7 +581,7 @@ function LockedRow({ label, value, hint }: { label: string; value: string; hint:
   return (
     <div>
       <p className="text-sm font-semibold">{label}</p>
-      <p className="mt-1 flex min-h-11 items-center gap-2 rounded-xl bg-mist px-4 text-ink">
+      <p className="mt-1.5 flex min-h-12 items-center gap-2 rounded-xl bg-mist px-4 text-ink">
         <Lock className="size-4 shrink-0 text-slate" aria-hidden /><span className="truncate">{value}</span>
       </p>
       <p className="mt-1 text-xs text-slate">{hint}</p>
@@ -565,18 +634,11 @@ function ChangeEmail({ current, onChanged }: { current: string | null; onChanged
     </Field>
   );
 
-  if (!open) {
-    return (
-      <>
-        {done && <Notice>Email changed.</Notice>}
-        <Button variant="ghost" full onClick={() => { setOpen(true); setDone(false); }}>{current ? "Change email" : "Add an email"}</Button>
-      </>
-    );
-  }
   return (
-    <Card as="section">
+    <ActionRow icon={Mail} title={current ? "Change email" : "Add an email"} open={open}
+      description={current ? "We'll send codes to the new and current address." : "For sign-in codes and receipts."}
+      status={done ? "Email changed." : undefined} onToggle={() => (open ? reset() : (setOpen(true), setDone(false)))}>
       <form onSubmit={submit} className="space-y-3">
-        <h2 className="font-display text-lg font-bold">{current ? "Change email" : "Add an email"}</h2>
         <Field label="New email" error={errors.email}>
           {(id, desc) => (
             <input id={id} aria-describedby={desc} aria-invalid={!!errors.email} className={inputClass} type="email"
@@ -586,12 +648,12 @@ function ChangeEmail({ current, onChanged }: { current: string | null; onChanged
         {sent && codeInput(`Code sent to ${sent.sent_to}`, code, setCode, errors.code)}
         {sent?.old_sent_to && codeInput(`Code sent to your current email, ${sent.old_sent_to}`, oldCode, setOldCode, errors.old_code)}
         {errors.detail && <Notice tone="warn">{errors.detail}</Notice>}
-        <div className="flex gap-2">
-          <Button type="button" variant="ghost" full onClick={reset}>Cancel</Button>
-          <Button type="submit" full busy={busy}>{sent ? "Confirm" : "Send codes"}</Button>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="quiet" onClick={reset}>Cancel</Button>
+          <Button type="submit" busy={busy}>{sent ? "Confirm" : "Send codes"}</Button>
         </div>
       </form>
-    </Card>
+    </ActionRow>
   );
 }
 
@@ -623,32 +685,22 @@ function NameChange({ me, onChanged }: { me: Me; onChanged: (me: Me) => void }) 
     }
   }
 
-  if (req?.status === "pending") {
-    return (
-      <Card as="section" className="space-y-3">
-        <p className="text-sm"><span className="font-semibold">Name change waiting for a leader:</span> {req.first_name} {req.last_name}</p>
-        <Button variant="ghost" size="sm" busy={busy} onClick={() => run(() => api("/api/me/name-change/", { method: "DELETE" }))}>Withdraw request</Button>
-        {error && <Notice tone="warn">{error}</Notice>}
-      </Card>
-    );
-  }
-  if (!open) {
-    return (
-      <>
-        {req?.status === "rejected" && <Notice tone="warn">Your name change wasn&apos;t approved{req.reason ? `: ${req.reason}` : "."}</Notice>}
-        {nextAt ? (
-          <p className="text-center text-sm text-slate">You can ask for another name change from {new Date(nextAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}.</p>
-        ) : (
-          <Button variant="ghost" full onClick={() => setOpen(true)}>Request a name change</Button>
-        )}
-      </>
-    );
-  }
+  const nextDay = nextAt && new Date(nextAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const status = req?.status === "pending" ? `Waiting for a leader: ${req.first_name} ${req.last_name}`
+    : nextAt ? `You can ask again from ${nextDay}.`
+    : req?.status === "rejected" ? `Not approved${req.reason ? `: ${req.reason}` : "."}` : undefined;
   return (
-    <Card as="section">
+    <ActionRow icon={UserPen} title="Request a name change" description="A leader checks it first. Once every 60 days." open={open || req?.status === "pending"}
+      status={status} onToggle={() => setOpen(!open)}>
+      {req?.status === "pending" ? (
+        <>
+          <Button variant="ghost" size="sm" busy={busy} onClick={() => run(() => api("/api/me/name-change/", { method: "DELETE" }))}>Withdraw request</Button>
+          {error && <Notice tone="warn">{error}</Notice>}
+        </>
+      ) : nextAt ? (
+        <p className="text-sm text-slate">You changed your name recently. You can ask for another change from {nextDay}.</p>
+      ) : (
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(() => api("/api/me/name-change/", { body: { first_name: first, last_name: last, note } })); }}>
-        <h2 className="font-display text-lg font-bold">Request a name change</h2>
-        <p className="text-sm text-slate">A leader checks it before it changes. You can change your name once every 60 days.</p>
         <Field label="First name">
           {(id) => <input id={id} className={inputClass} required maxLength={60} autoComplete="given-name" value={first} onChange={(e) => setFirst(e.target.value)} />}
         </Field>
@@ -659,11 +711,12 @@ function NameChange({ me, onChanged }: { me: Me; onChanged: (me: Me) => void }) 
           {(id, desc) => <input id={id} aria-describedby={desc} className={inputClass} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />}
         </Field>
         {error && <Notice tone="warn">{error}</Notice>}
-        <div className="flex gap-2">
-          <Button type="button" variant="ghost" full onClick={() => setOpen(false)}>Cancel</Button>
-          <Button type="submit" full busy={busy}>Send to a leader</Button>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="quiet" onClick={() => setOpen(false)}>Cancel</Button>
+          <Button type="submit" busy={busy}>Send to a leader</Button>
         </div>
       </form>
-    </Card>
+      )}
+    </ActionRow>
   );
 }

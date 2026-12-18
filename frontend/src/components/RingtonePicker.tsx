@@ -1,7 +1,7 @@
 "use client";
 
 import { Play } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import {
   MESSAGE_TONES, playMessageTone, previewRingback, previewRingtone, readGroupRingtone, readMessageTone, readNotifyTone,
@@ -9,34 +9,37 @@ import {
   saveGroupRingtone, saveMessageTone, saveNotifyTone, savePostTone, saveReelTone, saveRequestTone, saveRingback,
   saveRingtone, saveStatusTone,
 } from "@/components/Calls";
-import { Button, Field, inputClass } from "@/components/ui";
 
 function ToneSelect<K extends string>({ label, hint, options, read, save, preview, fallback }: {
   label: string; hint: string; options: { value: K; label: string }[]; fallback: K;
   read: () => K; save: (k: K) => void; preview: (k: K) => void;
 }) {
   const [tone, setTone] = useState<K>(() => (typeof window === "undefined" ? fallback : read()));
+  const id = useId();
   return (
-    <Field label={label} hint={hint}>
-      {(id, desc) => (
-        <div className="flex gap-2">
-          <select id={id} aria-describedby={desc} className={inputClass} value={tone}
-            onChange={(e) => { const k = e.target.value as K; setTone(k); save(k); preview(k); }}>
-            {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-          <Button variant="ghost" onClick={() => preview(tone)} aria-label={`Play ${options.find((o) => o.value === tone)?.label}`}>
-            <Play className="size-4" aria-hidden /> Play
-          </Button>
-        </div>
-      )}
-    </Field>
+    <div className="flex items-center gap-2 px-3 py-2">
+      <label htmlFor={id} className="min-w-0 flex-1 text-sm" title={hint}>
+        <span className="block font-semibold">{label}</span>
+        <span id={`${id}-hint`} className="sr-only">{hint}</span>
+      </label>
+      <select id={id} aria-describedby={`${id}-hint`} value={tone}
+        className="min-h-10 w-32 shrink-0 rounded-lg border border-line bg-surface px-2 text-sm text-ink focus:border-link focus:outline-none focus:ring-3 focus:ring-orange/25"
+        onChange={(e) => { const k = e.target.value as K; setTone(k); save(k); preview(k); }}>
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+      <button type="button" onClick={() => preview(tone)} aria-label={`Play ${label.toLowerCase()}: ${options.find((o) => o.value === tone)?.label}`}
+        className="grid size-10 shrink-0 place-items-center rounded-lg text-slate ring-1 ring-line hover:bg-mist hover:text-ink">
+        <Play className="size-4" aria-hidden />
+      </button>
+    </div>
   );
 }
 
-/** Call sounds, saved on this device only. */
+/** Call and alert sounds, saved on this device only. Compact rows: name, choice, play. */
 export function RingtonePicker() {
   return (
-    <div className="space-y-5">
+    <div className="divide-y divide-line">
+      <p className="px-3 py-2 text-[13px] text-slate">Sounds play while Mingle Bible is open. Saved on this phone only.</p>
       <ToneSelect label="Call ringtone" hint="Plays when someone calls you while Mingle Bible is open." options={RINGTONES}
         fallback="bells" read={readRingtone} save={saveRingtone} preview={previewRingtone} />
       <ToneSelect label="Group call ringtone" hint="Plays when someone starts a call in one of your groups while Mingle Bible is open."

@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Card } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useLoad } from "@/lib/useLoad";
+import { SwitchRow } from "@/components/SettingsRows";
 
 export type PathwayData = {
   steps: { key: string; label: string; done: boolean }[];
@@ -96,13 +97,9 @@ export function BuddyToggle() {
   }
 
   return (
-    <Card className="space-y-2">
-      <label className="flex min-h-11 items-center gap-3 font-semibold">
-        <input type="checkbox" className="size-5 accent-orange" checked={volunteer} disabled={busy} onChange={toggle} />
-        Welcome newcomers as a buddy
-      </label>
-      <p className="text-sm text-slate">Leaders may pair you with someone new to say hello and sit with them at activities.</p>
-      {!!welcoming.length && <p className="text-sm">You&apos;re welcoming: {welcoming.map((w, i) => <span key={w.id}>{i > 0 && ", "}<Link className="font-semibold underline" href={`/messages/${w.id}`}>{w.name}</Link></span>)}</p>}
-    </Card>
+    <SwitchRow label="Welcome newcomers as a buddy" checked={volunteer} disabled={busy} onChange={toggle} hint={<>
+      Leaders may pair you with someone new to say hello and sit with them at activities.
+      {!!welcoming.length && <> You&apos;re welcoming: {welcoming.map((w, i) => <span key={w.id}>{i > 0 && ", "}<Link className="font-semibold underline" href={`/messages/${w.id}`}>{w.name}</Link></span>)}</>}
+    </>} />
   );
 }
