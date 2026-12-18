@@ -16,7 +16,7 @@ from notifications.models import Notification
 from notifications.service import push_now
 
 from . import rules
-from .models import Call
+from .models import Call, GroupCall
 from .views import PERMS, fail, other_user, person
 
 S = Call.State
@@ -120,15 +120,29 @@ class IceServers(APIView):
 
 
 class IncomingCall(APIView):
-    """GET /api/calls/incoming/: the call ringing for me right now, if any (polled while the app is open)."""
+    """GET /api/calls/incoming/: the call ringing for me right now, if any (polled while the app is open),
+    and a group call that just started in one of my groups and I haven't joined (rings in the app too)."""
 
     permission_classes = PERMS
 
     def get(self, request):
+        from community.rules import my_groups
+
         expire_ringing()
-        c = (Call.objects.filter(callee=request.user, state=S.RINGING).exclude(caller_id__in=rules.blocked_ids(request.user))
+        blocked = rules.blocked_ids(request.user)
+        c = (Call.objects.filter(callee=request.user, state=S.RINGING).exclude(caller_id__in=blocked)
              .select_related("caller").first())
-        return Response({"call": call_json(c, request.user, request) if c else None})
+        g = None
+        if request.user.status in ("active", "limited"):
+            g = (GroupCall.objects.filter(group__in=my_groups(request.user), ended_at=None,
+                                          created_at__gte=timezone.now() - timezone.timedelta(seconds=Call.RING_SECONDS))
+                 .exclude(started_by=request.user).exclude(started_by_id__in=blocked).exclude(members__user=request.user)
+                 .select_related("group", "started_by").order_by("-created_at").first())
+        return Response({
+            "call": call_json(c, request.user, request) if c else None,
+            "group_call": {"id": str(g.pk), "video": g.video, "group": {"id": str(g.group_id), "name": g.group.name},
+                           "started_by": person(g.started_by, request)} if g else None,
+        })
 
 
 def my_call(request, pk):

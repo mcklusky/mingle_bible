@@ -55,7 +55,7 @@ self.addEventListener("push", (event) => {
   const data = event.data ? event.data.json() : {};
   event.waitUntil(
     (async () => {
-      if (data.call) {
+      if (data.call || data.ring) {
         // App open on screen: it rings by itself.
         const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
         if (wins.some((w) => w.visibilityState === "visible")) return;

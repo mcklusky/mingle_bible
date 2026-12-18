@@ -1,12 +1,14 @@
 "use client";
 
-import { CircleDot, Mic, MicOff, Phone, PhoneOff, ScreenShare, ScreenShareOff, Square, Video, VideoOff, Volume1, Volume2 } from "lucide-react";
+import { CircleDot, Mic, MicOff, Phone, PhoneOff, Users, ScreenShare, ScreenShareOff, Square, Video, VideoOff, Volume1, Volume2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import { Avatar } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 
 type Person = { id: string; display_name: string; photo: string | null };
+type GroupRing = { id: string; video: boolean; group: { id: string; name: string }; started_by: Person };
 type CallInfo = {
   id: string; video: boolean; state: string; outgoing: boolean; user: Person;
   offer: string | null; answer: string | null; recording_by?: Person | null;
@@ -68,6 +70,8 @@ export type Ringtone = keyof typeof TUNES;
 export const RINGTONES = Object.entries(TUNES).map(([value, t]) => ({ value: value as Ringtone, label: t.label }));
 export const readRingtone = (): Ringtone => readChoice("mb.ringtone", TUNES, "bells");
 export const saveRingtone = (r: Ringtone) => localStorage.setItem("mb.ringtone", r);
+export const readGroupRingtone = (): Ringtone => readChoice("mb.groupringtone", TUNES, "chime");
+export const saveGroupRingtone = (r: Ringtone) => localStorage.setItem("mb.groupringtone", r);
 
 function readChoice<K extends string>(key: string, table: Record<K, unknown>, fallback: K): K {
   const v = localStorage.getItem(key);
@@ -117,10 +121,10 @@ export function previewRingback(r: Ringback) {
   setTimeout(() => void ctx.close(), 2500);
 }
 
-function ring() {
+function ring(choice: Ringtone = readRingtone()) {
   let ctx: AudioContext | undefined;
   try { ctx = new AudioContext(); } catch { /* no audio */ }
-  const tune = TUNES[readRingtone()];
+  const tune = TUNES[choice];
   // Opened from a notification, the browser may start audio paused until the first tap.
   const wake = () => void ctx?.resume();
   document.addEventListener("pointerdown", wake, { once: true });
@@ -252,7 +256,10 @@ export function useSpeakerBoost(on: boolean, streams: MediaStream[]) {
 }
 
 export function CallProvider({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
   const [call, setCall] = useState<CallInfo>();
+  const [groupRing, setGroupRing] = useState<GroupRing>();
+  const dismissed = useRef(new Set<string>());
   const [phase, setPhase] = useState<Phase>();
   const [local, setLocal] = useState<MediaStream>();
   const [remote, setRemote] = useState<MediaStream>();
@@ -351,8 +358,10 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     const check = async () => {
       if (document.hidden) return;
       try {
-        const r = await api<{ call: CallInfo | null }>("/api/calls/incoming/");
-        if (r.call) { setCall(r.call); setPhase("incoming"); }
+        const r = await api<{ call: CallInfo | null; group_call: GroupRing | null }>("/api/calls/incoming/");
+        if (r.call) { setCall(r.call); setPhase("incoming"); setGroupRing(undefined); return; }
+        const g = r.group_call;
+        setGroupRing(g && !dismissed.current.has(g.id) ? g : undefined);
       } catch { /* offline: try again next time */ }
     };
     const t = setInterval(check, 4000);
@@ -379,6 +388,15 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   }, [id, hangUp]);
 
   useEffect(() => (phase === "incoming" ? ring() : phase === "calling" ? ringback() : undefined), [phase]);
+  const groupRingId = groupRing?.id;
+  useEffect(() => (groupRingId ? ring(readGroupRingtone()) : undefined), [groupRingId]);
+
+  function answerGroup(join: boolean) {
+    if (!groupRing) return;
+    dismissed.current.add(groupRing.id);
+    setGroupRing(undefined);
+    if (join) router.push(`/groups/${groupRing.group.id}?join=1`);
+  }
   useEffect(() => {
     if (!since) return;
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -443,6 +461,24 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   return (
     <CallContext.Provider value={{ start }}>
       {children}
+      {groupRing && !call && (
+        <div role="alertdialog" aria-label={`${groupRing.started_by.display_name} started a group call`}
+          className="fixed inset-x-3 top-[calc(4.5rem+env(safe-area-inset-top))] z-[100] mx-auto max-w-md rounded-2xl bg-navy p-4 text-white shadow-xl">
+          <div className="flex items-center gap-3">
+            <Avatar name={groupRing.started_by.display_name} photo={groupRing.started_by.photo} size={44} />
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">{groupRing.started_by.display_name} started a {groupRing.video ? "video" : "voice"} call</p>
+              <p className="flex items-center gap-1 truncate text-sm text-white/80"><Users className="size-4 shrink-0" aria-hidden /> {groupRing.group.name}</p>
+            </div>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => answerGroup(false)} className="min-h-11 rounded-xl bg-white/10 font-semibold hover:bg-white/20">Dismiss</button>
+            <button type="button" onClick={() => answerGroup(true)} className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-green-600 font-semibold hover:bg-green-700">
+              {groupRing.video ? <Video className="size-4" aria-hidden /> : <Phone className="size-4" aria-hidden />} Join
+            </button>
+          </div>
+        </div>
+      )}
       {note && !call && (
         <div role="status" className="fixed inset-x-0 top-20 z-[100] mx-auto w-fit rounded-full bg-ink px-4 py-2 text-sm text-white shadow-lg">{note}</div>
       )}

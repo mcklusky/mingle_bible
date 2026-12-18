@@ -234,6 +234,20 @@ class GroupCallTests(GroupFixture):
         self.assertEqual(list(missed.values_list("user", flat=True)), [self.gp_admin.pk])
         self.assertIsNotNone(missed.get().delivered_at)
 
+    def test_new_group_call_rings_in_the_app(self):
+        g = self.make_group()
+        for u in (self.m_a1, self.m_a2):
+            self.join(u, g)
+        inc = lambda u: self.client_for(u).get("/api/calls/incoming/").json()["group_call"]
+        self.assertIsNone(inc(self.m_a2))
+        cid = self.client_for(self.m_a1).post(f"/api/groups/{g.id}/call/", {"video": True}, format="json").json()["id"]
+        ring = inc(self.m_a2)
+        self.assertEqual((ring["id"], ring["video"], ring["group"]["name"], ring["started_by"]["id"]), (cid, True, "Choir", str(self.m_a1.id)))
+        self.assertIsNone(inc(self.m_a1))  # not for the person who started it
+        self.assertIsNone(inc(self.m_b1))  # not in the group
+        self.client_for(self.m_a2).post(f"/api/groups/{g.id}/call/", {}, format="json")
+        self.assertIsNone(inc(self.m_a2))  # stops once they join
+
     def test_start_join_signal_leave(self):
         from datetime import timedelta
 

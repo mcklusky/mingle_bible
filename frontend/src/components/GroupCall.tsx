@@ -164,6 +164,17 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
 
   useSpeakerBoost(speaker, Object.values(streams));
 
+  // Arrived from the in-app "started a call" alert (?join=1): join it straight away.
+  const autoJoin = useRef(false);
+  useEffect(() => {
+    if (autoJoin.current || !live || live.joined || live.full || inCall) return;
+    if (new URLSearchParams(location.search).get("join") !== "1") return;
+    autoJoin.current = true;
+    history.replaceState(null, "", location.pathname);
+    const video = live.video;
+    setTimeout(() => void join(video), 0);
+  });
+
   // Ringback while you're alone in the call, until someone joins (at most 45 s, like a 1-to-1 call).
   const alone = !!inCall && people.length <= 1;
   useEffect(() => {
