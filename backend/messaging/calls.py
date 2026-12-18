@@ -122,7 +122,8 @@ class IceServers(APIView):
 class IncomingCall(APIView):
     """GET /api/calls/incoming/: the call ringing for me right now, if any (polled while the app is open),
     and a group call that just started in one of my groups and I haven't joined (rings in the app too).
-    latest_message: my newest unread message's id, so the app can play the message tone when a new one lands."""
+    latest_message: my newest unread message's id, so the app can play the message tone when a new one lands.
+    latest_notification: the same for notifications (not message ones: those already have the message tone)."""
 
     permission_classes = PERMS
 
@@ -142,8 +143,11 @@ class IncomingCall(APIView):
         mine = Conversation.objects.filter(Q(user_a=request.user) | Q(user_b=request.user)).values("id")
         latest = (Message.objects.filter(conversation__in=mine, read_at=None).exclude(sender=request.user)
                   .order_by("-created_at").values_list("id", flat=True).first())
+        note = (Notification.objects.filter(user=request.user, read_at=None).exclude(type=Notification.Type.MESSAGE)
+                .order_by("-created_at").values_list("id", flat=True).first())
         return Response({
             "latest_message": str(latest) if latest else None,
+            "latest_notification": str(note) if note else None,
             "call": call_json(c, request.user, request) if c else None,
             "group_call": {"id": str(g.pk), "video": g.video, "group": {"id": str(g.group_id), "name": g.group.name},
                            "started_by": person(g.started_by, request)} if g else None,

@@ -151,6 +151,8 @@ export type MessageTone = keyof typeof MESSAGE_TUNES;
 export const MESSAGE_TONES = Object.entries(MESSAGE_TUNES).map(([value, t]) => ({ value: value as MessageTone, label: t.label }));
 export const readMessageTone = (): MessageTone => readChoice("mb.messagetone", MESSAGE_TUNES, "ding");
 export const saveMessageTone = (r: MessageTone) => localStorage.setItem("mb.messagetone", r);
+export const readNotifyTone = (): MessageTone => readChoice("mb.notifytone", MESSAGE_TUNES, "chirp");
+export const saveNotifyTone = (r: MessageTone) => localStorage.setItem("mb.notifytone", r);
 export function playMessageTone(r: MessageTone = readMessageTone()) {
   if (r === "silent") return;
   let ctx: AudioContext;
@@ -281,6 +283,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   const [groupRing, setGroupRing] = useState<GroupRing>();
   const dismissed = useRef(new Set<string>());
   const lastMessage = useRef<string | null>(undefined);
+  const lastNote = useRef<string | null>(undefined);
   const [phase, setPhase] = useState<Phase>();
   const [local, setLocal] = useState<MediaStream>();
   const [remote, setRemote] = useState<MediaStream>();
@@ -379,13 +382,17 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     const check = async () => {
       if (document.hidden) return;
       try {
-        const r = await api<{ call: CallInfo | null; group_call: GroupRing | null; latest_message: string | null }>("/api/calls/incoming/");
-        // A new unread message since last time (not on the first check): ding, and update the badges now.
-        if (r.latest_message && lastMessage.current !== undefined && r.latest_message !== lastMessage.current) {
-          playMessageTone();
-          window.dispatchEvent(new Event(REFRESH));
-        }
+        const r = await api<{ call: CallInfo | null; group_call: GroupRing | null; latest_message: string | null;
+          latest_notification: string | null }>("/api/calls/incoming/");
+        // Something new since last time (not on the first check): one sound, and update the badges now.
+        const isNew = (v: string | null, last: string | null | undefined) => !!v && last !== undefined && v !== last;
+        const newMessage = isNew(r.latest_message, lastMessage.current);
+        const newNote = isNew(r.latest_notification, lastNote.current);
         lastMessage.current = r.latest_message;
+        lastNote.current = r.latest_notification;
+        if (newMessage) playMessageTone();
+        else if (newNote && !r.call && !r.group_call) playMessageTone(readNotifyTone()); // calls ring instead
+        if (newMessage || newNote) window.dispatchEvent(new Event(REFRESH));
         if (r.call) { setCall(r.call); setPhase("incoming"); setGroupRing(undefined); return; }
         const g = r.group_call;
         setGroupRing(g && !dismissed.current.has(g.id) ? g : undefined);

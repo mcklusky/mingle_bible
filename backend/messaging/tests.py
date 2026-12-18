@@ -303,6 +303,20 @@ class CallTests(MessagingFixture):
         self.client_for(self.m_a2).get(f"/api/conversations/{self.m_a1.id}/")  # reading them clears it
         self.assertIsNone(latest(self.m_a2))
 
+    def test_incoming_reports_newest_unread_notification(self):
+        from notifications.service import notify
+
+        latest = lambda: self.client_for(self.m_a2).get("/api/calls/incoming/").json()["latest_notification"]
+        self.assertIsNone(latest())
+        notify([self.m_a2], Notification.Type.ANNOUNCEMENT, "Fireside on Sunday")
+        n = Notification.objects.get(user=self.m_a2, title="Fireside on Sunday")
+        self.assertEqual(latest(), str(n.id))
+        notify([self.m_a2], Notification.Type.MESSAGE, "New message")  # has its own sound: not counted
+        self.assertEqual(latest(), str(n.id))
+        n.read_at = timezone.now()
+        n.save()
+        self.assertIsNone(latest())
+
     def test_ring_answer_hang_up(self):
         # Not connected: can't call.
         self.assertEqual(self.start(self.m_a1, self.m_a2).status_code, 400)

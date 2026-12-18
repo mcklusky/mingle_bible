@@ -4,8 +4,9 @@ import { Play } from "lucide-react";
 import { useState } from "react";
 
 import {
-  MESSAGE_TONES, playMessageTone, previewRingback, previewRingtone, readGroupRingtone, readMessageTone, readRingback,
-  readRingtone, RINGBACKS, RINGTONES, saveGroupRingtone, saveMessageTone, saveRingback, saveRingtone,
+  MESSAGE_TONES, playMessageTone, previewRingback, previewRingtone, readGroupRingtone, readMessageTone, readNotifyTone,
+  readRingback, readRingtone, RINGBACKS, RINGTONES, saveGroupRingtone, saveMessageTone, saveNotifyTone, saveRingback,
+  saveRingtone,
 } from "@/components/Calls";
 import { Button, Field, inputClass } from "@/components/ui";
 
@@ -41,6 +42,8 @@ export function RingtonePicker() {
         options={RINGTONES} fallback="chime" read={readGroupRingtone} save={saveGroupRingtone} preview={previewRingtone} />
       <ToneSelect label="Message sound" hint="Plays when a new message arrives while Mingle Bible is open."
         options={MESSAGE_TONES} fallback="ding" read={readMessageTone} save={saveMessageTone} preview={playMessageTone} />
+      <ToneSelect label="Notification sound" hint="Plays for new notifications (events, announcements, comments) while Mingle Bible is open."
+        options={MESSAGE_TONES} fallback="chirp" read={readNotifyTone} save={saveNotifyTone} preview={playMessageTone} />
       <ToneSelect label="Calling sound" hint="What you hear while the other phone rings." options={RINGBACKS}
         fallback="double" read={readRingback} save={saveRingback} preview={previewRingback} />
     </div>
