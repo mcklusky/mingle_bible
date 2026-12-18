@@ -12,7 +12,7 @@ import { Button, Card, EmptyState, ErrorState, inputClass, LinkButton, Notice, P
 import { api, ApiError } from "@/lib/api";
 import { KIND_BAND } from "@/components/EventCard";
 import { eventWhen, KIND_LABEL, timeAgo } from "@/lib/format";
-import { can } from "@/lib/roles";
+import { announceTo, can } from "@/lib/roles";
 import type { EventKind, ManagedEvent } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 
@@ -147,8 +147,8 @@ export default function LeaderPage() {
     <div className="space-y-6">
       <PageTitle action={runsEvents && (
         <div className="flex flex-wrap gap-2">
-          <LinkButton href="/?announce=ward" variant="secondary" size="sm"><Megaphone className="size-4" aria-hidden /> Ward announcement</LinkButton>
-          <LinkButton href="/?announce=stake" variant="secondary" size="sm"><Megaphone className="size-4" aria-hidden /> Stake announcement</LinkButton>
+          {announceTo(me).ward && <LinkButton href="/?announce=ward" variant="secondary" size="sm"><Megaphone className="size-4" aria-hidden /> Ward announcement</LinkButton>}
+          {announceTo(me).stake && <LinkButton href="/?announce=stake" variant="secondary" size="sm"><Megaphone className="size-4" aria-hidden /> Stake announcement</LinkButton>}
           <LinkButton href="/leader/events/new" size="sm"><CalendarPlus className="size-4" aria-hidden /> New event</LinkButton>
         </div>
       )}>

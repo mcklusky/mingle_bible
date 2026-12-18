@@ -21,3 +21,10 @@ export function isLeader(me: Me | null) {
 export function hasLeaderTools(me: Me | null) {
   return (Object.keys(POWERS) as Power[]).some((p) => can(me, p));
 }
+
+/** Which announcement feeds the leader's event roles reach (a stake role also covers its wards). UI hint only. */
+export function announceTo(me: Me | null) {
+  const scopes = can(me, "events") ? me!.roles.filter((r) => (POWERS.events as readonly string[]).includes(r.role)).map((r) => r.scope_type) : [];
+  const wide = scopes.some((s) => ["stake", "region", "country"].includes(s));
+  return { ward: wide || scopes.includes("ward"), stake: wide };
+}
