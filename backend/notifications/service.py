@@ -122,6 +122,22 @@ def deliver_pending(now=None):
 REMINDERS = [(EventReminder.Kind.TWO_HOURS, timedelta(hours=2)), (EventReminder.Kind.DAY_BEFORE, timedelta(hours=24))]
 
 
+def send_sunday_cfm(now=None):
+    """Sunday 8 am to noon (Accra time): one Come Follow Me reminder to every active member, once per Sunday."""
+    from accounts.models import User
+
+    local = timezone.localtime(now or timezone.now())
+    if local.weekday() != 6 or not 8 <= local.hour < 12:
+        return 0
+    with transaction.atomic():
+        # lock the user rows so two overlapping ticks can't both send
+        users = list(User.objects.select_for_update().filter(status=User.Status.ACTIVE))
+        if Notification.objects.filter(type=T.COME_FOLLOW_ME, created_at__date=local.date()).exists():
+            return 0
+        return notify(users, T.COME_FOLLOW_ME, "Come, Follow Me this Sunday 📖",
+                      "Take a few minutes with this week's lesson before church.", "/learn")
+
+
 def send_due_reminders(now=None):
     """Queue 24 h and 2 h reminders for confirmed registrants. Each (event, kind) is sent at most once;
     if both are due (event created late), only the 2 h one goes out."""

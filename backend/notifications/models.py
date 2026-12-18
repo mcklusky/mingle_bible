@@ -21,6 +21,7 @@ class Notification(TimeStamped):
         MESSAGE = "message"
         CONNECTION = "connection"
         BIRTHDAY = "birthday"
+        COME_FOLLOW_ME = "come_follow_me"
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications")
     type = models.CharField(max_length=20, choices=Type.choices)

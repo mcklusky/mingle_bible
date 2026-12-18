@@ -195,3 +195,24 @@ class ReminderTests(FeedFixture):
             call_command("notify_tick", stdout=mock.Mock())
         self.assertIsNotNone(Notification.objects.get().delivered_at)
         sms.assert_called_once()
+
+
+class SundayComeFollowMeTests(FeedFixture):
+    def test_sent_once_on_sunday_morning_to_active_members(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        from accounts.models import User
+        from notifications.service import send_sunday_cfm
+
+        accra = ZoneInfo("Africa/Accra")
+        active = User.objects.filter(status=User.Status.ACTIVE).count()
+        self.assertGreater(active, 0)
+        self.assertEqual(send_sunday_cfm(datetime(2026, 12, 20, 7, 59, tzinfo=accra)), 0)  # before 8
+        self.assertEqual(send_sunday_cfm(datetime(2026, 12, 19, 9, 0, tzinfo=accra)), 0)   # Saturday
+        from unittest import mock
+        with mock.patch("django.utils.timezone.now", return_value=datetime(2026, 12, 20, 8, 0, tzinfo=accra)):  # stamp created_at
+            self.assertEqual(send_sunday_cfm(datetime(2026, 12, 20, 8, 0, tzinfo=accra)), active)
+        self.assertEqual(send_sunday_cfm(datetime(2026, 12, 20, 9, 0, tzinfo=accra)), 0)   # already sent
+        self.assertEqual(send_sunday_cfm(datetime(2026, 12, 20, 12, 0, tzinfo=accra)), 0)  # past noon
+        self.assertFalse(Notification.objects.filter(type=Notification.Type.COME_FOLLOW_ME, user__status=User.Status.PENDING).exists())
