@@ -1,11 +1,11 @@
 "use client";
 
 import {
-  Activity, ArrowDownRight, ArrowUpRight, BarChart3, CalendarPlus, CheckCircle2, ChevronRight, HeartHandshake, Megaphone, Pencil, ScanLine,
+  Activity, ArrowDownRight, ArrowUpRight, BarChart3, CalendarPlus, CheckCircle2, ChevronDown, ChevronRight, HeartHandshake, Megaphone, Pencil, ScanLine,
   ShieldCheck, Sprout, Store, UserCheck, UserPlus,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useAuth } from "@/components/Providers";
 import { Button, Card, EmptyState, ErrorState, inputClass, LinkButton, Notice, PageTitle, Spinner } from "@/components/ui";
@@ -13,7 +13,7 @@ import { api, ApiError } from "@/lib/api";
 import { KIND_BAND } from "@/components/EventCard";
 import { eventWhen, KIND_LABEL, timeAgo } from "@/lib/format";
 import { announceTo, can } from "@/lib/roles";
-import type { EventKind, ManagedEvent } from "@/lib/types";
+import type { EventKind, ManagedEvent, Me } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 
 type Trend = { now: number; before: number };
@@ -147,9 +147,7 @@ export default function LeaderPage() {
     <div className="space-y-6">
       <PageTitle action={runsEvents && (
         <div className="flex flex-wrap gap-2">
-          {announceTo(me).ward && <LinkButton href="/?announce=ward" variant="secondary" size="sm"><Megaphone className="size-4" aria-hidden /> Ward announcement</LinkButton>}
-          {announceTo(me).gathering_place && <LinkButton href="/?announce=gathering_place" variant="secondary" size="sm"><Megaphone className="size-4" aria-hidden /> Gathering place announcement</LinkButton>}
-          {announceTo(me).stake && <LinkButton href="/?announce=stake" variant="secondary" size="sm"><Megaphone className="size-4" aria-hidden /> Stake announcement</LinkButton>}
+          <AnnounceMenu me={me} />
           <LinkButton href="/leader/events/new" size="sm"><CalendarPlus className="size-4" aria-hidden /> New event</LinkButton>
         </div>
       )}>
@@ -263,6 +261,43 @@ export default function LeaderPage() {
             </table>
           </div>
         </section>
+      )}
+    </div>
+  );
+}
+
+const ANNOUNCE_FEEDS = [["ward", "Ward"], ["gathering_place", "Gathering place"], ["stake", "Stake"]] as const;
+
+/** "New announcement" with a small menu of the feeds this leader can announce in. */
+function AnnounceMenu({ me }: { me: Me | null }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: Event) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const reach = announceTo(me);
+  const feeds = ANNOUNCE_FEEDS.filter(([k]) => reach[k]);
+  if (!feeds.length) return null;
+  return (
+    <div ref={wrap} className="relative">
+      <Button type="button" variant="secondary" size="sm" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Megaphone className="size-4" aria-hidden /> New announcement <ChevronDown className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+      </Button>
+      {open && (
+        <ul className="absolute left-0 z-20 mt-1 w-56 overflow-hidden rounded-xl bg-surface py-1 shadow-lg ring-1 ring-line">
+          {feeds.map(([k, label]) => (
+            <li key={k}>
+              <Link href={`/?announce=${k}`} onClick={() => setOpen(false)} className="flex min-h-11 items-center px-4 text-sm font-semibold text-ink hover:bg-mist">
+                {label}
+              </Link>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );
