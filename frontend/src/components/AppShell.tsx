@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 import { CallProvider } from "@/components/Calls";
+import { ComeFollowMePopup } from "@/components/ComeFollowMe";
 import { ChatDockProvider, MessengerMenu } from "@/components/ChatDock";
 import { Logo } from "@/components/Logo";
 
@@ -146,6 +147,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </ul>
       </nav>
     </div>
+    <ComeFollowMePopup />
     </ChatDockProvider>
     </CallProvider>
   );

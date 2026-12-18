@@ -1,0 +1,92 @@
+"use client";
+
+import { BookOpen, ExternalLink, MessageCircle, X } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+
+import { type CfmWeek, cfmWeek, HANDBOOK_URL, localDay, weekDates } from "@/lib/comeFollowMe";
+
+const SHOWN_KEY = "mb.cfm.shown";
+const FROM_HOUR = 6;
+
+function Lesson({ w }: { w: CfmWeek }) {
+  return (
+    <>
+      <p className="text-xs font-semibold uppercase tracking-wide text-orange">
+        Come Follow Me · {w.upcoming ? "Starts" : "This week"} {weekDates(w)}
+      </p>
+      <h2 className="mt-1 font-display text-xl font-bold leading-snug">{w.title}</h2>
+      <p className="mt-1 flex items-center gap-1.5 text-sm text-white/85"><BookOpen className="size-4 shrink-0" aria-hidden /> {w.reading}</p>
+    </>
+  );
+}
+
+/** This week's lesson, on the Learn page. */
+export function ComeFollowMeCard() {
+  const [w] = useState(() => (typeof window === "undefined" ? null : cfmWeek()));
+  if (!w) return null;
+  return (
+    <section className="rounded-[var(--radius-card)] bg-navy p-4 text-white">
+      <Lesson w={w} />
+      <div className="mt-3 flex flex-wrap gap-2">
+        <a href={w.url} target="_blank" rel="noopener" className="flex min-h-11 items-center gap-2 rounded-xl bg-orange px-4 font-semibold text-white hover:bg-orange-deep">
+          Read the lesson <ExternalLink className="size-4" aria-hidden />
+        </a>
+        <Link href="/study" className="flex min-h-11 items-center gap-2 rounded-xl bg-white/10 px-4 font-semibold hover:bg-white/20">
+          <MessageCircle className="size-4" aria-hidden /> Discuss
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+export function HandbookLink() {
+  return (
+    <a href={HANDBOOK_URL} target="_blank" rel="noopener"
+      className="flex min-h-11 items-center justify-between rounded-[var(--radius-card)] bg-surface px-4 py-3 font-semibold ring-1 ring-line hover:ring-slate/40">
+      <span className="flex items-center gap-2"><BookOpen className="size-5 text-orange-deep" aria-hidden /> General Handbook</span>
+      <ExternalLink className="size-4 text-slate" aria-hidden />
+    </a>
+  );
+}
+
+/** Once a day from 6 am (phone time), a pop-up with this week's lesson. Closing it hides it until tomorrow. */
+export function ComeFollowMePopup() {
+  const [w, setW] = useState<CfmWeek | null>(null);
+
+  useEffect(() => {
+    const check = () => {
+      const now = new Date();
+      if (document.hidden || now.getHours() < FROM_HOUR || localStorage.getItem(SHOWN_KEY) === localDay(now)) return;
+      const week = cfmWeek();
+      if (week) setW(week);
+    };
+    const t = setTimeout(check, 1500); // let the page settle first
+    document.addEventListener("visibilitychange", check);
+    return () => { clearTimeout(t); document.removeEventListener("visibilitychange", check); };
+  }, []);
+
+  if (!w) return null;
+  const close = () => { localStorage.setItem(SHOWN_KEY, localDay()); setW(null); };
+  return (
+    <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/50 p-4 sm:items-center" onClick={close}>
+      <div role="dialog" aria-modal="true" aria-label="This week's Come Follow Me lesson" onClick={(e) => e.stopPropagation()}
+        className="relative w-full max-w-md rounded-2xl bg-navy p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-white shadow-2xl">
+        <button type="button" onClick={close} aria-label="Close" className="absolute right-2 top-2 grid size-11 place-items-center rounded-full hover:bg-white/10">
+          <X className="size-5" aria-hidden />
+        </button>
+        <div className="pr-10"><Lesson w={w} /></div>
+        <div className="mt-4 grid gap-2">
+          <a href={w.url} target="_blank" rel="noopener" onClick={close}
+            className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-orange font-semibold text-white hover:bg-orange-deep">
+            Read the lesson <ExternalLink className="size-4" aria-hidden />
+          </a>
+          <Link href="/study" onClick={close} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white/10 font-semibold hover:bg-white/20">
+            <MessageCircle className="size-4" aria-hidden /> Discuss with others
+          </Link>
+          <button type="button" onClick={close} className="min-h-11 text-sm text-white/75 hover:text-white">Not now</button>
+        </div>
+      </div>
+    </div>
+  );
+}

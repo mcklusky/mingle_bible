@@ -4,6 +4,7 @@ import { Award, BookOpen, CalendarClock, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
+import { ComeFollowMeCard, HandbookLink } from "@/components/ComeFollowMe";
 import { CoverImage } from "@/components/CoverImage";
 import { useAuth } from "@/components/Providers";
 import { Card, Chip, EmptyState, ErrorState, LinkButton, PageTitle, Spinner, StaleNotice } from "@/components/ui";
@@ -31,12 +32,14 @@ export default function LearnPage() {
       <PageTitle action={isLeader(me) && <LinkButton variant="navy" href="/learn/new"><Plus className="size-4" aria-hidden /> New class</LinkButton>}>
         Learn
       </PageTitle>
+      <ComeFollowMeCard />
       <Link href="/study" className="flex min-h-11 items-center justify-between rounded-[var(--radius-card)] bg-navy px-4 py-3 font-semibold text-white">
         Come Follow Me, devotionals and spotlights <span aria-hidden>→</span>
       </Link>
       <Link href="/scriptures" className="flex min-h-11 items-center justify-between rounded-[var(--radius-card)] bg-surface px-4 py-3 font-semibold ring-1 ring-line hover:ring-slate/40">
         <span className="flex items-center gap-2"><BookOpen className="size-5 text-orange-deep" aria-hidden /> Scriptures</span> <span aria-hidden>→</span>
       </Link>
+      <HandbookLink />
 
       {!!rota.data?.length && (
         <Card className="space-y-2">
