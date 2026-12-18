@@ -26,5 +26,5 @@ export function hasLeaderTools(me: Me | null) {
 export function announceTo(me: Me | null) {
   const scopes = can(me, "events") ? me!.roles.filter((r) => (POWERS.events as readonly string[]).includes(r.role)).map((r) => r.scope_type) : [];
   const wide = scopes.some((s) => ["stake", "region", "country"].includes(s));
-  return { ward: wide || scopes.includes("ward"), stake: wide };
+  return { ward: wide || scopes.includes("ward"), stake: wide, gathering_place: wide || scopes.includes("gathering_place") };
 }

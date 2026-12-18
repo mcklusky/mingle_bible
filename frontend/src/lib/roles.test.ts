@@ -7,9 +7,10 @@ import type { Me } from "./types";
 const me = (...roles: [string, string][]) =>
   ({ status: "active", roles: roles.map(([role, scope_type]) => ({ role, scope_type, scope_id: "x" })) }) as unknown as Me;
 
-assert.deepEqual(announceTo(me(["ward_rep", "ward"])), { ward: true, stake: false });
-assert.deepEqual(announceTo(me(["stake_leader", "stake"])), { ward: true, stake: true });
-assert.deepEqual(announceTo(me(["gp_admin", "gathering_place"])), { ward: false, stake: false });
-assert.deepEqual(announceTo(me(["moderator", "stake"])), { ward: false, stake: false });
-assert.deepEqual(announceTo(null), { ward: false, stake: false });
+const none = { ward: false, stake: false, gathering_place: false };
+assert.deepEqual(announceTo(me(["ward_rep", "ward"])), { ...none, ward: true });
+assert.deepEqual(announceTo(me(["stake_leader", "stake"])), { ward: true, stake: true, gathering_place: true });
+assert.deepEqual(announceTo(me(["gp_admin", "gathering_place"])), { ...none, gathering_place: true });
+assert.deepEqual(announceTo(me(["moderator", "stake"])), none);
+assert.deepEqual(announceTo(null), none);
 console.log("roles ok");

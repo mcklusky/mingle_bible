@@ -172,10 +172,10 @@ function HomeFeed({ me, extras }: { me: Me; extras: React.ReactNode[] }) {
   const all: Choice[] = [{ type: "gathering_place", id: me.home_gathering_place, label: "Gathering place" }];
   if (member) all.push({ type: "ward", id: me.ward, label: "My ward" }, { type: "stake", id: me.stake, label: "My stake" });
   const feeds = all.filter((f) => f.id);
-  // "?announce=ward|stake" comes from Leader tools: open that feed with Announcement ticked.
+  // "?announce=ward|stake|gathering_place" comes from Leader tools: open that feed with Announcement ticked.
   const target = useSearchParams().get("announce");
   const announce = target !== null;
-  const wanted = target === "stake" ? "stake" : "ward";
+  const wanted = target === "stake" || target === "gathering_place" ? target : "ward";
   const [chosen, setType] = useState<Post["feed_type"]>();
   const type = chosen ?? (announce && feeds.some((f) => f.type === wanted) ? wanted : feeds[0]?.type);
   const feed = feeds.find((f) => f.type === type) ?? feeds[0];
