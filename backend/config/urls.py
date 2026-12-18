@@ -6,7 +6,7 @@ from rest_framework.routers import SimpleRouter
 
 from common.church_news import church_news
 from common.come_follow_me import come_follow_me
-from common.ysa_devotionals import ysa_devotionals
+from common.church_broadcasts import church_broadcasts
 from common.health import health
 
 from accounts import views as accounts
@@ -85,7 +85,7 @@ urlpatterns = [
     path("api/health/", health),
     path("api/church-news/", church_news),
     path("api/come-follow-me/", come_follow_me),
-    path("api/ysa-devotionals/", ysa_devotionals),
+    path("api/church-broadcasts/", church_broadcasts),
     path("api/statuses/", StatusList.as_view()),
     path("api/reels/", ReelList.as_view()),
     path("api/reels/<uuid:pk>/", ReelDetail.as_view()),

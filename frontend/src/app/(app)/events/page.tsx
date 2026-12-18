@@ -3,6 +3,7 @@
 import { CalendarDays, List } from "lucide-react";
 import { useState } from "react";
 
+import { ChurchBroadcasts } from "@/components/ChurchBroadcasts";
 import { EventCalendar } from "@/components/EventCalendar";
 import { EventCard } from "@/components/EventCard";
 import { Button, Chip, EmptyState, ErrorState, PageTitle, Spinner, StaleNotice } from "@/components/ui";
@@ -73,6 +74,7 @@ export default function EventsPage() {
         <ul className="grid gap-3 md:grid-cols-2">{all.map((e) => <EventCard key={e.id} event={e} />)}</ul>
       )}
       {view === "list" && hasMore && <Button variant="ghost" full busy={busy} className="mt-4" onClick={more}>Show more</Button>}
+      {view === "list" && <div className="mt-6"><ChurchBroadcasts title="Church-wide conferences and devotionals" /></div>}
     </div>
   );
 }

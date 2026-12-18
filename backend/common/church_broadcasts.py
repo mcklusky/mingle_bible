@@ -1,7 +1,9 @@
-"""Upcoming Worldwide Devotionals for Young Adults, read from the Church Newsroom events list.
+"""Upcoming Church-wide conferences and devotionals (General Conference, young adult and other worldwide
+devotionals, RootsTech), read from the Church Newsroom events list.
 
-The list shows the Church's next events (schema.org Event markup); we keep the young adult ones. Cached for six
-hours and shared by all users, so the Newsroom is asked at most four times a day.
+The list shows the Church's next events (schema.org Event markup); we keep conferences and devotionals that
+young adults can attend. Cached for six hours and shared by all users, so the Newsroom is asked at most four
+times a day.
 """
 import html
 import logging
@@ -17,10 +19,13 @@ from rest_framework.response import Response
 log = logging.getLogger(__name__)
 
 SITE = "https://newsroom.churchofjesuschrist.org"
-CACHE_KEY = "ysa-devotionals:v1"
+CACHE_KEY = "church-broadcasts:v1"
 TTL = 6 * 3600
 EVENT_RE = re.compile(r'<a class="result"[^>]*schema\.org/Event[^>]*href="(/event/[^"]+)"[^>]*>(.*?)</a>', re.S)
 DATE_RE = re.compile(r"\d{1,2} [A-Z][a-z]+ \d{4}")
+TIME_RE = re.compile(r"\d{1,2}:\d\d [AP]M")
+KEEP = re.compile(r"conference|devotional|rootstech", re.I)
+SKIP = re.compile(r"youth|training|instruction|calendar", re.I)  # not for young adults, or not an event
 
 
 def _text(raw: str) -> str:
@@ -37,15 +42,18 @@ def parse(page: str) -> list[dict]:
         title = re.search(r'itemprop="name"[^>]*>(.*?)</h2>', body, re.S)
         title = _text(title.group(1)) if title else ""
         line = re.search(r'class="date-line[^"]*">(.*?)</span>\s*</span>', body, re.S)
-        days = DATE_RE.findall(_text(line.group(1))) if line else []
-        if "young adult" not in title.lower() or not days:
+        when = _text(line.group(1)) if line else ""
+        days = DATE_RE.findall(when)
+        if not KEEP.search(title) or SKIP.search(title) or not days:
             continue
         try:
             start, end = _day(days[0]), _day(days[-1])
         except ValueError:
             continue
         summary = re.search(r'itemprop="eventSummary">(.*?)</span>', body, re.S)
+        time = TIME_RE.search(when)
         out.append({"title": title, "start": start.isoformat(), "end": end.isoformat(), "url": SITE + path,
+                    "time": time.group(0) if time else "",
                     "summary": _text(summary.group(1)) if summary else ""})
     return out
 
@@ -56,7 +64,7 @@ def fetch() -> list[dict]:
         r.raise_for_status()
         return parse(r.text)
     except requests.RequestException:
-        log.warning("YSA devotionals fetch failed")
+        log.warning("Church broadcasts fetch failed")
         return []
 
 
@@ -69,5 +77,5 @@ def upcoming(today: date) -> list[dict]:
 
 
 @api_view(["GET"])
-def ysa_devotionals(request):
+def church_broadcasts(request):
     return Response({"events": upcoming(timezone.localdate())})

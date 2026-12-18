@@ -1,9 +1,8 @@
 "use client";
 
-import { CalendarDays, ChevronDown, ExternalLink, Users } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ChevronDown, ExternalLink, Users } from "lucide-react";
 
-import { api } from "@/lib/api";
+import { ChurchBroadcasts } from "@/components/ChurchBroadcasts";
 
 const CHURCH = "https://www.churchofjesuschrist.org";
 const AREA = "https://africawest.churchofjesuschrist.org";
@@ -17,31 +16,6 @@ const LINKS: [string, string, string][] = [
   ["Self-reliance services", "Education, jobs and starting a business", `${AREA}/self-reliance-services`],
   ["BYU-Pathway Worldwide", "Low-cost online certificates and degrees", "https://www.byupathway.edu/"],
 ];
-
-type Devotional = { title: string; start: string; end: string; url: string; summary: string };
-
-const day = (s: string, weekday = true) =>
-  new Date(`${s}T12:00:00`).toLocaleDateString("en-GB", { ...(weekday && { weekday: "short" }), day: "numeric", month: "short", year: "numeric" });
-
-/** The Church's next Worldwide Devotionals for Young Adults, read by our server from the Church Newsroom. */
-function Devotionals() {
-  const [events, setEvents] = useState<Devotional[]>([]);
-  useEffect(() => { void api<{ events: Devotional[] }>("/api/ysa-devotionals/").then((r) => setEvents(r.events)).catch(() => {}); }, []);
-  return events.map((e) => (
-    <a key={e.url} href={e.url} target="_blank" rel="noopener"
-      className="flex min-h-11 gap-3 rounded-[var(--radius-card)] bg-surface p-4 ring-1 ring-line hover:ring-slate/40">
-      <CalendarDays className="mt-0.5 size-5 shrink-0 text-orange-deep" aria-hidden />
-      <span className="min-w-0">
-        <span className="block text-xs font-semibold uppercase tracking-wide text-orange-deep">
-          {e.start === e.end ? day(e.start) : `${day(e.start, false)} – ${day(e.end, false)}`}
-        </span>
-        <span className="block font-semibold">{e.title}</span>
-        {e.summary && <span className="line-clamp-2 text-sm text-slate">{e.summary}</span>}
-      </span>
-      <ExternalLink className="ml-auto size-4 shrink-0 text-slate" aria-hidden />
-    </a>
-  ));
-}
 
 /** compact: the Summit card with the other links folded away (Home). */
 export function YsaResources({ compact = false }: { compact?: boolean }) {
@@ -67,7 +41,7 @@ export function YsaResources({ compact = false }: { compact?: boolean }) {
         <p className="mt-1 text-sm text-white/85">Devotionals, workshops, games, a talent show and a dinner date night with young adults from across West Africa.</p>
         <span className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-orange px-4 font-semibold">Register <ExternalLink className="size-4" aria-hidden /></span>
       </a>
-      <Devotionals />
+      <ChurchBroadcasts limit={compact ? 2 : undefined} />
       {compact ? (
         <details className="group">
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-[var(--radius-card)] bg-surface px-4 font-semibold ring-1 ring-line">
