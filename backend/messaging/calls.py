@@ -126,7 +126,8 @@ class IncomingCall(APIView):
     latest_notification: the same for notifications (not message ones: those already have the message tone).
     latest_request: the newest connection request waiting for me.
     latest_reel_activity: the newest like or comment someone else left on my reels.
-    latest_status_comment: the newest comment someone else left on my status."""
+    latest_status_comment: the newest comment someone else left on my status.
+    latest_post_activity: the newest like (reaction) or comment someone else left on my posts."""
 
     permission_classes = PERMS
 
@@ -153,6 +154,7 @@ class IncomingCall(APIView):
         return Response({
             "latest_reel_activity": latest_reel_activity(request.user),
             "latest_status_comment": latest_status_comment(request.user),
+            "latest_post_activity": latest_post_activity(request.user),
             "latest_request": str(req) if req else None,
             "latest_message": str(latest) if latest else None,
             "latest_notification": str(note) if note else None,
@@ -167,6 +169,16 @@ def latest_reel_activity(user):
 
     like = ReelLike.objects.filter(reel__author=user).exclude(user=user).order_by("-created_at").first()
     comment = (ReelComment.objects.filter(reel__author=user, status=ContentStatus.VISIBLE).exclude(author=user)
+               .order_by("-created_at").first())
+    newest = max((x for x in (like, comment) if x), key=lambda x: x.created_at, default=None)
+    return f"{type(newest).__name__}:{newest.pk}" if newest else None
+
+
+def latest_post_activity(user):
+    from community.models import Comment, ContentStatus, Reaction
+
+    like = Reaction.objects.filter(post__author=user).exclude(user=user).order_by("-created_at").first()
+    comment = (Comment.objects.filter(post__author=user, status=ContentStatus.VISIBLE).exclude(author=user)
                .order_by("-created_at").first())
     newest = max((x for x in (like, comment) if x), key=lambda x: x.created_at, default=None)
     return f"{type(newest).__name__}:{newest.pk}" if newest else None

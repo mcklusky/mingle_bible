@@ -5,8 +5,9 @@ import { useState } from "react";
 
 import {
   MESSAGE_TONES, playMessageTone, previewRingback, previewRingtone, readGroupRingtone, readMessageTone, readNotifyTone,
-  readReelTone, readRequestTone, readRingback, readRingtone, readStatusTone, RINGBACKS, RINGTONES, saveGroupRingtone,
-  saveMessageTone, saveNotifyTone, saveReelTone, saveRequestTone, saveRingback, saveRingtone, saveStatusTone,
+  readPostTone, readReelTone, readRequestTone, readRingback, readRingtone, readStatusTone, RINGBACKS, RINGTONES,
+  saveGroupRingtone, saveMessageTone, saveNotifyTone, savePostTone, saveReelTone, saveRequestTone, saveRingback,
+  saveRingtone, saveStatusTone,
 } from "@/components/Calls";
 import { Button, Field, inputClass } from "@/components/ui";
 
@@ -50,6 +51,8 @@ export function RingtonePicker() {
         options={MESSAGE_TONES} fallback="sparkle" read={readReelTone} save={saveReelTone} preview={playMessageTone} />
       <ToneSelect label="Status comments sound" hint="Plays when someone comments on your status while Mingle Bible is open."
         options={MESSAGE_TONES} fallback="pop" read={readStatusTone} save={saveStatusTone} preview={playMessageTone} />
+      <ToneSelect label="Post likes and comments sound" hint="Plays when someone likes or comments on your post while Mingle Bible is open."
+        options={MESSAGE_TONES} fallback="ding" read={readPostTone} save={savePostTone} preview={playMessageTone} />
       <ToneSelect label="Calling sound" hint="What you hear while the other phone rings." options={RINGBACKS}
         fallback="double" read={readRingback} save={saveRingback} preview={previewRingback} />
     </div>

@@ -88,6 +88,17 @@ class FeedTests(FeedFixture):
             data["upload_images"] = [jpeg() for _ in range(5)]
             self.assertEqual(c.post("/api/posts/", data, format="multipart").status_code, 400)
 
+    def test_incoming_reports_newest_post_like_or_comment(self):
+        pid = self.post(self.m_a1).json()["id"]
+        latest = lambda u: self.client_for(u).get("/api/calls/incoming/").json()["latest_post_activity"]
+        self.client_for(self.m_a1).put(f"/api/posts/{pid}/reaction/", {"type": "love"}, format="json")  # mine: not counted
+        self.assertIsNone(latest(self.m_a1))
+        self.client_for(self.m_a2).put(f"/api/posts/{pid}/reaction/", {"type": "pray"}, format="json")
+        self.assertTrue(latest(self.m_a1).startswith("Reaction:"))
+        self.client_for(self.m_a2).post(f"/api/posts/{pid}/comments/", {"text": "Amen"}, format="json")
+        self.assertTrue(latest(self.m_a1).startswith("Comment:"))
+        self.assertIsNone(latest(self.m_a2))  # not their post
+
     def test_comments_reactions_and_delete(self):
         pid = self.post(self.m_a1).json()["id"]
         c2 = self.client_for(self.m_a2)
