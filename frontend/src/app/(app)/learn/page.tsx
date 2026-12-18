@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { ChurchBookLinks, ComeFollowMeCard } from "@/components/ComeFollowMe";
+import { YsaResources } from "@/components/YsaResources";
 import { CoverImage } from "@/components/CoverImage";
 import { useAuth } from "@/components/Providers";
 import { Card, Chip, EmptyState, ErrorState, LinkButton, PageTitle, Spinner, StaleNotice } from "@/components/ui";
@@ -40,6 +41,7 @@ export default function LearnPage() {
         <span className="flex items-center gap-2"><BookOpen className="size-5 text-orange-deep" aria-hidden /> Scriptures</span> <span aria-hidden>→</span>
       </Link>
       <ChurchBookLinks />
+      <YsaResources />
 
       {!!rota.data?.length && (
         <Card className="space-y-2">
