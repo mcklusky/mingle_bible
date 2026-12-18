@@ -200,17 +200,22 @@ class ReminderTests(FeedFixture):
 class SundayComeFollowMeTests(FeedFixture):
     def test_sent_once_on_sunday_morning_to_active_members(self):
         from datetime import datetime
+        from unittest import mock
         from zoneinfo import ZoneInfo
 
         from accounts.models import User
         from notifications.service import send_sunday_cfm
 
         accra = ZoneInfo("Africa/Accra")
+        week = {"week": 51, "start": "2026-12-14", "end": "2026-12-20", "reading": "Malachi", "title": "“I Have Loved You, Saith the Lord”",
+                "url": "https://example.org", "upcoming": False}
+        patcher = mock.patch("common.come_follow_me.current_week", return_value=week)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         active = User.objects.filter(status=User.Status.ACTIVE).count()
         self.assertGreater(active, 0)
         self.assertEqual(send_sunday_cfm(datetime(2026, 12, 20, 7, 59, tzinfo=accra)), 0)  # before 8
         self.assertEqual(send_sunday_cfm(datetime(2026, 12, 19, 9, 0, tzinfo=accra)), 0)   # Saturday
-        from unittest import mock
         with mock.patch("django.utils.timezone.now", return_value=datetime(2026, 12, 20, 8, 0, tzinfo=accra)):  # stamp created_at
             self.assertEqual(send_sunday_cfm(datetime(2026, 12, 20, 8, 0, tzinfo=accra)), active)
         self.assertEqual(send_sunday_cfm(datetime(2026, 12, 20, 9, 0, tzinfo=accra)), 0)   # already sent
@@ -218,17 +223,4 @@ class SundayComeFollowMeTests(FeedFixture):
         self.assertFalse(Notification.objects.filter(type=Notification.Type.COME_FOLLOW_ME, user__status=User.Status.PENDING).exists())
         n = Notification.objects.filter(type=Notification.Type.COME_FOLLOW_ME).first()
         self.assertEqual(n.title, "Come, Follow Me: “I Have Loved You, Saith the Lord”")
-        self.assertTrue(n.body.startswith("Malachi 1–4 · "), n.body)
-
-    def test_schedule_matches_the_app(self):
-        """The server's copy of the lessons must match the app's (only checkable where the frontend is present)."""
-        import re
-        from pathlib import Path
-
-        from notifications.come_follow_me import WEEKS
-
-        ts = Path(__file__).resolve().parents[2] / "frontend/src/lib/comeFollowMe.ts"
-        if not ts.exists():
-            self.skipTest("frontend not present")
-        rows = re.findall(r'^  \[\d+, "([^"]*)", "([^"]*)", "((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)"\],?$', ts.read_text(encoding="utf-8"), re.M)
-        self.assertEqual([tuple(r) for r in rows], WEEKS)
+        self.assertTrue(n.body.startswith("Malachi · "), n.body)

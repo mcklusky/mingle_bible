@@ -5,6 +5,7 @@ from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
 from common.church_news import church_news
+from common.come_follow_me import come_follow_me
 from common.health import health
 
 from accounts import views as accounts
@@ -82,6 +83,7 @@ urlpatterns = [
     path("api/comments/<uuid:comment_id>/like/", CommentLikeView.as_view()),
     path("api/health/", health),
     path("api/church-news/", church_news),
+    path("api/come-follow-me/", come_follow_me),
     path("api/statuses/", StatusList.as_view()),
     path("api/reels/", ReelList.as_view()),
     path("api/reels/<uuid:pk>/", ReelDetail.as_view()),

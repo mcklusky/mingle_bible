@@ -2,7 +2,7 @@
 
 import { BookOpen, ExternalLink, MessageCircle, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { type CfmWeek, cfmWeek, HANDBOOK_URL, localDay, weekDates } from "@/lib/comeFollowMe";
 
@@ -31,7 +31,8 @@ function Lesson({ w }: { w: CfmWeek }) {
 
 /** This week's lesson, on the Learn page. */
 export function ComeFollowMeCard() {
-  const [w] = useState(() => (typeof window === "undefined" ? null : cfmWeek()));
+  const [w, setW] = useState<CfmWeek | null>(null);
+  useEffect(() => { void cfmWeek().then(setW); }, []);
   if (!w) return null;
   return (
     <section className="rounded-[var(--radius-card)] bg-navy p-4 text-white">
@@ -62,13 +63,14 @@ export function HandbookLink() {
  *  Closing it hides it until the next reminder. */
 export function ComeFollowMePopup() {
   const [w, setW] = useState<CfmWeek | null>(null);
+  const asked = useRef<string | null>(null); // the reminder already fetched for, so the minute timer doesn't refetch
 
   useEffect(() => {
     const check = () => {
       const due = slot();
-      if (document.hidden || !due || localStorage.getItem(SHOWN_KEY) === due) return;
-      const week = cfmWeek();
-      if (week) setW(week);
+      if (document.hidden || !due || localStorage.getItem(SHOWN_KEY) === due || asked.current === due) return;
+      asked.current = due;
+      void cfmWeek().then((week) => { if (week) setW(week); else asked.current = null; });
     };
     const t = setTimeout(check, 1500); // let the page settle first
     const every = setInterval(check, 60_000); // the app may be open when 8 am Sunday comes
