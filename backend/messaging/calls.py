@@ -124,7 +124,8 @@ class IncomingCall(APIView):
     and a group call that just started in one of my groups and I haven't joined (rings in the app too).
     latest_message: my newest unread message's id, so the app can play the message tone when a new one lands.
     latest_notification: the same for notifications (not message ones: those already have the message tone).
-    latest_request: the newest connection request waiting for me."""
+    latest_request: the newest connection request waiting for me.
+    latest_reel_activity: the newest like or comment someone else left on my reels."""
 
     permission_classes = PERMS
 
@@ -149,6 +150,7 @@ class IncomingCall(APIView):
         req = (Connection.objects.filter(addressee=request.user, status=Connection.Status.PENDING)
                .order_by("-created_at").values_list("id", flat=True).first())
         return Response({
+            "latest_reel_activity": latest_reel_activity(request.user),
             "latest_request": str(req) if req else None,
             "latest_message": str(latest) if latest else None,
             "latest_notification": str(note) if note else None,
@@ -156,6 +158,16 @@ class IncomingCall(APIView):
             "group_call": {"id": str(g.pk), "video": g.video, "group": {"id": str(g.group_id), "name": g.group.name},
                            "started_by": person(g.started_by, request)} if g else None,
         })
+
+
+def latest_reel_activity(user):
+    from community.models import ContentStatus, ReelComment, ReelLike
+
+    like = ReelLike.objects.filter(reel__author=user).exclude(user=user).order_by("-created_at").first()
+    comment = (ReelComment.objects.filter(reel__author=user, status=ContentStatus.VISIBLE).exclude(author=user)
+               .order_by("-created_at").first())
+    newest = max((x for x in (like, comment) if x), key=lambda x: x.created_at, default=None)
+    return f"{type(newest).__name__}:{newest.pk}" if newest else None
 
 
 def my_call(request, pk):

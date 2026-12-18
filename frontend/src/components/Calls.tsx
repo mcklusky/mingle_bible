@@ -145,6 +145,7 @@ const MESSAGE_TUNES = {
   ding: { label: "Ding", play: (ctx: AudioContext, t: number) => note(ctx, 988, t, 0.3, 0.6, 0.04) },
   chirp: { label: "Chirp", play: (ctx: AudioContext, t: number) => { note(ctx, 988, t, 0.25, 0.25); note(ctx, 1319, t + 0.12, 0.25, 0.35); } },
   pop: { label: "Pop", play: (ctx: AudioContext, t: number) => note(ctx, 587, t, 0.35, 0.15) },
+  sparkle: { label: "Sparkle", play: (ctx: AudioContext, t: number) => { [1047, 1319, 1568].forEach((hz, i) => note(ctx, hz, t + i * 0.08, 0.2, 0.3)); } },
   silent: { label: "Silent", play: () => {} },
 };
 export type MessageTone = keyof typeof MESSAGE_TUNES;
@@ -155,6 +156,8 @@ export const readNotifyTone = (): MessageTone => readChoice("mb.notifytone", MES
 export const saveNotifyTone = (r: MessageTone) => localStorage.setItem("mb.notifytone", r);
 export const readRequestTone = (): MessageTone => readChoice("mb.requesttone", MESSAGE_TUNES, "pop");
 export const saveRequestTone = (r: MessageTone) => localStorage.setItem("mb.requesttone", r);
+export const readReelTone = (): MessageTone => readChoice("mb.reeltone", MESSAGE_TUNES, "sparkle");
+export const saveReelTone = (r: MessageTone) => localStorage.setItem("mb.reeltone", r);
 export function playMessageTone(r: MessageTone = readMessageTone()) {
   if (r === "silent") return;
   let ctx: AudioContext;
@@ -287,6 +290,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   const lastMessage = useRef<string | null>(undefined);
   const lastNote = useRef<string | null>(undefined);
   const lastRequest = useRef<string | null>(undefined);
+  const lastReel = useRef<string | null>(undefined);
   const [phase, setPhase] = useState<Phase>();
   const [local, setLocal] = useState<MediaStream>();
   const [remote, setRemote] = useState<MediaStream>();
@@ -386,17 +390,20 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       if (document.hidden) return;
       try {
         const r = await api<{ call: CallInfo | null; group_call: GroupRing | null; latest_message: string | null;
-          latest_notification: string | null; latest_request: string | null }>("/api/calls/incoming/");
+          latest_notification: string | null; latest_request: string | null; latest_reel_activity: string | null }>("/api/calls/incoming/");
         // Something new since last time (not on the first check): one sound, and update the badges now.
         const isNew = (v: string | null, last: string | null | undefined) => !!v && last !== undefined && v !== last;
         const newMessage = isNew(r.latest_message, lastMessage.current);
         const newNote = isNew(r.latest_notification, lastNote.current);
         const newRequest = isNew(r.latest_request, lastRequest.current);
+        const newReel = isNew(r.latest_reel_activity, lastReel.current);
         lastMessage.current = r.latest_message;
         lastNote.current = r.latest_notification;
         lastRequest.current = r.latest_request;
+        lastReel.current = r.latest_reel_activity;
         if (newMessage) playMessageTone();
         else if (newRequest) playMessageTone(readRequestTone()); // its notification arrives too: one sound only
+        else if (newReel) playMessageTone(readReelTone()); // a comment's notification too
         else if (newNote && !r.call && !r.group_call) playMessageTone(readNotifyTone()); // calls ring instead
         if (newMessage || newNote || newRequest) window.dispatchEvent(new Event(REFRESH));
         if (r.call) { setCall(r.call); setPhase("incoming"); setGroupRing(undefined); return; }

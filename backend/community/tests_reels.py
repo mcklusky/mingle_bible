@@ -69,6 +69,21 @@ class ReelTests(FeedFixture):
         with mock.patch("community.reels.MAX_BYTES", 1000):
             self.assertEqual(self.upload(self.m_a1).status_code, 400)
 
+    def test_incoming_reports_newest_reel_like_or_comment(self):
+        rid = self.upload(self.m_a1).json()["id"]
+        with fake_ffmpeg():
+            reel_video.process_pending()
+        latest = lambda: self.client_for(self.m_a1).get("/api/calls/incoming/").json()["latest_reel_activity"]
+        self.assertIsNone(latest())
+        self.client_for(self.m_a1).put(f"/api/reels/{rid}/like/")  # my own like doesn't count
+        self.assertIsNone(latest())
+        self.client_for(self.m_a2).put(f"/api/reels/{rid}/like/")
+        liked = latest()
+        self.assertTrue(liked.startswith("ReelLike:"))
+        self.client_for(self.m_a2).post(f"/api/reels/{rid}/comments/", {"text": "Nice"}, format="json")
+        self.assertTrue(latest().startswith("ReelComment:"))
+        self.assertIsNone(self.client_for(self.m_a2).get("/api/calls/incoming/").json()["latest_reel_activity"])  # not their reel
+
     def test_like_delete_and_rules(self):
         rid = self.upload(self.m_a1).json()["id"]
         with fake_ffmpeg():
