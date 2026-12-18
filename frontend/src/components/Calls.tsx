@@ -70,9 +70,15 @@ const TUNES = {
 export type Ringtone = keyof typeof TUNES;
 export const RINGTONES = Object.entries(TUNES).map(([value, t]) => ({ value: value as Ringtone, label: t.label }));
 export const readRingtone = (): Ringtone => readChoice("mb.ringtone", TUNES, "bells");
-export const saveRingtone = (r: Ringtone) => localStorage.setItem("mb.ringtone", r);
+export const saveRingtone = (r: Ringtone) => saveSound("ringtone", r);
 export const readGroupRingtone = (): Ringtone => readChoice("mb.groupringtone", TUNES, "chime");
-export const saveGroupRingtone = (r: Ringtone) => localStorage.setItem("mb.groupringtone", r);
+export const saveGroupRingtone = (r: Ringtone) => saveSound("groupringtone", r);
+
+/** Keep a sound choice on this device and in the account, so it follows the member. */
+function saveSound(key: string, value: string) {
+  localStorage.setItem(`mb.${key}`, value);
+  api("/api/me/", { method: "PATCH", body: { sounds: { [key]: value } } }).catch(() => {});
+}
 
 function readChoice<K extends string>(key: string, table: Record<K, unknown>, fallback: K): K {
   const v = localStorage.getItem(key);
@@ -113,7 +119,7 @@ const RINGBACK_TUNES = {
 export type Ringback = keyof typeof RINGBACK_TUNES;
 export const RINGBACKS = Object.entries(RINGBACK_TUNES).map(([value, t]) => ({ value: value as Ringback, label: t.label }));
 export const readRingback = (): Ringback => readChoice("mb.ringback", RINGBACK_TUNES, "double");
-export const saveRingback = (r: Ringback) => localStorage.setItem("mb.ringback", r);
+export const saveRingback = (r: Ringback) => saveSound("ringback", r);
 
 export function previewRingback(r: Ringback) {
   let ctx: AudioContext;
@@ -151,17 +157,17 @@ const MESSAGE_TUNES = {
 export type MessageTone = keyof typeof MESSAGE_TUNES;
 export const MESSAGE_TONES = Object.entries(MESSAGE_TUNES).map(([value, t]) => ({ value: value as MessageTone, label: t.label }));
 export const readMessageTone = (): MessageTone => readChoice("mb.messagetone", MESSAGE_TUNES, "ding");
-export const saveMessageTone = (r: MessageTone) => localStorage.setItem("mb.messagetone", r);
+export const saveMessageTone = (r: MessageTone) => saveSound("messagetone", r);
 export const readNotifyTone = (): MessageTone => readChoice("mb.notifytone", MESSAGE_TUNES, "chirp");
-export const saveNotifyTone = (r: MessageTone) => localStorage.setItem("mb.notifytone", r);
+export const saveNotifyTone = (r: MessageTone) => saveSound("notifytone", r);
 export const readRequestTone = (): MessageTone => readChoice("mb.requesttone", MESSAGE_TUNES, "pop");
-export const saveRequestTone = (r: MessageTone) => localStorage.setItem("mb.requesttone", r);
+export const saveRequestTone = (r: MessageTone) => saveSound("requesttone", r);
 export const readReelTone = (): MessageTone => readChoice("mb.reeltone", MESSAGE_TUNES, "sparkle");
-export const saveReelTone = (r: MessageTone) => localStorage.setItem("mb.reeltone", r);
+export const saveReelTone = (r: MessageTone) => saveSound("reeltone", r);
 export const readStatusTone = (): MessageTone => readChoice("mb.statustone", MESSAGE_TUNES, "pop");
-export const saveStatusTone = (r: MessageTone) => localStorage.setItem("mb.statustone", r);
+export const saveStatusTone = (r: MessageTone) => saveSound("statustone", r);
 export const readPostTone = (): MessageTone => readChoice("mb.posttone", MESSAGE_TUNES, "ding");
-export const savePostTone = (r: MessageTone) => localStorage.setItem("mb.posttone", r);
+export const savePostTone = (r: MessageTone) => saveSound("posttone", r);
 export function playMessageTone(r: MessageTone = readMessageTone()) {
   if (r === "silent") return;
   let ctx: AudioContext;

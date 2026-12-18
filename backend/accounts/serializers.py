@@ -57,7 +57,7 @@ class MeSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             "id", "phone", "email", "first_name", "last_name", "display_name", "bio", "photo",
-            "interests", "calling", "gender", "privacy_show_phone", "celebrate_birthday", "sms_event_updates", "wants_to_learn_more", "language", "theme",
+            "interests", "calling", "gender", "privacy_show_phone", "celebrate_birthday", "sms_event_updates", "wants_to_learn_more", "language", "theme", "sounds",
             "membership_type", "ward", "stake", "home_gathering_place", "status", "suspended_until", "onboarded", "approval", "roles",
         ]
         # Email changes go through /api/me/email/ (two codes); real names through /api/me/name-change/ once approved.
@@ -75,6 +75,17 @@ class MeSerializer(serializers.ModelSerializer):
     def get_approval(self, user):
         a = user.approvals.order_by("-decided_at", "-pk").first()
         return {"decision": a.decision, "reason": a.reason, "decided_at": a.decided_at} if a else None
+
+    SOUND_KEYS = {"ringtone", "groupringtone", "ringback", "messagetone", "notifytone",
+                  "requesttone", "reeltone", "statustone", "posttone"}
+
+    def validate_sounds(self, value):
+        # Partial: the sent choices are merged into the saved ones.
+        if not isinstance(value, dict) or not all(
+            k in self.SOUND_KEYS and isinstance(v, str) and v.isalnum() and len(v) <= 16 for k, v in value.items()
+        ):
+            raise serializers.ValidationError("Unknown sound setting.")
+        return {**(self.instance.sounds if self.instance else {}), **value}
 
     def validate_display_name(self, value):
         if not value.strip():

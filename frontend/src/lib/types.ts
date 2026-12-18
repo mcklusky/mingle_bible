@@ -24,6 +24,7 @@ export type Me = {
   calling: string;
   gender: "" | "female" | "male";
   theme: "" | "light" | "dark" | "system";
+  sounds: Record<string, string>;
   ward: UUID | null;
   stake: UUID | null;
   home_gathering_place: UUID | null;

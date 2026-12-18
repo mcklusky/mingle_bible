@@ -101,6 +101,15 @@ class OnboardingTests(OrgFixture):
         self.assertEqual(self.c.patch("/api/me/", {"theme": "dark"}, format="json").json()["theme"], "dark")
         self.assertEqual(self.c.patch("/api/me/", {"theme": "purple"}, format="json").status_code, 400)
 
+    def test_sounds_saved_to_account_and_merged(self):
+        self.c.post("/api/onboarding/", self.payload(), format="json")
+        self.assertEqual(self.c.get("/api/me/").json()["sounds"], {})
+        self.c.patch("/api/me/", {"sounds": {"ringtone": "chime"}}, format="json")
+        r = self.c.patch("/api/me/", {"sounds": {"posttone": "pop"}}, format="json")
+        self.assertEqual(r.json()["sounds"], {"ringtone": "chime", "posttone": "pop"})
+        for bad in ({"hack": "x"}, {"ringtone": "<script>"}, ["ringtone"]):
+            self.assertEqual(self.c.patch("/api/me/", {"sounds": bad}, format="json").status_code, 400)
+
     def test_friends_have_no_calling(self):
         body = self.payload(membership_type="friend", ward=None, calling="bishop")
         r = self.c.post("/api/onboarding/", body, format="json")

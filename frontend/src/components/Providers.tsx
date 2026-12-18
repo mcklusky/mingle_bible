@@ -36,6 +36,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     localStorage.setItem(ME_CACHE, JSON.stringify(m));
     // The account's appearance follows the member to every device.
     if (m.theme && m.theme !== readTheme()) saveTheme(m.theme);
+    for (const [k, v] of Object.entries(m.sounds ?? {})) localStorage.setItem(`mb.${k}`, v);
   }, []);
 
   const signOut = useCallback(() => {

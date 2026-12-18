@@ -70,6 +70,7 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStamped):
     sms_event_updates = models.BooleanField(default=False, help_text="Receive event reminders and cancellation texts when push is unavailable")
     theme = models.CharField(max_length=6, choices=[("light", "Light"), ("dark", "Dark"), ("system", "Auto")], blank=True,
                              help_text="Appearance; empty = not chosen, each device keeps its own")
+    sounds = models.JSONField(default=dict, blank=True, help_text="Ringtone and alert sound choices, e.g. {\"ringtone\": \"bells\"}")
     language = models.CharField(max_length=3, choices=[("en", "English"), ("tw", "Twi"), ("gaa", "Ga")], default="en")
     last_seen_at = models.DateTimeField(null=True, blank=True)
     # Random, opaque check-in credential (see accounts/qr.py). Never shown in admin or logs.
