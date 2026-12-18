@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 
 import { Avatar } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
+import { REFRESH } from "@/lib/useBadges";
 
 type Person = { id: string; display_name: string; photo: string | null };
 type GroupRing = { id: string; video: boolean; group: { id: string; name: string }; started_by: Person };
@@ -139,6 +140,25 @@ function ring(choice: Ringtone = readRingtone()) {
   return () => { clearInterval(t); document.removeEventListener("pointerdown", wake); navigator.vibrate?.(0); void ctx?.close(); };
 }
 
+/** Short sounds for a new message while the app is open, chosen on the profile (saved on this device). */
+const MESSAGE_TUNES = {
+  ding: { label: "Ding", play: (ctx: AudioContext, t: number) => note(ctx, 988, t, 0.3, 0.6, 0.04) },
+  chirp: { label: "Chirp", play: (ctx: AudioContext, t: number) => { note(ctx, 988, t, 0.25, 0.25); note(ctx, 1319, t + 0.12, 0.25, 0.35); } },
+  pop: { label: "Pop", play: (ctx: AudioContext, t: number) => note(ctx, 587, t, 0.35, 0.15) },
+  silent: { label: "Silent", play: () => {} },
+};
+export type MessageTone = keyof typeof MESSAGE_TUNES;
+export const MESSAGE_TONES = Object.entries(MESSAGE_TUNES).map(([value, t]) => ({ value: value as MessageTone, label: t.label }));
+export const readMessageTone = (): MessageTone => readChoice("mb.messagetone", MESSAGE_TUNES, "ding");
+export const saveMessageTone = (r: MessageTone) => localStorage.setItem("mb.messagetone", r);
+export function playMessageTone(r: MessageTone = readMessageTone()) {
+  if (r === "silent") return;
+  let ctx: AudioContext;
+  try { ctx = new AudioContext(); } catch { return; }
+  MESSAGE_TUNES[r].play(ctx, ctx.currentTime + 0.05);
+  setTimeout(() => void ctx.close(), 1500);
+}
+
 /** The caller's ringback while it rings (their chosen sound). */
 export function ringback() {
   let ctx: AudioContext | undefined;
@@ -260,6 +280,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   const [call, setCall] = useState<CallInfo>();
   const [groupRing, setGroupRing] = useState<GroupRing>();
   const dismissed = useRef(new Set<string>());
+  const lastMessage = useRef<string | null>(undefined);
   const [phase, setPhase] = useState<Phase>();
   const [local, setLocal] = useState<MediaStream>();
   const [remote, setRemote] = useState<MediaStream>();
@@ -358,7 +379,13 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     const check = async () => {
       if (document.hidden) return;
       try {
-        const r = await api<{ call: CallInfo | null; group_call: GroupRing | null }>("/api/calls/incoming/");
+        const r = await api<{ call: CallInfo | null; group_call: GroupRing | null; latest_message: string | null }>("/api/calls/incoming/");
+        // A new unread message since last time (not on the first check): ding, and update the badges now.
+        if (r.latest_message && lastMessage.current !== undefined && r.latest_message !== lastMessage.current) {
+          playMessageTone();
+          window.dispatchEvent(new Event(REFRESH));
+        }
+        lastMessage.current = r.latest_message;
         if (r.call) { setCall(r.call); setPhase("incoming"); setGroupRing(undefined); return; }
         const g = r.group_call;
         setGroupRing(g && !dismissed.current.has(g.id) ? g : undefined);

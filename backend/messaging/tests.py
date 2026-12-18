@@ -290,6 +290,19 @@ class CallTests(MessagingFixture):
         n = Notification.objects.get(user=self.m_a2, title__startswith="Missed")
         self.assertTrue(n.sent_push and n.delivered_at)
 
+    def test_incoming_reports_newest_unread_message(self):
+        self.connect(self.m_a1, self.m_a2)
+        latest = lambda u: self.client_for(u).get("/api/calls/incoming/").json()["latest_message"]
+        self.assertIsNone(latest(self.m_a2))
+        self.send(self.m_a1, self.m_a2, "one")
+        first = latest(self.m_a2)
+        mid = self.send(self.m_a1, self.m_a2, "two").json()["id"]
+        self.assertEqual(latest(self.m_a2), mid)
+        self.assertNotEqual(first, mid)
+        self.assertIsNone(latest(self.m_a1))  # my own messages don't count
+        self.client_for(self.m_a2).get(f"/api/conversations/{self.m_a1.id}/")  # reading them clears it
+        self.assertIsNone(latest(self.m_a2))
+
     def test_ring_answer_hang_up(self):
         # Not connected: can't call.
         self.assertEqual(self.start(self.m_a1, self.m_a2).status_code, 400)
