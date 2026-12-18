@@ -36,19 +36,31 @@ function gathered(pc: RTCPeerConnection) {
 function ring() {
   let ctx: AudioContext | undefined;
   try { ctx = new AudioContext(); } catch { /* no audio */ }
-  const beep = () => {
-    navigator.vibrate?.([400, 200, 400]);
+  // Opened from a notification, the browser may start audio paused until the first tap.
+  const wake = () => void ctx?.resume();
+  document.addEventListener("pointerdown", wake, { once: true });
+  // A short bell-like tune (E5 G5 C6 G5, twice), repeated: soft attack, quick fade, like a marimba.
+  const TUNE = [659, 784, 1047, 784];
+  const play = () => {
+    navigator.vibrate?.([400, 200, 400, 200, 400]);
     if (!ctx) return;
-    for (const at of [0, 0.5]) {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.frequency.value = 480; g.gain.value = 0.15;
-      o.connect(g).connect(ctx.destination);
-      o.start(ctx.currentTime + at); o.stop(ctx.currentTime + at + 0.35);
-    }
+    wake();
+    TUNE.concat(TUNE).forEach((hz, i) => {
+      const at = ctx.currentTime + i * 0.17 + (i >= TUNE.length ? 0.25 : 0);
+      for (const [mult, vol] of [[1, 0.35], [4, 0.05]] as const) {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = hz * mult;
+        g.gain.setValueAtTime(0.0001, at);
+        g.gain.exponentialRampToValueAtTime(vol, at + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, at + 0.4);
+        o.connect(g).connect(ctx.destination);
+        o.start(at); o.stop(at + 0.42);
+      }
+    });
   };
-  beep();
-  const t = setInterval(beep, 2500);
-  return () => { clearInterval(t); navigator.vibrate?.(0); void ctx?.close(); };
+  play();
+  const t = setInterval(play, 3000);
+  return () => { clearInterval(t); document.removeEventListener("pointerdown", wake); navigator.vibrate?.(0); void ctx?.close(); };
 }
 
 /** Phones' browsers can't share their screen (they can watch one); computers can. */
