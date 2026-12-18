@@ -3,7 +3,7 @@
 import { CircleDot, Mic, MicOff, Phone, PhoneOff, ScreenShare, ScreenShareOff, Square, Video, VideoOff, Volume1, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { addVideoLane, canRecord, canShareScreen, recordCall, fitVideo, onRemoteTracks, openVideoLane, sendVideo, useSpeakerBoost } from "@/components/Calls";
+import { addVideoLane, canRecord, canShareScreen, recordCall, ringback, fitVideo, onRemoteTracks, openVideoLane, sendVideo, useSpeakerBoost } from "@/components/Calls";
 import { Avatar, Button, Notice } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 
@@ -163,6 +163,15 @@ export function GroupCall({ groupId, me }: { groupId: string; me: Person }) {
   useEffect(() => () => { if (mine.current) leaveRef.current(callIdRef.current); }, []);
 
   useSpeakerBoost(speaker, Object.values(streams));
+
+  // Ringback while you're alone in the call, until someone joins (at most 45 s, like a 1-to-1 call).
+  const alone = !!inCall && people.length <= 1;
+  useEffect(() => {
+    if (!alone) return;
+    const stop = ringback();
+    const t = setTimeout(stop, 45_000);
+    return () => { clearTimeout(t); stop(); };
+  }, [alone]);
 
   async function toggleRecording() {
     if (!inCall) return;

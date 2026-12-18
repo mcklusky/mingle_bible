@@ -64,7 +64,7 @@ function ring() {
 }
 
 /** What the caller hears while it rings: the familiar double ring (400 + 450 Hz, on 0.4 s, off 0.2 s, on 0.4 s, off 2 s). */
-function ringback() {
+export function ringback() {
   let ctx: AudioContext | undefined;
   try { ctx = new AudioContext(); } catch { return () => {}; }
   const play = () => {
@@ -84,7 +84,8 @@ function ringback() {
   };
   play();
   const t = setInterval(play, 3000);
-  return () => { clearInterval(t); void ctx?.close(); };
+  let done = false;
+  return () => { if (done) return; done = true; clearInterval(t); void ctx?.close(); };
 }
 
 /** Phones' browsers can't share their screen (they can watch one); computers can. */
