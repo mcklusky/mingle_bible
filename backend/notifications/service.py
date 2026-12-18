@@ -134,8 +134,12 @@ def send_sunday_cfm(now=None):
         users = list(User.objects.select_for_update().filter(status=User.Status.ACTIVE))
         if Notification.objects.filter(type=T.COME_FOLLOW_ME, created_at__date=local.date()).exists():
             return 0
-        return notify(users, T.COME_FOLLOW_ME, "Come, Follow Me this Sunday 📖",
-                      "Take a few minutes with this week's lesson before church.", "/learn")
+        from .come_follow_me import lesson_for
+
+        lesson = lesson_for(local.date())
+        title = f"Come, Follow Me: {lesson[0]}" if lesson else "Come, Follow Me this Sunday 📖"
+        body = f"{lesson[1]} · Take a few minutes with it before church." if lesson else "Take a few minutes with this week's lesson before church."
+        return notify(users, T.COME_FOLLOW_ME, title, body, "/learn")
 
 
 def send_due_reminders(now=None):

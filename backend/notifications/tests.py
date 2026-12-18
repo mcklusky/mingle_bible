@@ -216,3 +216,19 @@ class SundayComeFollowMeTests(FeedFixture):
         self.assertEqual(send_sunday_cfm(datetime(2026, 12, 20, 9, 0, tzinfo=accra)), 0)   # already sent
         self.assertEqual(send_sunday_cfm(datetime(2026, 12, 20, 12, 0, tzinfo=accra)), 0)  # past noon
         self.assertFalse(Notification.objects.filter(type=Notification.Type.COME_FOLLOW_ME, user__status=User.Status.PENDING).exists())
+        n = Notification.objects.filter(type=Notification.Type.COME_FOLLOW_ME).first()
+        self.assertEqual(n.title, "Come, Follow Me: “I Have Loved You, Saith the Lord”")
+        self.assertTrue(n.body.startswith("Malachi 1–4 · "), n.body)
+
+    def test_schedule_matches_the_app(self):
+        """The server's copy of the lessons must match the app's (only checkable where the frontend is present)."""
+        import re
+        from pathlib import Path
+
+        from notifications.come_follow_me import WEEKS
+
+        ts = Path(__file__).resolve().parents[2] / "frontend/src/lib/comeFollowMe.ts"
+        if not ts.exists():
+            self.skipTest("frontend not present")
+        rows = re.findall(r'^  \[\d+, "([^"]*)", "([^"]*)", "((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)"\],?$', ts.read_text(encoding="utf-8"), re.M)
+        self.assertEqual([tuple(r) for r in rows], WEEKS)
