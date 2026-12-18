@@ -12,6 +12,7 @@ import { Birthdays } from "@/components/Birthdays";
 import { ChurchNewsCard } from "@/components/ChurchNews";
 import { StatusBar } from "@/components/StatusBar";
 import { ShareApp } from "@/components/ShareApp";
+import { YsaResources } from "@/components/YsaResources";
 import { PathwayCard } from "@/components/Pathway";
 import { PeopleYouMayKnow } from "@/components/PeopleYouMayKnow";
 import { useAuth } from "@/components/Providers";
@@ -92,6 +93,7 @@ export default function HomePage() {
       <FeaturedEvents exclude={mine[0]?.id} className="lg:hidden" />
       {member && <PathwayCard />}
       <ChurchNewsCard />
+      <YsaResources compact />
       <ShareApp />
       {hasLeaderTools(me) && <LinkButton variant="secondary" href="/leader" full className="md:hidden"><ShieldCheck className="size-5" aria-hidden /> {t("leaderTools")}</LinkButton>}
 
