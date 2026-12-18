@@ -3,25 +3,41 @@
 import { Play } from "lucide-react";
 import { useState } from "react";
 
-import { previewRingtone, readRingtone, RINGTONES, saveRingtone, type Ringtone } from "@/components/Calls";
+import {
+  previewRingback, previewRingtone, readRingback, readRingtone, RINGBACKS, RINGTONES, saveRingback, saveRingtone,
+} from "@/components/Calls";
 import { Button, Field, inputClass } from "@/components/ui";
 
-/** Ringtone for incoming calls while the app is open, saved on this device only. */
-export function RingtonePicker() {
-  const [tone, setTone] = useState<Ringtone>(() => (typeof window === "undefined" ? "bells" : readRingtone()));
+function ToneSelect<K extends string>({ label, hint, options, read, save, preview, fallback }: {
+  label: string; hint: string; options: { value: K; label: string }[]; fallback: K;
+  read: () => K; save: (k: K) => void; preview: (k: K) => void;
+}) {
+  const [tone, setTone] = useState<K>(() => (typeof window === "undefined" ? fallback : read()));
   return (
-    <Field label="Call ringtone" hint="Plays when someone calls you while Mingle Bible is open.">
+    <Field label={label} hint={hint}>
       {(id, desc) => (
         <div className="flex gap-2">
           <select id={id} aria-describedby={desc} className={inputClass} value={tone}
-            onChange={(e) => { const r = e.target.value as Ringtone; setTone(r); saveRingtone(r); previewRingtone(r); }}>
-            {RINGTONES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+            onChange={(e) => { const k = e.target.value as K; setTone(k); save(k); preview(k); }}>
+            {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
-          <Button variant="ghost" onClick={() => previewRingtone(tone)} aria-label={`Play ${RINGTONES.find((r) => r.value === tone)?.label}`}>
+          <Button variant="ghost" onClick={() => preview(tone)} aria-label={`Play ${options.find((o) => o.value === tone)?.label}`}>
             <Play className="size-4" aria-hidden /> Play
           </Button>
         </div>
       )}
     </Field>
+  );
+}
+
+/** Call sounds, saved on this device only. */
+export function RingtonePicker() {
+  return (
+    <div className="space-y-5">
+      <ToneSelect label="Call ringtone" hint="Plays when someone calls you while Mingle Bible is open." options={RINGTONES}
+        fallback="bells" read={readRingtone} save={saveRingtone} preview={previewRingtone} />
+      <ToneSelect label="Calling sound" hint="What you hear while the other phone rings." options={RINGBACKS}
+        fallback="double" read={readRingback} save={saveRingback} preview={previewRingback} />
+    </div>
   );
 }

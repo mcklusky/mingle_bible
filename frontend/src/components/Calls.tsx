@@ -66,12 +66,13 @@ const TUNES = {
 };
 export type Ringtone = keyof typeof TUNES;
 export const RINGTONES = Object.entries(TUNES).map(([value, t]) => ({ value: value as Ringtone, label: t.label }));
-const RINGTONE_KEY = "mb.ringtone";
-export function readRingtone(): Ringtone {
-  const v = localStorage.getItem(RINGTONE_KEY);
-  return v && v in TUNES ? (v as Ringtone) : "bells";
+export const readRingtone = (): Ringtone => readChoice("mb.ringtone", TUNES, "bells");
+export const saveRingtone = (r: Ringtone) => localStorage.setItem("mb.ringtone", r);
+
+function readChoice<K extends string>(key: string, table: Record<K, unknown>, fallback: K): K {
+  const v = localStorage.getItem(key);
+  return v && v in table ? (v as K) : fallback;
 }
-export const saveRingtone = (r: Ringtone) => localStorage.setItem(RINGTONE_KEY, r);
 
 /** Play one round of a ringtone, for the picker's preview button. */
 export function previewRingtone(r: Ringtone) {
@@ -79,6 +80,40 @@ export function previewRingtone(r: Ringtone) {
   let ctx: AudioContext;
   try { ctx = new AudioContext(); } catch { return; }
   TUNES[r].play(ctx, ctx.currentTime + 0.05);
+  setTimeout(() => void ctx.close(), 2500);
+}
+
+/** A steady tone (no fade), like a phone network's ringback. */
+function steady(ctx: AudioContext, hzs: number[], at: number, len: number, vol: number) {
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.linearRampToValueAtTime(vol, at + 0.02);
+  g.gain.setValueAtTime(vol, at + len - 0.02);
+  g.gain.linearRampToValueAtTime(0.0001, at + len);
+  g.connect(ctx.destination);
+  for (const hz of hzs) {
+    const o = ctx.createOscillator();
+    o.frequency.value = hz;
+    o.connect(g); o.start(at); o.stop(at + len + 0.02);
+  }
+}
+
+/** What callers hear while it rings, chosen on their profile (saved on this device). One round every 3 s. */
+const RINGBACK_TUNES = {
+  double: { label: "Double ring", play: (ctx: AudioContext, t: number) => { for (const at of [0, 0.6]) steady(ctx, [400, 450], t + at, 0.4, 0.08); } },
+  long: { label: "Long ring", play: (ctx: AudioContext, t: number) => steady(ctx, [425], t, 1, 0.08) },
+  beeps: { label: "Soft beeps", play: (ctx: AudioContext, t: number) => { for (const at of [0, 0.5]) note(ctx, 880, t + at, 0.1, 0.3); } },
+  silent: { label: "Silent", play: () => {} },
+};
+export type Ringback = keyof typeof RINGBACK_TUNES;
+export const RINGBACKS = Object.entries(RINGBACK_TUNES).map(([value, t]) => ({ value: value as Ringback, label: t.label }));
+export const readRingback = (): Ringback => readChoice("mb.ringback", RINGBACK_TUNES, "double");
+export const saveRingback = (r: Ringback) => localStorage.setItem("mb.ringback", r);
+
+export function previewRingback(r: Ringback) {
+  let ctx: AudioContext;
+  try { ctx = new AudioContext(); } catch { return; }
+  RINGBACK_TUNES[r].play(ctx, ctx.currentTime + 0.05);
   setTimeout(() => void ctx.close(), 2500);
 }
 
@@ -100,25 +135,12 @@ function ring() {
   return () => { clearInterval(t); document.removeEventListener("pointerdown", wake); navigator.vibrate?.(0); void ctx?.close(); };
 }
 
-/** What the caller hears while it rings: the familiar double ring (400 + 450 Hz, on 0.4 s, off 0.2 s, on 0.4 s, off 2 s). */
+/** The caller's ringback while it rings (their chosen sound). */
 export function ringback() {
   let ctx: AudioContext | undefined;
   try { ctx = new AudioContext(); } catch { return () => {}; }
-  const play = () => {
-    for (const at of [0, 0.6]) {
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, ctx.currentTime + at);
-      g.gain.linearRampToValueAtTime(0.08, ctx.currentTime + at + 0.02);
-      g.gain.setValueAtTime(0.08, ctx.currentTime + at + 0.38);
-      g.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + at + 0.4);
-      g.connect(ctx.destination);
-      for (const hz of [400, 450]) {
-        const o = ctx.createOscillator();
-        o.frequency.value = hz;
-        o.connect(g); o.start(ctx.currentTime + at); o.stop(ctx.currentTime + at + 0.42);
-      }
-    }
-  };
+  const tune = RINGBACK_TUNES[readRingback()];
+  const play = () => tune.play(ctx, ctx.currentTime);
   play();
   const t = setInterval(play, 3000);
   let done = false;
