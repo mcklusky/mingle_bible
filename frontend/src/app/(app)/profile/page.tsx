@@ -124,7 +124,15 @@ export default function ProfilePage() {
       )}
     </Field>
   );
-  const toggle = (name: "privacy_show_phone" | "celebrate_birthday" | "sms_event_updates") => (v: boolean) => edit({ [name]: v });
+  // Switches save on their own; other unsaved edits in the form are kept.
+  const toggle = (name: "privacy_show_phone" | "celebrate_birthday" | "sms_event_updates") => (v: boolean) => {
+    setForm((f) => ({ ...f, [name]: v }));
+    setErrors((e) => ({ ...e, switches: "" }));
+    api<Me>("/api/me/", { method: "PATCH", body: { [name]: v } }).then(setMe, () => {
+      setForm((f) => ({ ...f, [name]: !v }));
+      setErrors((e) => ({ ...e, switches: "Couldn't save that change. Try again." }));
+    });
+  };
 
   return (
     <div className="mx-auto max-w-5xl pb-24">
@@ -213,6 +221,7 @@ export default function ProfilePage() {
             <SwitchRow label="Show my phone to event organisers" checked={form.privacy_show_phone} onChange={toggle("privacy_show_phone")} />
             <SwitchRow label="Celebrate my birthday" hint="Your gathering place sees the day, never the year or your age." checked={form.celebrate_birthday} onChange={toggle("celebrate_birthday")} />
             <SwitchRow label="Event texts as a backup" hint="Reminders and cancellations by SMS if push notifications don't reach you." checked={form.sms_event_updates} onChange={toggle("sms_event_updates")} />
+            {errors.switches && <p role="alert" className="px-4 py-2 text-sm text-red-700">{errors.switches}</p>}
             {me.status === "active" && <BuddyToggle />}
           </Section>
 
