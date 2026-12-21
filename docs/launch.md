@@ -25,7 +25,7 @@ The pilot runbook ([pilot.md](pilot.md)) covers setting up the server. This page
 | Decide | HSTS for subdomains | Turn on `SECURE_HSTS_INCLUDE_SUBDOMAINS` (and preload) only if every subdomain of the domain is HTTPS. |
 | Decide | Offline sign-in state | The short-lived access token is still kept in localStorage so the QR code works offline. Keep it, or remove it and accept that QR needs a connection. |
 | Check | Caddyfile | Run `docker compose up` once on the server and confirm the site loads over HTTPS with the new headers (the file couldn't be validated on the dev machine). |
-| Check | Slow phones | Try the app on a low-end Android phone on 3G (Chrome DevTools "Slow 3G" is a fair stand-in). Sign-in, the feed, My QR offline and the event page should all be usable. |
+| Done | Slow phones | Checked on 2026-12-21 against a local production build with Chrome's Slow 3G preset (400 kbps, 2 s latency), first visit, empty cache. The login form shows at 4.9 s and responds at about 10 s; a number typed before then is now kept. After sign-in, home appears in 4.4 s. Learn takes 2.5 s, a class 8.2 s (6 s cached), an assignment 4.4 s and the class calendar 2.4 s, each page 7–15 KB. My QR works offline. Still worth one try on a real low-end Android phone. |
 
 ## Known limits
 

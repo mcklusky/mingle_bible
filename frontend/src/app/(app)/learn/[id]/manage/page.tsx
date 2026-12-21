@@ -549,10 +549,14 @@ function AssignmentEditor({ courseId, assignment, lessons, onDone }: { courseId:
           <p className="text-sm text-slate">What you grade on. Learners see it before they hand in, and you score each row.</p>
           {rubric.map((r, i) => (
             <div key={i} className="flex items-center gap-2">
-              <input aria-label={`Rubric row ${i + 1}`} required maxLength={200} className={inputClass} value={r.criterion} placeholder="e.g. Uses scriptures to support the answer"
-                onChange={(e) => setRow(i, { criterion: e.target.value })} />
-              <input aria-label={`Points for row ${i + 1}`} type="number" required min={1} max={1000} className={`${inputClass} w-24 shrink-0`} value={r.points}
-                onChange={(e) => setRow(i, { points: Number(e.target.value) })} />
+              <div className="min-w-0 flex-1">
+                <input aria-label={`Rubric row ${i + 1}`} required maxLength={200} className={inputClass} value={r.criterion} placeholder="e.g. Uses scriptures"
+                  onChange={(e) => setRow(i, { criterion: e.target.value })} />
+              </div>
+              <div className="w-20 shrink-0">
+                <input aria-label={`Points for row ${i + 1}`} type="number" required min={1} max={1000} inputMode="numeric" className={inputClass} value={r.points}
+                  onChange={(e) => setRow(i, { points: Number(e.target.value) })} />
+              </div>
               <button type="button" aria-label={`Remove rubric row ${i + 1}`} className="grid size-11 shrink-0 place-items-center text-slate" onClick={() => setRubric(rubric.filter((_, j) => j !== i))}>
                 <Trash2 className="size-4" aria-hidden />
               </button>
@@ -650,8 +654,8 @@ function GradeForm({ assignment, sub, onSaved }: { assignment: Assignment; sub: 
             <div key={i} className="flex items-center justify-between gap-3">
               <label htmlFor={`rs-${sub.id}-${i}`} className="text-sm">{r.criterion}</label>
               <span className="flex shrink-0 items-center gap-1 text-sm text-slate">
-                <input id={`rs-${sub.id}-${i}`} type="number" required min={0} max={r.points} inputMode="numeric" className={`${inputClass} w-20`}
-                  value={rows[i]} onChange={(e) => setRows(rows.map((x, j) => (j === i ? e.target.value : x)))} />
+                <span className="block w-20"><input id={`rs-${sub.id}-${i}`} type="number" required min={0} max={r.points} inputMode="numeric" className={inputClass}
+                  value={rows[i]} onChange={(e) => setRows(rows.map((x, j) => (j === i ? e.target.value : x)))} /></span>
                 / {r.points}
               </span>
             </div>
@@ -662,7 +666,7 @@ function GradeForm({ assignment, sub, onSaved }: { assignment: Assignment; sub: 
       <div className="flex flex-wrap items-end gap-2">
         {!hasRubric && (
           <Field label={`Score out of ${assignment.points}`}>
-            {(id) => <input id={id} type="number" required min={0} max={assignment.points} inputMode="numeric" className={`${inputClass} w-28`} value={score} onChange={(e) => setScore(e.target.value)} />}
+            {(id) => <div className="w-28"><input id={id} type="number" required min={0} max={assignment.points} inputMode="numeric" className={inputClass} value={score} onChange={(e) => setScore(e.target.value)} /></div>}
           </Field>
         )}
         <div className="min-w-48 flex-1">

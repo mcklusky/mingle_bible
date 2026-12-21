@@ -16,6 +16,9 @@ export default function LoginPage() {
   const { me, ready, signIn } = useAuth();
   const router = useRouter();
   const [phone, setPhone] = useState("");
+  const phoneInput = useRef<HTMLInputElement>(null);
+  // On slow connections people type before the page's script arrives; keep what they typed.
+  useEffect(() => { if (phoneInput.current?.value) setPhone(phoneInput.current.value); }, []);
   // Pilot: codes go by email until SMS is live. The API asks for an email only when it needs one.
   const [email, setEmail] = useState("");
   const [askEmail, setAskEmail] = useState(false);
@@ -141,7 +144,7 @@ export default function LoginPage() {
                 {(id, desc) => (
                   <IconInput icon={<Phone />}>
                   <input
-                    id={id} aria-describedby={desc} aria-invalid={!!error}
+                    ref={phoneInput} id={id} aria-describedby={desc} aria-invalid={!!error}
                     className={`${inputClass} pl-11`} type="tel" inputMode="tel" autoComplete="tel"
                     placeholder="024 123 4567" value={phone} onChange={(e) => { setPhone(e.target.value); setAskEmail(false); if (!signUp) setEmail(""); }} required
                   />
