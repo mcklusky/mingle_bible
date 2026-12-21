@@ -8,6 +8,7 @@ from moderation.models import audit
 from org.models import GatheringPlace, Stake, Ward
 
 from . import otp
+from .activation import activate_by_email
 from .models import Interest, MemberApproval, MemberConversion, NameChange, User, WardChange
 
 
@@ -201,10 +202,12 @@ class OnboardingSerializer(serializers.Serializer):
         user.first_name = d["first_name"].strip()
         user.last_name = d.get("last_name", "").strip()
         user.display_name = d.get("display_name", "").strip() or user.first_name
-        # Members wait for leader approval; friends get limited access right away (02-MVP 2.1).
+        # Friends get limited access right away (02-MVP 2.1). Members are active once their email is
+        # confirmed; until then they wait as pending (a leader can still approve them).
         user.status = User.Status.PENDING if user.membership_type == User.Membership.MEMBER else User.Status.LIMITED
         user.save()
         user.interests.set(d.get("interests", []))
+        activate_by_email(user)
         return user
 
 

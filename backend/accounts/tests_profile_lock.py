@@ -6,9 +6,10 @@ from django.core import mail
 from django.test import override_settings
 from django.utils import timezone
 
-from accounts.models import NameChange, User
+from accounts.models import MemberApproval, NameChange, User
 from events.tests import EventFixture
 from moderation.models import AuditLog
+from notifications.models import Notification
 
 NEW = "new@example.com"
 
@@ -127,3 +128,35 @@ class NameLockTests(EventFixture):
         self.client_for(self.m_a1).patch("/api/me/", {"date_of_birth": "1990-01-01"}, format="json")
         self.m_a1.refresh_from_db()
         self.assertEqual(self.m_a1.date_of_birth, date(2000, 1, 1))
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class EmailActivationTests(EventFixture):
+    """Members are activated by confirming their email, not by a leader."""
+
+    def setUp(self):
+        super().setUp()
+        self.m_a1.status, self.m_a1.email = User.Status.PENDING, None
+        self.m_a1.save()
+        self.c = self.client_for(self.m_a1)
+
+    def confirm(self, email="ama@example.com"):
+        self.c.post("/api/me/email/", {"email": email}, format="json")
+        code = re.search(r"\d{6}", mail.outbox[-1].body).group()
+        return self.c.post("/api/me/email/", {"email": email, "code": code}, format="json")
+
+    def test_confirming_email_activates_member(self):
+        r = self.confirm()
+        self.assertEqual((r.status_code, r.json()["status"]), (200, "active"))
+        self.assertTrue(self.m_a1.approvals.filter(decision="approved", reviewer=None).exists())
+        self.assertTrue(Notification.objects.filter(user=self.m_a1, type="member_approved").exists())
+
+    def test_rejected_member_still_needs_a_leader(self):
+        MemberApproval.objects.create(user=self.m_a1, decision="rejected", reason="Not known in the ward")
+        self.assertEqual(self.confirm().json()["status"], "pending")
+
+    def test_friends_and_active_members_unchanged(self):
+        self.m_a1.membership_type = User.Membership.FRIEND
+        self.m_a1.status, self.m_a1.ward = User.Status.LIMITED, None
+        self.m_a1.save()
+        self.assertEqual(self.confirm().json()["status"], "limited")

@@ -21,6 +21,7 @@ from moderation.models import audit
 from notifications import triggers
 
 from . import callings, google, otp, qr
+from .activation import activate_by_email
 from .deletion import delete_account
 from .export import export_data
 from .models import Interest, MemberApproval, MemberConversion, NameChange, User, WardChange
@@ -265,7 +266,10 @@ class MeEmailView(APIView):
                 return Response({"email": ["This email is already used by another account."]}, status=status.HTTP_400_BAD_REQUEST)
             locked.email = email
             locked.save(update_fields=["email", "updated_at"])
+            activated = activate_by_email(locked)
         audit(request, "email_changed", locked, old=otp.mask_email(old) if old else "", new=otp.mask_email(email))
+        if activated:
+            audit(request, "member_activated_by_email", locked)
         return Response(MeSerializer(locked, context={"request": request}).data)
 
 

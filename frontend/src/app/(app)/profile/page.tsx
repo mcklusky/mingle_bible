@@ -5,7 +5,7 @@ import {
   ArrowRightLeft, BadgeCheck, Mail, MessageSquareText, Pencil, Phone, ShieldAlert, ShieldCheck, SlidersHorizontal, Stamp, Trash2, TreePine, UserPen, UserRound, Volume2,
 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { CallingSelect } from "@/components/CallingSelect";
@@ -599,7 +599,8 @@ function LockedRow({ label, value, hint }: { label: string; value: string; hint:
 }
 
 function ChangeEmail({ current, onChanged }: { current: string | null; onChanged: (me: Me) => void }) {
-  const [open, setOpen] = useState(false);
+  // "?add=email" comes from Home's "Confirm my email" (that activates new members).
+  const [open, setOpen] = useState(useSearchParams().get("add") === "email" && !current);
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState<{ sent_to: string; old_sent_to: string | null } | null>(null);
   const [code, setCode] = useState("");
@@ -646,7 +647,7 @@ function ChangeEmail({ current, onChanged }: { current: string | null; onChanged
   return (
     <ActionRow icon={Mail} title={current ? "Change email" : "Add an email"} open={open}
       description={current ? "We'll send codes to the new and current address." : "For sign-in codes and receipts."}
-      status={done ? "Email changed." : undefined} onToggle={() => (open ? reset() : (setOpen(true), setDone(false)))}>
+      status={done ? "Email confirmed." : undefined} onToggle={() => (open ? reset() : (setOpen(true), setDone(false)))}>
       <form onSubmit={submit} className="space-y-3">
         <Field label="New email" error={errors.email}>
           {(id, desc) => (

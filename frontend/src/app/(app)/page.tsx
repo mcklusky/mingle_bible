@@ -64,7 +64,15 @@ export default function HomePage() {
       <GenderNudge />
 
       {me.status === "pending" && (!me.approval || me.approval.decision === "applied") && (
-        <Notice>Your membership is waiting for a leader to approve it. Meanwhile you can browse public events and read the feed.</Notice>
+        me.email ? (
+          // Reapplied after a leader's rejection: that review stays with the leader.
+          <Notice>Your membership is waiting for a leader to approve it. Meanwhile you can browse public events and read the feed.</Notice>
+        ) : (
+          <section className="space-y-2">
+            <Notice>Confirm your email to activate your account. It takes a minute: we send you a 6-digit code.</Notice>
+            <LinkButton href="/profile?add=email">Confirm my email</LinkButton>
+          </section>
+        )
       )}
       {me.approval?.decision === "rejected" && (
         <section className="space-y-2">

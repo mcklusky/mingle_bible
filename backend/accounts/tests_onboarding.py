@@ -66,6 +66,12 @@ class OnboardingTests(OrgFixture):
         self.assertFalse(is_adult(date(2008, 12, 8), date(2026, 12, 7)))
         self.assertTrue(is_adult(date(2008, 2, 29), date(2026, 3, 1)))
 
+    def test_member_with_confirmed_email_is_active_at_once(self):
+        self.user.email = "ama@example.com"  # set only by verified sign-in or the two-code email change
+        self.user.save()
+        r = self.c.post("/api/onboarding/", self.payload(), format="json")
+        self.assertEqual(r.json()["status"], "active")
+
     def test_member_goes_pending(self):
         r = self.c.post("/api/onboarding/", self.payload(), format="json")
         self.assertEqual(r.status_code, 200, r.content)
