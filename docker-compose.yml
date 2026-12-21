@@ -97,8 +97,8 @@ services:
     volumes:
       - ./backups:/backups:ro
       - media:/media:ro
-    # Every 6 h: copy DB dumps (never deletes remote ones) and mirror uploaded media. Idles until a bucket is set.
-    entrypoint: ["sh", "-c", "while true; do if [ -n \"$$BUCKET\" ]; then aws s3 sync /backups s3://$$BUCKET/db/ --only-show-errors && aws s3 sync /media s3://$$BUCKET/media/ --only-show-errors && echo \"offsite ok $$(date)\"; else echo 'offsite: BACKUP_S3_BUCKET not set'; fi; sleep 21600; done"]
+    # Every 6 h: copy DB dumps (the bucket's 90-day lifecycle rule expires them) and mirror media (--delete so deleted photos leave S3 too). Idles until a bucket is set.
+    entrypoint: ["sh", "-c", "while true; do if [ -n \"$$BUCKET\" ]; then aws s3 sync /backups s3://$$BUCKET/db/ --only-show-errors && aws s3 sync /media s3://$$BUCKET/media/ --delete --only-show-errors && echo \"offsite ok $$(date)\"; else echo 'offsite: BACKUP_S3_BUCKET not set'; fi; sleep 21600; done"]
 
 volumes:
   pgdata:
