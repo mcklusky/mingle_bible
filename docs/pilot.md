@@ -11,10 +11,12 @@ docker compose up -d --build
 docker compose exec api python manage.py createsuperuser   # phone in E.164
 ```
 
-Caddy gets the HTTPS certificate on its own. Services: `db` (Postgres 16), `redis` (shared request-throttle cache), `api` (Django + gunicorn, runs migrations on start), `worker` (`notify_tick` every minute), `frontend` (Next.js), `caddy` (HTTPS, static and media files), `backup` (daily `pg_dump` into `./backups`, keeps 14).
+Caddy gets the HTTPS certificate on its own. Services: `db` (Postgres 16), `redis` (shared request-throttle cache), `api` (Django + gunicorn, runs migrations on start), `worker` (`notify_tick` every minute), `frontend` (Next.js), `caddy` (HTTPS, static and media files), `backup` (daily `pg_dump` into `./backups`, keeps 14), `offsite` (every 6 hours copies `./backups` and uploaded media to S3; idles until a bucket is set).
 
 Update: `git pull && docker compose up -d --build`.
 Restore a backup: `gunzip -c backups/db-YYYY-MM-DD.sql.gz | docker compose exec -T db psql -U $POSTGRES_USER $POSTGRES_DB` (into an empty database).
+
+Off-site copies: create a private S3 bucket (Block Public Access on), and an IAM user whose only policy allows `s3:ListBucket` on the bucket and `s3:GetObject`/`s3:PutObject` on `bucket/*`. Put `BACKUP_S3_BUCKET`, `BACKUP_AWS_REGION`, `BACKUP_AWS_ACCESS_KEY_ID` and `BACKUP_AWS_SECRET_ACCESS_KEY` in `.env`, run `docker compose up -d offsite`, and check `docker compose logs offsite` says `offsite ok`. Dumps are never deleted from the bucket; add an S3 lifecycle rule (e.g. expire `db/` after 90 days) to cap cost. Restore from S3: `docker compose run --rm -v ./restore:/restore --entrypoint aws offsite s3 cp s3://BUCKET/db/db-YYYY-MM-DD.sql.gz /restore/`, then run the restore command above on `restore/db-YYYY-MM-DD.sql.gz`.
 
 The Django admin home (`/admin/`) summarizes pending members, ward changes, friend-to-member requests, open reports, pilot feedback and upcoming published events. Request records are read-only there; scoped leaders process membership requests in the app. Admin account and role changes are audited; hard deletion of accounts is disabled so staff use the account anonymization workflow instead.
 
@@ -30,7 +32,7 @@ Monitoring: point an uptime monitor (e.g. a free one) at `https://DOMAIN/api/hea
 - To switch login codes or SMS fallbacks to mNotify, configure `MNOTIFY_API_KEY`, an approved `MNOTIFY_SMS_SENDER`, and `OTP_CHANNEL=sms` as described in [SMS setup](api/sms.md). Test with a small, authorized recipient list before changing the pilot channel.
 - Run `docker compose exec api python manage.py load_ghana_units` to load all 46 Ghana stakes and districts (safe to run again). Then in `/admin/` → Org → Stakes, open each stake that is joining and type its wards and branches; add the gathering place and tick the stakes it serves; give leaders their roles (gathering place admin, stake leader, moderator). A stake only appears in sign-up once it has a ward and a gathering place.
 - Leaders create the first 3 real events.
-- Copy `./backups` off the server (S3 or similar) and test a restore once.
+- Set the off-site bucket (see above) and test a restore from S3 once.
 - Terms and privacy pages are drafts: get them reviewed before public launch.
 
 ## 3. Tester script (10–15 YSA, 1–2 weeks)

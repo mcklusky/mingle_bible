@@ -81,10 +81,24 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD}
       PGDATABASE: ${POSTGRES_DB}
     volumes: [./backups:/backups]
-    # Daily dump, keeps the newest 14. shortcut: backups stay on this server; copy ./backups off-site (S3) before launch.
+    # Daily dump, keeps the newest 14 here; offsite copies them to S3.
     command: ["sh", "-c", "while true; do pg_dump | gzip > /backups/db-$$(date +%F).sql.gz && ls -1t /backups/db-*.sql.gz | tail -n +15 | xargs -r rm --; sleep 86400; done"]
     depends_on:
       db: {condition: service_healthy}
+
+  offsite:
+    image: amazon/aws-cli:2.22.35
+    restart: unless-stopped
+    environment:
+      AWS_ACCESS_KEY_ID: ${BACKUP_AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_AWS_SECRET_ACCESS_KEY:-}
+      AWS_DEFAULT_REGION: ${BACKUP_AWS_REGION:-us-east-1}
+      BUCKET: ${BACKUP_S3_BUCKET:-}
+    volumes:
+      - ./backups:/backups:ro
+      - media:/media:ro
+    # Every 6 h: copy DB dumps (never deletes remote ones) and mirror uploaded media. Idles until a bucket is set.
+    entrypoint: ["sh", "-c", "while true; do if [ -n \"$$BUCKET\" ]; then aws s3 sync /backups s3://$$BUCKET/db/ --only-show-errors && aws s3 sync /media s3://$$BUCKET/media/ --only-show-errors && echo \"offsite ok $$(date)\"; else echo 'offsite: BACKUP_S3_BUCKET not set'; fi; sleep 21600; done"]
 
 volumes:
   pgdata:

@@ -17,7 +17,7 @@ The pilot runbook ([pilot.md](pilot.md)) covers setting up the server. This page
 |---|---|---|
 | **Owner** | Register with Ghana's Data Protection Commission | Required before processing members' personal data at scale. |
 | **Owner** | Get the Terms and Privacy pages reviewed | They are drafts. The privacy page must mention the optional birthday sharing (decision 052) and the event photo albums (053). |
-| **Owner** | Off-site backups | Copy `./backups` to S3 or similar every day, and **restore one once** to prove it works. |
+| **Owner** | Off-site backups | The `offsite` service copies dumps and media to S3 every 6 hours once a bucket and key are in `.env` (see `pilot.md`). **Restore one once** to prove it works. |
 | **Owner** | Real organisation data | Stakes and districts are loaded (`load_ghana_units`, decision 055). Leaders still need to add each stake's wards and branches and its gathering place in `/admin/`, and assign leader roles. Delete the demo users and the test chat messages. |
 | **Owner** | Login codes | Brevo (email) is set up for the pilot. For SMS logins, an approved mNotify sender ID is needed (see `api/sms.md`). |
 | **Owner** | Web push | Generate VAPID keys, put them in `.env` and `./secrets/`, and test a notification on Android Chrome and iPhone (installed to the home screen). |
