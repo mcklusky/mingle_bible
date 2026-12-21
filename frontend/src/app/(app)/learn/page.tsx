@@ -1,6 +1,6 @@
 "use client";
 
-import { Award, BookOpen, CalendarClock, ClipboardList, Plus } from "lucide-react";
+import { Award, BookOpen, CalendarClock, CalendarDays, ClipboardList, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -44,6 +44,9 @@ export default function LearnPage() {
       <ChurchBookLinks />
       <YsaResources />
 
+      <Link href="/learn/calendar" className="flex min-h-11 items-center justify-between rounded-[var(--radius-card)] bg-surface px-4 py-3 font-semibold ring-1 ring-line hover:ring-slate/40">
+        <span className="flex items-center gap-2"><CalendarDays className="size-5 text-orange-deep" aria-hidden /> Class calendar</span> <span aria-hidden>→</span>
+      </Link>
       {!!(todo.data?.due.length || todo.data?.to_grade.length) && (
         <Card className="space-y-2">
           <h2 className="flex items-center gap-2 font-display font-bold"><ClipboardList className="size-5 text-orange-deep" aria-hidden /> To do</h2>

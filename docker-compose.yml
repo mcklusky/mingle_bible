@@ -29,6 +29,7 @@ services:
       POSTGRES_HOST: db
     volumes:
       - media:/app/media
+      - private:/app/private
       - static:/app/staticfiles
       - ./secrets:/secrets:ro
     depends_on:
@@ -97,11 +98,13 @@ services:
     volumes:
       - ./backups:/backups:ro
       - media:/media:ro
+      - private:/private:ro
     # Every 6 h: copy DB dumps (the bucket's 90-day lifecycle rule expires them) and mirror media (--delete so deleted photos leave S3 too). Idles until a bucket is set.
-    entrypoint: ["sh", "-c", "while true; do if [ -n \"$$BUCKET\" ]; then aws s3 sync /backups s3://$$BUCKET/db/ --only-show-errors && aws s3 sync /media s3://$$BUCKET/media/ --delete --only-show-errors && echo \"offsite ok $$(date)\"; else echo 'offsite: BACKUP_S3_BUCKET not set'; fi; sleep 21600; done"]
+    entrypoint: ["sh", "-c", "while true; do if [ -n \"$$BUCKET\" ]; then aws s3 sync /backups s3://$$BUCKET/db/ --only-show-errors && aws s3 sync /media s3://$$BUCKET/media/ --delete --only-show-errors && aws s3 sync /private s3://$$BUCKET/private/ --delete --only-show-errors && echo \"offsite ok $$(date)\"; else echo 'offsite: BACKUP_S3_BUCKET not set'; fi; sleep 21600; done"]
 
 volumes:
   pgdata:
   media:
+  private:
   static:
   caddy:

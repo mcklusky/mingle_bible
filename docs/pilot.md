@@ -11,7 +11,7 @@ docker compose up -d --build
 docker compose exec api python manage.py createsuperuser   # phone in E.164
 ```
 
-Caddy gets the HTTPS certificate on its own. Services: `db` (Postgres 16), `redis` (shared request-throttle cache), `api` (Django + gunicorn, runs migrations on start), `worker` (`notify_tick` every minute), `frontend` (Next.js), `caddy` (HTTPS, static and media files), `backup` (daily `pg_dump` into `./backups`, keeps 14), `offsite` (every 6 hours copies `./backups` and uploaded media to S3; idles until a bucket is set).
+Caddy gets the HTTPS certificate on its own. Services: `db` (Postgres 16), `redis` (shared request-throttle cache), `api` (Django + gunicorn, runs migrations on start), `worker` (`notify_tick` every minute), `frontend` (Next.js), `caddy` (HTTPS, static and media files), `backup` (daily `pg_dump` into `./backups`, keeps 14), `offsite` (every 6 hours copies `./backups`, uploaded media and private hand-in files to S3; idles until a bucket is set). Hand-in files are in the `private` volume, which Caddy never serves.
 
 Update: `git pull && docker compose up -d --build`.
 Restore a backup: `gunzip -c backups/db-YYYY-MM-DD.sql.gz | docker compose exec -T db psql -U $POSTGRES_USER $POSTGRES_DB` (into an empty database).

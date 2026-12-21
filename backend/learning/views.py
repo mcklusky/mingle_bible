@@ -1,7 +1,11 @@
+from datetime import datetime, time, timedelta
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import URLValidator
 from django.db.models import BooleanField, Case, Count, Exists, Max, OuterRef, Prefetch, Q, Subquery, Value, When
+from django.http import FileResponse
 from django.shortcuts import get_object_or_404
+from django.utils.dateparse import parse_date
 from django.utils import timezone
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
@@ -16,7 +20,7 @@ from accounts.models import User
 from accounts.permissions import EVENT_MANAGER_ROLES, IsOnboarded, scoped_places
 from moderation.models import audit
 
-from . import rules
+from . import files, rules
 from .models import Assignment, Attempt, Certificate, ClassSession, Course, Enrollment, Lesson, LessonProgress, Quiz, SessionAttendance, Submission
 from .serializers import (
     AssignmentSerializer,
@@ -420,9 +424,10 @@ class AssignmentDetail(mixins.UpdateModelMixin, mixins.DestroyModelMixin, viewse
     """
     GET    /api/assignments/<id>/                        learners (published, enrolled) with their submission; managers
     PATCH/DELETE /api/assignments/<id>/                  managers; publishing tells enrolled learners
-    POST   /api/assignments/<id>/submit/                 learners {text, link}; replaces it until graded
+    POST   /api/assignments/<id>/submit/                 learners {text, link, file?, remove_file?} (multipart); replaces it until graded
+    GET    /api/assignments/<id>/submissions/<sub_id>/file/   the learner and managers: download the attached file
     GET    /api/assignments/<id>/submissions/            managers: every learner, handed in or not
-    POST   /api/assignments/<id>/submissions/<sub_id>/   managers {score, feedback}
+    POST   /api/assignments/<id>/submissions/<sub_id>/   managers {score, feedback} or {rubric_scores: [...], feedback}
     """
 
     serializer_class = AssignmentSerializer
@@ -452,6 +457,7 @@ class AssignmentDetail(mixins.UpdateModelMixin, mixins.DestroyModelMixin, viewse
     def destroy(self, request, *args, **kwargs):
         a = self.get_object()
         audit(request, "assignment_deleted", a.course, title=a.title)
+        rules.delete_submission_files(a.submissions.all())
         a.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -465,8 +471,14 @@ class AssignmentDetail(mixins.UpdateModelMixin, mixins.DestroyModelMixin, viewse
             except DjangoValidationError:
                 return fail("That link doesn't look right. It should start with https://")
         text = str(request.data.get("text") or "")[:20000]
+        upload = request.FILES.get("file")
         try:
-            sub = rules.submit_work(a, request.user, text, link)
+            checked = files.check_upload(upload) if upload else None
+        except ValidationError as err:
+            return fail(err.detail[0] if isinstance(err.detail, list) else err.detail)
+        remove = str(request.data.get("remove_file", "")).lower() in ("1", "true")
+        try:
+            sub = rules.submit_work(a, request.user, text, link, checked, remove)
         except rules.LearningError as err:
             return fail(err)
         return Response(SubmissionSerializer(sub, context={"request": request}).data, status=status.HTTP_201_CREATED)
@@ -487,10 +499,39 @@ class AssignmentDetail(mixins.UpdateModelMixin, mixins.DestroyModelMixin, viewse
         a = self.get_object()
         sub = get_object_or_404(Submission.objects.select_related("assignment", "user"), assignment=a, pk=sub_id)
         try:
-            rules.grade_submission(sub, request.user, request.data.get("score"), request.data.get("feedback"))
+            rules.grade_submission(sub, request.user, request.data.get("score"), request.data.get("feedback"), request.data.get("rubric_scores"))
         except rules.LearningError as err:
             return fail(err)
         return Response(SubmissionSerializer(sub, context={"request": request}).data)
+
+
+    @action(detail=True, methods=["get"], url_path=r"submissions/(?P<sub_id>[0-9a-f-]{36})/file")
+    def submission_file(self, request, pk=None, sub_id=None):
+        sub = get_object_or_404(Submission.objects.select_related("assignment"), assignment_id=pk, pk=sub_id)
+        if sub.user_id != request.user.id and not self.get_queryset().filter(pk=pk).exists():
+            raise PermissionDenied("Only the learner and the teacher can open this file.")
+        if not sub.file:
+            raise ValidationError({"detail": "No file was attached."})
+        r = FileResponse(sub.file.open("rb"), as_attachment=True, filename=sub.file_name, content_type=sub.file_type)
+        r["X-Content-Type-Options"] = "nosniff"
+        r["Content-Security-Policy"] = "default-src 'none'; sandbox"
+        r["Cache-Control"] = "private, no-store"
+        return r
+
+
+class LearningCalendar(APIView):
+    """GET /api/learning/calendar/?start=YYYY-MM-DD&days=31 sessions and due dates in my classes (up to 62 days)."""
+
+    permission_classes = PERMS
+
+    def get(self, request):
+        start = parse_date(request.query_params.get("start", "")) or timezone.localdate()
+        try:
+            days = min(max(int(request.query_params.get("days", 31)), 1), 62)
+        except ValueError:
+            days = 31
+        begin = timezone.make_aware(datetime.combine(start, time.min))
+        return Response(rules.calendar(request.user, begin, begin + timedelta(days=days)))
 
 
 class MyTodo(APIView):

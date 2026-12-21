@@ -16,6 +16,7 @@ export default function PrivacyPage() {
         <li><strong>Gender</strong>: optional, used only to send reminders meant for men or women (for example Relief Society).</li>
         <li><strong>Stake and ward</strong>: to show you relevant events and route approvals to the right leaders.</li>
         <li><strong>Posts, comments, messages and photos</strong>: what you share in feeds, groups and chats is seen by the people you share it with. Photos you add to an event album are seen by anyone who can see that event; you or the organiser can delete them.</li>
+        <li><strong>Class work</strong>: answers, links and files you hand in for a class are seen only by you and that class&apos;s teacher and leaders, along with your grades and feedback.</li>
         <li><strong>Family history and service</strong>: ancestors, family history and service hours you record are kept for you and the leaders who review them.</li>
         <li><strong>Attendance</strong>: event check-ins, seen by you, the organisers and leaders in your area.</li>
         <li><strong>&ldquo;Learn more&rdquo; choice</strong>: only if you are a friend of the Church and ask to be connected with missionaries.</li>

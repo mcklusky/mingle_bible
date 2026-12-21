@@ -234,13 +234,17 @@ export type CourseProgress = {
   quizzes_passed: number; quizzes_total: number; assignments_done: number; assignments_total: number; status: EnrollmentStatus | null; certificate: string | null;
 };
 export type Submission = {
-  id: UUID; user: Person; text: string; link: string; submitted_at: string; late: boolean;
-  score: number | null; feedback: string; graded_at: string | null;
+  id: UUID; user: Person; text: string; link: string; file_name: string; file_type: string; submitted_at: string; late: boolean;
+  score: number | null; rubric_scores: number[] | null; feedback: string; graded_at: string | null;
 };
 export type Assignment = {
   id: UUID; course: UUID; course_title: string; lesson: UUID | null; title: string; instructions: string; due_at: string | null;
-  points: number; is_published: boolean; submitted_count: number | null; ungraded_count: number | null;
+  points: number; rubric: RubricRow[]; is_published: boolean; submitted_count: number | null; ungraded_count: number | null;
   my_submission: Submission | null; can_manage?: boolean;
+};
+export type RubricRow = { criterion: string; points: number };
+export type CalendarItem = {
+  kind: "session" | "assignment"; id: UUID; title: string; course: UUID; course_title: string; at: string; note: string; teaching: boolean;
 };
 export type LearningTodo = {
   due: { id: UUID; title: string; course: UUID; course_title: string; due_at: string | null; points: number }[];

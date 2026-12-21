@@ -168,7 +168,7 @@ class SubmissionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Submission
-        fields = ["id", "user", "text", "link", "submitted_at", "late", "score", "feedback", "graded_at"]
+        fields = ["id", "user", "text", "link", "file_name", "file_type", "submitted_at", "late", "score", "rubric_scores", "feedback", "graded_at"]
 
 
 class AssignmentSerializer(serializers.ModelSerializer):
@@ -179,7 +179,7 @@ class AssignmentSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Assignment
-        fields = ["id", "course", "course_title", "lesson", "title", "instructions", "due_at", "points", "is_published",
+        fields = ["id", "course", "course_title", "lesson", "title", "instructions", "due_at", "points", "rubric", "is_published",
                   "submitted_count", "ungraded_count", "my_submission"]
         read_only_fields = ["course"]
 
@@ -194,6 +194,29 @@ class AssignmentSerializer(serializers.ModelSerializer):
         if not 1 <= v <= 1000:
             raise serializers.ValidationError("Use 1 to 1000 points.")
         return v
+
+    def validate_rubric(self, rows):
+        if not isinstance(rows, list) or len(rows) > 20:
+            raise serializers.ValidationError("Use up to 20 rubric rows.")
+        clean = []
+        for r in rows:
+            criterion = str(r.get("criterion", "")).strip() if isinstance(r, dict) else ""
+            points = r.get("points") if isinstance(r, dict) else None
+            if not criterion or len(criterion) > 200:
+                raise serializers.ValidationError("Each rubric row needs a short description (up to 200 characters).")
+            if not isinstance(points, int) or isinstance(points, bool) or not 1 <= points <= 1000:
+                raise serializers.ValidationError("Each rubric row needs 1 to 1000 points.")
+            clean.append({"criterion": criterion, "points": points})
+        if self.instance and clean != self.instance.rubric and self.instance.submissions.filter(graded_at__isnull=False).exists():
+            raise serializers.ValidationError("Some work has been graded with this rubric, so it can't change now.")
+        return clean
+
+    def validate(self, data):
+        if data.get("rubric"):
+            data["points"] = sum(r["points"] for r in data["rubric"])  # the rubric decides the total
+            if data["points"] > 1000:
+                raise serializers.ValidationError({"rubric": "The rubric adds up to more than 1000 points."})
+        return data
 
     def validate_lesson(self, lesson):
         course = self.instance.course if self.instance else self.context["course"]

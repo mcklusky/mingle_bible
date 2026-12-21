@@ -1,4 +1,9 @@
+import os
+import tempfile
 from datetime import timedelta
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 
 from django.utils import timezone
 
@@ -237,3 +242,117 @@ class AssignmentTests(LearningFixture):
         self.assertEqual(export_data(self.m_a1)["assignment_submissions"][0]["text"], "my essay")
         delete_account(self.m_a1)
         self.assertFalse(Submission.objects.exists())
+
+
+def office_file(name, part):
+    import io
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("[Content_Types].xml", "<Types/>")
+        z.writestr(part, "<x/>")
+    return SimpleUploadedFile(name, buf.getvalue())
+
+
+class HandInFileRubricCalendarTests(LearningFixture):
+    def setUp(self):
+        super().setUp()
+        self.private = tempfile.mkdtemp()
+        patcher = override_settings(PRIVATE_MEDIA_ROOT=self.private)
+        patcher.enable()
+        self.addCleanup(patcher.disable)
+        self.c = self.course()
+        self.enroll(self.m_a1, self.c)
+        self.enroll(self.m_a2, self.c)
+
+    def add(self, **kw):
+        data = dict(title="Essay", points=10, is_published=True, due_at=(timezone.now() + timedelta(days=3)).isoformat())
+        data.update(kw)
+        r = self.client_for(self.teacher).post(f"/api/courses/{self.c.id}/assignments/", data, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        return r.json()
+
+    def submit(self, user, aid, **data):
+        return self.client_for(user).post(f"/api/assignments/{aid}/submit/", data, format="multipart")
+
+    def test_file_types_checked_by_content(self):
+        aid = self.add()["id"]
+        bad = [SimpleUploadedFile("virus.pdf", b"MZ\x90\x00 not a pdf"),
+               SimpleUploadedFile("fake.docx", b"PK\x03\x04 broken zip"),
+               office_file("macro.docx", "random/other.xml")]
+        for f in bad:
+            self.assertEqual(self.submit(self.m_a1, aid, file=f).status_code, 400, f.name)
+        r = self.submit(self.m_a1, aid, file=office_file("My essay.docx", "word/document.xml"))
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(r.json()["file_name"], "My essay.docx")
+        self.assertNotIn("file", r.json())  # the storage path is never sent
+        sub = Submission.objects.get()
+        self.assertTrue(sub.file.path.startswith(os.path.abspath(self.private)))
+
+    def test_download_only_for_learner_and_managers_and_files_cleaned_up(self):
+        aid = self.add()["id"]
+        self.submit(self.m_a1, aid, file=SimpleUploadedFile("work.pdf", b"%PDF-1.4 hello"))
+        sub = Submission.objects.get()
+        url = f"/api/assignments/{aid}/submissions/{sub.id}/file/"
+        r = self.client_for(self.m_a1).get(url)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(b"".join(r.streaming_content), b"%PDF-1.4 hello")
+        self.assertIn("attachment", r["Content-Disposition"])
+        self.assertEqual(r["X-Content-Type-Options"], "nosniff")
+        r.close()
+        r = self.client_for(self.teacher).get(url)
+        self.assertEqual(r.status_code, 200)
+        r.close()
+        self.assertEqual(self.client_for(self.m_a2).get(url).status_code, 403)
+        # replacing the file deletes the old one; removing it leaves text-only work
+        old = sub.file.path
+        with self.captureOnCommitCallbacks(execute=True):
+            self.submit(self.m_a1, aid, file=SimpleUploadedFile("v2.pdf", b"%PDF-1.4 v2"))
+        self.assertFalse(os.path.exists(old))
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.submit(self.m_a1, aid, remove_file="1").status_code, 400)  # nothing left to hand in
+        path = Submission.objects.get().file.path
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client_for(self.teacher).delete(f"/api/assignments/{aid}/")
+        self.assertFalse(os.path.exists(path))
+
+    def test_account_deletion_removes_file(self):
+        from accounts.deletion import delete_account
+
+        aid = self.add()["id"]
+        self.submit(self.m_a1, aid, file=SimpleUploadedFile("work.pdf", b"%PDF-1.4 x"))
+        path = Submission.objects.get().file.path
+        with self.captureOnCommitCallbacks(execute=True):
+            delete_account(self.m_a1)
+        self.assertFalse(os.path.exists(path))
+
+    def test_rubric_sets_total_grades_by_row_and_locks(self):
+        rubric = [{"criterion": "Uses scriptures", "points": 6}, {"criterion": "Clear writing", "points": 4}]
+        a = self.add(points=99, rubric=rubric)
+        self.assertEqual(a["points"], 10)
+        bad = self.client_for(self.teacher).post(f"/api/courses/{self.c.id}/assignments/", {"title": "x", "rubric": [{"criterion": "", "points": 3}]}, format="json")
+        self.assertEqual(bad.status_code, 400)
+        self.submit(self.m_a1, a["id"], text="my answer")
+        sub = Submission.objects.get()
+        grade = f"/api/assignments/{a['id']}/submissions/{sub.id}/"
+        self.assertEqual(self.client_for(self.teacher).post(grade, {"rubric_scores": [7, 4]}, format="json").status_code, 400)
+        self.assertEqual(self.client_for(self.teacher).post(grade, {"rubric_scores": [5]}, format="json").status_code, 400)
+        r = self.client_for(self.teacher).post(grade, {"rubric_scores": [5, 3], "feedback": "Nice"}, format="json")
+        self.assertEqual((r.json()["score"], r.json()["rubric_scores"]), (8, [5, 3]))
+        change = self.client_for(self.teacher).patch(f"/api/assignments/{a['id']}/", {"rubric": [{"criterion": "Other", "points": 10}]}, format="json")
+        self.assertEqual(change.status_code, 400)
+
+    def test_calendar_shows_my_sessions_and_due_dates(self):
+        a = self.add(title="Due soon")
+        self.add(title="Hidden draft", is_published=False)
+        when = timezone.now() + timedelta(days=1)
+        self.client_for(self.teacher).post(f"/api/courses/{self.c.id}/sessions/", {"starts_at": when.isoformat()}, format="json")
+        rows = self.client_for(self.m_a1).get("/api/learning/calendar/").json()
+        self.assertEqual([(r["kind"], r["title"]) for r in rows], [("session", "Class"), ("assignment", a["title"])])
+        teacher_rows = self.client_for(self.teacher).get("/api/learning/calendar/").json()
+        self.assertEqual(len(teacher_rows), 3)  # managers also see drafts
+        self.assertTrue(teacher_rows[0]["teaching"])
+        outsider = self.member("+233240000059", self.a1)
+        self.assertEqual(self.client_for(outsider).get("/api/learning/calendar/").json(), [])
+        self.assertEqual(self.client_for(self.m_a1).get(f"/api/learning/calendar/?start={(timezone.localdate() + timedelta(days=10)).isoformat()}").json(), [])

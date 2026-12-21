@@ -5,12 +5,13 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
+import { HandInFile } from "@/components/AssignmentParts";
 import { CourseForm, TeacherPicker } from "@/components/CourseForm";
 import { Avatar, Button, Card, Chip, ErrorState, Field, inputClass, Notice, PageTitle, Spinner } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { eventWhen, fromLocalInput, timeAgo, toLocalInput } from "@/lib/format";
 import { dueLabel } from "@/lib/learning";
-import type { Assignment, ClassSession, Course, EnrollmentRow, LearnerProgressRow, Lesson, Person, Quiz, QuizQuestion, Submission } from "@/lib/types";
+import type { Assignment, ClassSession, Course, EnrollmentRow, LearnerProgressRow, Lesson, Person, Quiz, QuizQuestion, RubricRow, Submission } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 
 const TABS = ["Details", "Lessons", "Sessions", "Learners", "Quizzes", "Assignments"] as const;
@@ -503,6 +504,9 @@ function AssignmentEditor({ courseId, assignment, lessons, onDone }: { courseId:
     title: assignment?.title ?? "", instructions: assignment?.instructions ?? "", due_at: toLocalInput(assignment?.due_at ?? null),
     points: assignment?.points ?? 10, lesson: assignment?.lesson ?? "", is_published: assignment?.is_published ?? false,
   });
+  const [rubric, setRubric] = useState<RubricRow[]>(assignment?.rubric ?? []);
+  const setRow = (i: number, row: Partial<RubricRow>) => setRubric(rubric.map((r, j) => (j === i ? { ...r, ...row } : r)));
+  const rubricTotal = rubric.reduce((t, r) => t + (r.points || 0), 0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -520,7 +524,7 @@ function AssignmentEditor({ courseId, assignment, lessons, onDone }: { courseId:
   }
   const save = (e: React.FormEvent) => {
     e.preventDefault();
-    const body = { ...f, due_at: fromLocalInput(f.due_at), lesson: f.lesson || null };
+    const body = { ...f, due_at: fromLocalInput(f.due_at), lesson: f.lesson || null, rubric };
     run(() => (assignment ? api(`/api/assignments/${assignment.id}/`, { method: "PATCH", body }) : api(`/api/courses/${courseId}/assignments/`, { body })));
   };
 
@@ -533,8 +537,29 @@ function AssignmentEditor({ courseId, assignment, lessons, onDone }: { courseId:
         </Field>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Due (Ghana time, optional)">{(id) => <input id={id} type="datetime-local" className={inputClass} value={f.due_at} onChange={(e) => setF({ ...f, due_at: e.target.value })} />}</Field>
-          <Field label="Points">{(id) => <input id={id} type="number" min={1} max={1000} required className={inputClass} value={f.points} onChange={(e) => setF({ ...f, points: Number(e.target.value) })} />}</Field>
+          {rubric.length ? (
+            <div><p className="text-sm font-semibold">Points</p><p className="flex min-h-11 items-center text-slate">{rubricTotal} (from the rubric)</p></div>
+          ) : (
+            <Field label="Points">{(id) => <input id={id} type="number" min={1} max={1000} required className={inputClass} value={f.points} onChange={(e) => setF({ ...f, points: Number(e.target.value) })} />}</Field>
+          )}
         </div>
+        <fieldset className="space-y-2 rounded-2xl bg-mist p-3">
+          <legend className="sr-only">Rubric</legend>
+          <p className="font-semibold">Rubric (optional)</p>
+          <p className="text-sm text-slate">What you grade on. Learners see it before they hand in, and you score each row.</p>
+          {rubric.map((r, i) => (
+            <div key={i} className="flex items-center gap-2">
+              <input aria-label={`Rubric row ${i + 1}`} required maxLength={200} className={inputClass} value={r.criterion} placeholder="e.g. Uses scriptures to support the answer"
+                onChange={(e) => setRow(i, { criterion: e.target.value })} />
+              <input aria-label={`Points for row ${i + 1}`} type="number" required min={1} max={1000} className={`${inputClass} w-24 shrink-0`} value={r.points}
+                onChange={(e) => setRow(i, { points: Number(e.target.value) })} />
+              <button type="button" aria-label={`Remove rubric row ${i + 1}`} className="grid size-11 shrink-0 place-items-center text-slate" onClick={() => setRubric(rubric.filter((_, j) => j !== i))}>
+                <Trash2 className="size-4" aria-hidden />
+              </button>
+            </div>
+          ))}
+          {rubric.length < 20 && <Button type="button" variant="ghost" onClick={() => setRubric([...rubric, { criterion: "", points: 5 }])}><Plus className="size-4" aria-hidden /> Add rubric row</Button>}
+        </fieldset>
         <Field label="Lesson (optional)">
           {(id) => (
             <select id={id} className={inputClass} value={f.lesson} onChange={(e) => setF({ ...f, lesson: e.target.value })}>
@@ -593,7 +618,9 @@ function Grader({ assignment, onChange }: { assignment: Assignment; onChange: ()
 
 function GradeForm({ assignment, sub, onSaved }: { assignment: Assignment; sub: Submission; onSaved: () => void }) {
   const [score, setScore] = useState(sub.score === null ? "" : String(sub.score));
+  const [rows, setRows] = useState<string[]>(assignment.rubric.map((_, i) => (sub.rubric_scores ? String(sub.rubric_scores[i]) : "")));
   const [feedback, setFeedback] = useState(sub.feedback);
+  const hasRubric = assignment.rubric.length > 0;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -602,7 +629,8 @@ function GradeForm({ assignment, sub, onSaved }: { assignment: Assignment; sub: 
     setBusy(true);
     setError(undefined);
     try {
-      await api(`/api/assignments/${assignment.id}/submissions/${sub.id}/`, { body: { score: Number(score), feedback } });
+      const body = hasRubric ? { rubric_scores: rows.map(Number), feedback } : { score: Number(score), feedback };
+      await api(`/api/assignments/${assignment.id}/submissions/${sub.id}/`, { body });
       onSaved();
     } catch (err) {
       setError(msg(err));
@@ -615,10 +643,28 @@ function GradeForm({ assignment, sub, onSaved }: { assignment: Assignment; sub: 
     <form onSubmit={save} className="space-y-2 rounded-xl bg-mist p-3">
       {sub.text && <p className="whitespace-pre-line text-sm">{sub.text}</p>}
       {sub.link && <a href={sub.link} target="_blank" rel="noopener noreferrer" className="block break-all text-sm font-semibold text-orange-deep underline">{sub.link}</a>}
+      <HandInFile assignmentId={assignment.id} sub={sub} />
+      {hasRubric && (
+        <div className="space-y-2">
+          {assignment.rubric.map((r, i) => (
+            <div key={i} className="flex items-center justify-between gap-3">
+              <label htmlFor={`rs-${sub.id}-${i}`} className="text-sm">{r.criterion}</label>
+              <span className="flex shrink-0 items-center gap-1 text-sm text-slate">
+                <input id={`rs-${sub.id}-${i}`} type="number" required min={0} max={r.points} inputMode="numeric" className={`${inputClass} w-20`}
+                  value={rows[i]} onChange={(e) => setRows(rows.map((x, j) => (j === i ? e.target.value : x)))} />
+                / {r.points}
+              </span>
+            </div>
+          ))}
+          <p className="text-right text-sm font-semibold">Total {rows.reduce((t, x) => t + (Number(x) || 0), 0)} / {assignment.points}</p>
+        </div>
+      )}
       <div className="flex flex-wrap items-end gap-2">
-        <Field label={`Score out of ${assignment.points}`}>
-          {(id) => <input id={id} type="number" required min={0} max={assignment.points} inputMode="numeric" className={`${inputClass} w-28`} value={score} onChange={(e) => setScore(e.target.value)} />}
-        </Field>
+        {!hasRubric && (
+          <Field label={`Score out of ${assignment.points}`}>
+            {(id) => <input id={id} type="number" required min={0} max={assignment.points} inputMode="numeric" className={`${inputClass} w-28`} value={score} onChange={(e) => setScore(e.target.value)} />}
+          </Field>
+        )}
         <div className="min-w-48 flex-1">
           <Field label="Feedback (optional)">{(id) => <input id={id} className={inputClass} value={feedback} onChange={(e) => setFeedback(e.target.value)} />}</Field>
         </div>

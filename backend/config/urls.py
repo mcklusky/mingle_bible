@@ -174,6 +174,7 @@ urlpatterns = [
     path("api/listings/<str:kind>/<uuid:pk>/", growth.ListingReview.as_view()),
     path("api/rota/", learning.MyRota.as_view()),
     path("api/learning/todo/", learning.MyTodo.as_view()),
+    path("api/learning/calendar/", learning.LearningCalendar.as_view()),
     path("api/me/certificates/", learning.MyCertificates.as_view()),
     path("api/certificates/<str:code>/", learning.VerifyCertificate.as_view()),
     path("api/", include(router.urls)),

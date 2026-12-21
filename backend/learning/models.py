@@ -5,6 +5,8 @@ from django.db import models
 
 from org.models import GatheringPlace, TimeStamped
 
+from .files import private_storage
+
 
 class Course(TimeStamped):
     """A class (06-Data-Model 'Class'): institute, Come Follow Me, Pathway or skills, run at one gathering place."""
@@ -151,6 +153,7 @@ class Assignment(TimeStamped):
     instructions = models.TextField(blank=True)
     due_at = models.DateTimeField(null=True, blank=True)
     points = models.PositiveSmallIntegerField(default=10)
+    rubric = models.JSONField(default=list, blank=True, help_text='[{"criterion": "...", "points": 5}, ...]; points is then their total')
     is_published = models.BooleanField(default=False)
 
     class Meta:
@@ -164,8 +167,12 @@ class Submission(TimeStamped):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="submissions")
     text = models.TextField(blank=True)
     link = models.URLField(blank=True, help_text="e.g. a shared document")
+    file = models.FileField(storage=private_storage, upload_to="submissions/%Y/%m/", blank=True)
+    file_name = models.CharField(max_length=100, blank=True)
+    file_type = models.CharField(max_length=100, blank=True)
     submitted_at = models.DateTimeField()
     score = models.PositiveSmallIntegerField(null=True, blank=True)
+    rubric_scores = models.JSONField(null=True, blank=True, help_text="Points per rubric criterion, in order")
     feedback = models.TextField(blank=True)
     graded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     graded_at = models.DateTimeField(null=True, blank=True)

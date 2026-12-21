@@ -30,6 +30,7 @@ def delete_account(user):
         if user.photo:
             files.append(user.photo)
         files += [p.file for p in EventPhoto.objects.filter(author=user)]
+        files += [x.file for x in Submission.objects.filter(user=user).exclude(file="")]
         PostImage.objects.filter(post__author=user).delete()
         EventPhoto.objects.filter(author=user).delete()
         Ancestor.objects.filter(user=user).delete()

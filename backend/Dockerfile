@@ -6,7 +6,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -r
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
-RUN useradd --create-home app && mkdir -p /app/media /app/staticfiles && chown app /app/media /app/staticfiles
+RUN useradd --create-home app && mkdir -p /app/media /app/private /app/staticfiles && chown app /app/media /app/private /app/staticfiles
 USER app
 EXPOSE 8000
 # Migrations run on start: fine for one instance, revisit if the API is ever scaled out.

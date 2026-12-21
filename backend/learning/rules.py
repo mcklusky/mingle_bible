@@ -154,29 +154,55 @@ def progress(user, course):
     }
 
 
-def submit_work(assignment, user, text, link):
+def submit_work(assignment, user, text, link, upload=None, remove_file=False):
+    """upload: (file, name, mime) from files.check_upload. Returns the submission."""
     if not assignment.is_published or not is_enrolled(user, assignment.course):
         raise LearningError("Join the class to hand in its assignments.")
-    if not (text or "").strip() and not link:
-        raise LearningError("Write your answer or add a link.")
+    old_file = None
     with transaction.atomic():
-        sub, created = Submission.objects.select_for_update().get_or_create(
-            assignment=assignment, user=user, defaults={"text": text, "link": link, "submitted_at": timezone.now()}
-        )
-        if not created:
-            if sub.graded_at:
-                raise LearningError("This has been graded already, so it can't be changed.")
-            sub.text, sub.link, sub.submitted_at = text, link, timezone.now()
-            sub.save(update_fields=["text", "link", "submitted_at", "updated_at"])
+        sub = Submission.objects.select_for_update().filter(assignment=assignment, user=user).first()
+        if sub and sub.graded_at:
+            raise LearningError("This has been graded already, so it can't be changed.")
+        sub = sub or Submission(assignment=assignment, user=user)
+        if (upload or remove_file) and sub.file:
+            old_file = sub.file.name
+            sub.file, sub.file_name, sub.file_type = "", "", ""
+        if not (text or "").strip() and not link and not upload and not sub.file:
+            raise LearningError("Write your answer, add a link or attach a file.")
+        sub.text, sub.link, sub.submitted_at = text, link, timezone.now()
+        if upload:
+            f, sub.file_name, sub.file_type = upload
+            sub.file.save(sub.file_name, f, save=False)
+        sub.save()
+    if old_file:
+        transaction.on_commit(lambda: Submission.file.field.storage.delete(old_file))
     return sub
 
 
-def grade_submission(sub, by, score, feedback):
-    if not isinstance(score, int) or isinstance(score, bool) or not 0 <= score <= sub.assignment.points:
-        raise LearningError(f"Give a score from 0 to {sub.assignment.points}.")
+def delete_submission_files(submissions):
+    """Remove hand-in files from disk once the rows are gone (call before deleting them)."""
+    names = [n for n in submissions.exclude(file="").values_list("file", flat=True)]
+    storage = Submission.file.field.storage
+    transaction.on_commit(lambda: [storage.delete(n) for n in names])
+
+
+def grade_submission(sub, by, score, feedback, rubric_scores=None):
+    """With a rubric, score is the total of rubric_scores (one per criterion); without, score is given directly."""
+    rubric = sub.assignment.rubric
+    if rubric:
+        if not isinstance(rubric_scores, list) or len(rubric_scores) != len(rubric):
+            raise LearningError("Score every rubric row.")
+        for value, row in zip(rubric_scores, rubric):
+            if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= row["points"]:
+                raise LearningError(f"{row['criterion']}: give 0 to {row['points']} points.")
+        score = sum(rubric_scores)
+    else:
+        rubric_scores = None
+        if not isinstance(score, int) or isinstance(score, bool) or not 0 <= score <= sub.assignment.points:
+            raise LearningError(f"Give a score from 0 to {sub.assignment.points}.")
     first = sub.graded_at is None
-    sub.score, sub.feedback, sub.graded_by, sub.graded_at = score, (feedback or "").strip(), by, timezone.now()
-    sub.save(update_fields=["score", "feedback", "graded_by", "graded_at", "updated_at"])
+    sub.score, sub.rubric_scores, sub.feedback, sub.graded_by, sub.graded_at = score, rubric_scores, (feedback or "").strip(), by, timezone.now()
+    sub.save(update_fields=["score", "rubric_scores", "feedback", "graded_by", "graded_at", "updated_at"])
     if first:
         a = sub.assignment
         notify([sub.user], Notification.Type.CLASS, f"Graded: {a.title}", f"{score} of {a.points} points", f"/learn/assignments/{a.pk}")
@@ -206,3 +232,26 @@ def todo(user):
         .order_by("assignment__course__title")
     )
     return list(due[:20]), list(to_grade[:20])
+
+
+
+def calendar(user, start, end):
+    """Class sessions and assignment due dates between start and end, for classes I'm in, teach or manage."""
+    mine = Course.objects.filter(
+        Q(enrollments__user=user, enrollments__status__in=Enrollment.ACTIVE) | Q(pk__in=managed_courses(user).values("pk"))
+    ).distinct()
+    managed = set(managed_courses(user).values_list("pk", flat=True))
+    sessions = ClassSession.objects.filter(
+        Q(course__in=mine) | Q(teacher=user), starts_at__gte=start, starts_at__lt=end
+    ).select_related("course", "lesson").distinct()
+    due = Assignment.objects.filter(course__in=mine, due_at__gte=start, due_at__lt=end).select_related("course")
+    items = [
+        {"kind": "session", "id": str(x.id), "title": x.lesson.title if x.lesson else "Class", "course": str(x.course_id),
+         "course_title": x.course.title, "at": x.starts_at, "note": x.note, "teaching": x.teacher_id == user.id}
+        for x in sessions
+    ] + [
+        {"kind": "assignment", "id": str(a.id), "title": a.title, "course": str(a.course_id), "course_title": a.course.title,
+         "at": a.due_at, "note": f"{a.points} points", "teaching": False}
+        for a in due if a.is_published or a.course_id in managed
+    ]
+    return sorted(items, key=lambda i: i["at"])
