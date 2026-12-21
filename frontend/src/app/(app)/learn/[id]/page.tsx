@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, CheckCircle2, ChevronLeft, Circle, GraduationCap, MapPin, PartyPopper, Share2, Users, Video, type LucideIcon } from "lucide-react";
+import { ArrowRight, CheckCircle2, ClipboardList, ChevronLeft, Circle, GraduationCap, MapPin, PartyPopper, Share2, Users, Video, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -10,8 +10,8 @@ import { CoverImage } from "@/components/CoverImage";
 import { Button, Card, ErrorState, LinkButton, Notice, Spinner, StaleNotice } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { eventWhen } from "@/lib/format";
-import { CATEGORY, dateRange, ENROLLMENT } from "@/lib/learning";
-import type { ClassSession, Course, CourseProgress, Lesson, Quiz } from "@/lib/types";
+import { CATEGORY, dateRange, dueLabel, ENROLLMENT } from "@/lib/learning";
+import type { Assignment, ClassSession, Course, CourseProgress, Lesson, Quiz } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 
 export default function CoursePage() {
@@ -20,6 +20,7 @@ export default function CoursePage() {
   const lessons = useLoad<Lesson[]>(`lessons-${id}`, () => api(`/api/courses/${id}/lessons/`), true);
   const sessions = useLoad<ClassSession[]>(`sessions-${id}`, () => api(`/api/courses/${id}/sessions/`), true);
   const quizzes = useLoad<Quiz[]>(`quizzes-${id}`, () => api(`/api/courses/${id}/quizzes/`));
+  const assignments = useLoad<Assignment[]>(`assignments-${id}`, () => api(`/api/courses/${id}/assignments/`), true);
   const progress = useLoad<CourseProgress>(`progress-${id}`, () => api(`/api/courses/${id}/progress/`));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -38,7 +39,7 @@ export default function CoursePage() {
     setError(undefined);
     try {
       await api(`/api/courses/${id}/${path}/`, { method: "POST" });
-      [course, lessons, progress].forEach((x) => x.reload());
+      [course, lessons, assignments, progress].forEach((x) => x.reload());
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "That didn't work.");
     } finally {
@@ -155,6 +156,7 @@ export default function CoursePage() {
           <Bar label="Lessons read" done={p.lessons_done} total={p.lessons_total} />
           <Bar label="Classes attended" done={p.sessions_attended} total={p.sessions_held} />
           <Bar label="Quizzes passed" done={p.quizzes_passed} total={p.quizzes_total} />
+          {p.assignments_total > 0 && <Bar label="Assignments handed in" done={p.assignments_done} total={p.assignments_total} />}
           {p.certificate && (
             <div className="space-y-2 rounded-xl bg-spark/10 p-3 ring-1 ring-spark/30">
               <p className="flex items-center gap-2 font-semibold text-spark-text"><PartyPopper className="size-5" aria-hidden /> You finished this class. Well done!</p>
@@ -191,6 +193,42 @@ export default function CoursePage() {
           </ol>
         )}
       </section>
+
+      {open && !!assignments.data?.length && (() => {
+        const graded = assignments.data.filter((a) => a.my_submission?.graded_at);
+        return (
+          <section aria-labelledby="assignments" className="space-y-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="assignments" className="font-display text-lg font-bold">Assignments</h2>
+              {inClass && graded.length > 0 && (
+                <p className="text-sm font-semibold text-slate">
+                  Grade so far: {graded.reduce((t, a) => t + (a.my_submission!.score ?? 0), 0)} / {graded.reduce((t, a) => t + a.points, 0)} points
+                </p>
+              )}
+            </div>
+            <ul className="space-y-2">
+              {assignments.data.map((a) => {
+                const sub = a.my_submission;
+                const status = c.can_manage
+                  ? (a.is_published ? `${a.submitted_count} handed in${a.ungraded_count ? ` · ${a.ungraded_count} to grade` : ""}` : "Draft")
+                  : sub?.graded_at ? `${sub.score} / ${a.points}` : sub ? "Handed in" : "To do";
+                return (
+                  <li key={a.id}>
+                    <Link href={`/learn/assignments/${a.id}`} className="flex min-h-12 items-center gap-3 rounded-2xl bg-surface px-4 py-3 hover:ring-2 hover:ring-navy/10">
+                      {sub ? <CheckCircle2 className="size-5 shrink-0 text-emerald-700" aria-hidden /> : <ClipboardList className="size-5 shrink-0 text-orange-deep" aria-hidden />}
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold">{a.title}</span>
+                        <span className="block truncate text-sm text-slate">{dueLabel(a.due_at, now)} · {a.points} points</span>
+                      </span>
+                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${!sub && !c.can_manage ? "bg-spark text-on-spark" : "bg-mist"}`}>{status}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })()}
 
       {upcoming.length > 0 && (
         <section aria-labelledby="sessions" className="space-y-2">

@@ -2,7 +2,7 @@ from django.contrib import admin
 from common.admin_base import ModelAdmin
 from unfold.admin import TabularInline
 
-from .models import Attempt, Certificate, ClassSession, Course, Enrollment, Lesson, Question, Quiz
+from .models import Assignment, Attempt, Certificate, ClassSession, Course, Enrollment, Lesson, Question, Quiz, Submission
 
 
 class LessonInline(TabularInline):
@@ -53,3 +53,17 @@ class CertificateAdmin(ModelAdmin):
 
 
 admin.site.register(Attempt, ModelAdmin, list_display=["quiz", "user", "score", "passed", "created_at"])
+
+
+@admin.register(Assignment)
+class AssignmentAdmin(ModelAdmin):
+    list_display = ["title", "course", "due_at", "points", "is_published"]
+    list_filter = ["is_published"]
+    search_fields = ["title", "course__title"]
+
+
+@admin.register(Submission)
+class SubmissionAdmin(ModelAdmin):
+    list_display = ["assignment", "user", "submitted_at", "score", "graded_at"]
+    raw_id_fields = ["user", "graded_by"]
+    search_fields = ["assignment__title", "user__display_name"]

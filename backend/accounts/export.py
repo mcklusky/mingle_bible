@@ -6,7 +6,7 @@ from events.models import CheckIn, EventPhoto, Payment, Registration
 from faith.models import Ancestor, FamilyHistoryLog, ServiceHours
 from growth.models import Buddy, Business, MentorProfile, Mentorship
 from messaging.models import Connection, Message
-from learning.models import Attempt, Certificate, Enrollment, SessionAttendance
+from learning.models import Attempt, Certificate, Enrollment, SessionAttendance, Submission
 from moderation.models import Feedback, Report
 
 from .models import MemberConversion, WardChange
@@ -73,6 +73,8 @@ def export_data(user):
         "feedback": _rows(Feedback.objects.filter(user=user), "message", "created_at"),
         "classes": _rows(Enrollment.objects.filter(user=user), "status", "created_at", "completed_at", course_title="course__title"),
         "class_attendance": _rows(SessionAttendance.objects.filter(user=user), "method", "created_at", course_title="session__course__title"),
+        "assignment_submissions": _rows(Submission.objects.filter(user=user), "text", "link", "submitted_at", "score", "feedback",
+                                        assignment_title="assignment__title"),
         "quiz_attempts": _rows(Attempt.objects.filter(user=user), "score", "passed", "created_at", quiz_title="quiz__title"),
         "connections": _rows(Connection.objects.filter(requester=user) | Connection.objects.filter(addressee=user),
                              "status", "created_at", requester_name="requester__display_name", addressee_name="addressee__display_name"),

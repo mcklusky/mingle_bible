@@ -142,6 +142,42 @@ class Attempt(TimeStamped):
     passed = models.BooleanField()
 
 
+class Assignment(TimeStamped):
+    """Work learners hand in by a due date; the teacher grades it out of `points`."""
+
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="assignments")
+    lesson = models.ForeignKey(Lesson, on_delete=models.SET_NULL, null=True, blank=True, related_name="assignments")
+    title = models.CharField(max_length=120)
+    instructions = models.TextField(blank=True)
+    due_at = models.DateTimeField(null=True, blank=True)
+    points = models.PositiveSmallIntegerField(default=10)
+    is_published = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = [models.F("due_at").asc(nulls_last=True), "created_at"]
+
+
+class Submission(TimeStamped):
+    """One per learner per assignment; resubmitting replaces it until it is graded."""
+
+    assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, related_name="submissions")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="submissions")
+    text = models.TextField(blank=True)
+    link = models.URLField(blank=True, help_text="e.g. a shared document")
+    submitted_at = models.DateTimeField()
+    score = models.PositiveSmallIntegerField(null=True, blank=True)
+    feedback = models.TextField(blank=True)
+    graded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    graded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["assignment", "user"], name="one_submission_per_assignment")]
+
+    @property
+    def late(self):
+        return bool(self.assignment.due_at and self.submitted_at > self.assignment.due_at)
+
+
 def certificate_code():
     return secrets.token_hex(5).upper()
 

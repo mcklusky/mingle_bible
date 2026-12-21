@@ -227,10 +227,24 @@ export type EnrollmentRow = { id: UUID; user: Person; status: EnrollmentStatus; 
 export type LearnerProgressRow = {
   user: Person; status: "enrolled" | "completed"; lessons_done: number; lessons_total: number;
   quizzes: { id: UUID; title: string; best_score: number | null; latest_score: number | null; passed: boolean }[];
+  assignments: { id: UUID; title: string; points: number; submitted: boolean; late: boolean; score: number | null }[];
 };
 export type CourseProgress = {
   lessons_done: number; lessons_total: number; sessions_attended: number; sessions_held: number;
-  quizzes_passed: number; quizzes_total: number; status: EnrollmentStatus | null; certificate: string | null;
+  quizzes_passed: number; quizzes_total: number; assignments_done: number; assignments_total: number; status: EnrollmentStatus | null; certificate: string | null;
+};
+export type Submission = {
+  id: UUID; user: Person; text: string; link: string; submitted_at: string; late: boolean;
+  score: number | null; feedback: string; graded_at: string | null;
+};
+export type Assignment = {
+  id: UUID; course: UUID; course_title: string; lesson: UUID | null; title: string; instructions: string; due_at: string | null;
+  points: number; is_published: boolean; submitted_count: number | null; ungraded_count: number | null;
+  my_submission: Submission | null; can_manage?: boolean;
+};
+export type LearningTodo = {
+  due: { id: UUID; title: string; course: UUID; course_title: string; due_at: string | null; points: number }[];
+  to_grade: { id: UUID; title: string; course_title: string; waiting: number }[];
 };
 export type Certificate = { code: string; name: string; course: string; gathering_place: string; created_at: string };
 

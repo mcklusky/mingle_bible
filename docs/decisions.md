@@ -472,3 +472,12 @@ The app was already installable (manifest + service worker) but only from the br
 
 ## 077 — Members are activated by confirming their email (2026-12-21)
 Owner decision. A new member becomes active as soon as they have a confirmed email: either at sign-up (email or Google sign-in) or later through the two-code email form ("Confirm my email" on Home). No leader approval is needed. The activation is recorded as an approved `MemberApproval` with no reviewer and reason "Email confirmed", and the usual "Welcome" notification is sent. A member a leader has rejected is never activated this way; their review stays with the leader. Members without an email still wait as pending, and leaders can still approve them or suspend anyone later. Code: `accounts/activation.py`.
+
+## 078 — Class assignments, grades and to-do (2026-12-21)
+
+Canvas-style graded work for classes (`learning.Assignment`, `learning.Submission`). Announcements and the class discussion already came from the course feed, so they were not rebuilt.
+- **Assignments.** Teachers and gathering place leaders add them with instructions, an optional due date (Ghana time), points (1–1000) and an optional lesson. Drafts are hidden; publishing notifies enrolled learners (`Notification.Type.CLASS`).
+- **Hand-in.** Enrolled learners hand in text (up to 20,000 characters) and/or an http(s) link, e.g. a shared document. There are no file uploads, which keeps data use low. A learner can change their work until it is graded; after that it is locked. Late work is accepted and marked late.
+- **Grading.** Managers see every enrolled learner, handed in or not, and give a score from 0 to the assignment's points plus optional feedback. The first grade notifies the learner; grades can be corrected later without a second notification. Learners never see others' work.
+- **Grades and to-do.** The learner's course page shows each assignment's status and a points total; the manage page's Learners tab shows each learner's assignments next to quiz results. `GET /api/learning/todo/` lists published work not yet handed in and, for teachers, work waiting for a grade; it shows on the Learn page.
+- **Privacy.** Submissions are in "Download my data" and are deleted with the account.

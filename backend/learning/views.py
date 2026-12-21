@@ -1,4 +1,6 @@
-from django.db.models import BooleanField, Case, Count, Exists, Max, OuterRef, Q, Subquery, Value, When
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import URLValidator
+from django.db.models import BooleanField, Case, Count, Exists, Max, OuterRef, Prefetch, Q, Subquery, Value, When
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import mixins, status, viewsets
@@ -7,6 +9,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.generics import ListAPIView, RetrieveAPIView
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from accounts import qr
 from accounts.models import User
@@ -14,8 +17,9 @@ from accounts.permissions import EVENT_MANAGER_ROLES, IsOnboarded, scoped_places
 from moderation.models import audit
 
 from . import rules
-from .models import Attempt, Certificate, ClassSession, Course, Enrollment, Lesson, LessonProgress, Quiz, SessionAttendance
+from .models import Assignment, Attempt, Certificate, ClassSession, Course, Enrollment, Lesson, LessonProgress, Quiz, SessionAttendance, Submission
 from .serializers import (
+    AssignmentSerializer,
     CertificateSerializer,
     CourseSerializer,
     EnrollmentSerializer,
@@ -24,6 +28,7 @@ from .serializers import (
     PersonSerializer,
     QuizSerializer,
     SessionSerializer,
+    SubmissionSerializer,
 )
 
 PERMS = [IsAuthenticated, IsOnboarded]
@@ -41,7 +46,7 @@ class CourseViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.R
     POST /api/courses/<id>/enroll/ · /drop/
     GET  /api/courses/<id>/enrollments/                      managers
     POST /api/courses/<id>/enrollments/<enrollment_id>/      managers {action: approve|reject|complete}
-    GET/POST /api/courses/<id>/lessons/ · sessions/ · quizzes/
+    GET/POST /api/courses/<id>/lessons/ · sessions/ · quizzes/ · assignments/
     GET  /api/courses/<id>/progress/                         my progress
     GET  /api/courses/places/                                where I can add classes
     GET  /api/courses/teachers/?gathering_place=&q=          people a leader can pick as teacher
@@ -217,6 +222,20 @@ class CourseViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.R
             qs = qs.filter(is_published=True)
         return Response((QuizSerializer if course.can_manage else LearnerQuizSerializer)(qs, many=True).data)
 
+    @action(detail=True, methods=["get", "post"])
+    def assignments(self, request, pk=None):
+        course = self.course()
+        if request.method == "POST":
+            if not course.can_manage:
+                raise PermissionDenied("Only the teacher and leaders can add assignments.")
+            s = AssignmentSerializer(data=request.data, context={"course": course})
+            s.is_valid(raise_exception=True)
+            a = s.save(course=course)
+            if a.is_published:
+                rules.announce_assignment(a)
+            return Response(AssignmentSerializer(a).data, status=status.HTTP_201_CREATED)
+        return Response(assignment_list(request, course.assignments.all(), course.can_manage))
+
     @action(detail=True, methods=["get"])
     def progress(self, request, pk=None):
         course = self.course()
@@ -251,8 +270,23 @@ class CourseViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.R
             result["latest_score"] = attempt.score
             result["passed"] = result["passed"] or attempt.passed
 
+        assignments = list(course.assignments.filter(is_published=True).values("id", "title", "points"))
+        subs = {
+            (x.user_id, x.assignment_id): x
+            for x in Submission.objects.filter(assignment__course=course, assignment__is_published=True, user_id__in=user_ids).select_related("assignment")
+        }
+
+        def work(user_id):
+            rows = []
+            for a in assignments:
+                sub = subs.get((user_id, a["id"]))
+                rows.append({"id": str(a["id"]), "title": a["title"], "points": a["points"], "submitted": bool(sub),
+                             "late": sub.late if sub else False, "score": sub.score if sub else None})
+            return rows
+
         return Response([
             {
+                "assignments": work(enrollment.user_id),
                 "user": {"id": str(enrollment.user_id), "display_name": enrollment.user.display_name, "photo": request.build_absolute_uri(enrollment.user.photo.url) if enrollment.user.photo else None},
                 "status": enrollment.status,
                 "lessons_done": done_by_user.get(enrollment.user_id, 0),
@@ -366,6 +400,110 @@ class QuizDetail(mixins.UpdateModelMixin, mixins.DestroyModelMixin, viewsets.Gen
             return fail(err)
         right = [q.answer for q in quiz.questions.all()]  # shown after submitting so learners can learn from mistakes
         return Response({"score": a.score, "passed": a.passed, "pass_mark": quiz.pass_mark, "correct": right}, status=status.HTTP_201_CREATED)
+
+
+def assignment_list(request, qs, manager):
+    """Managers see every assignment with hand-in counts; learners see published ones with their own submission."""
+    if manager:
+        qs = qs.annotate(
+            submitted_count=Count("submissions", distinct=True),
+            ungraded_count=Count("submissions", filter=Q(submissions__graded_at__isnull=True), distinct=True),
+        )
+        return AssignmentSerializer(qs.select_related("course"), many=True).data
+    qs = qs.filter(is_published=True).select_related("course").prefetch_related(
+        Prefetch("submissions", queryset=Submission.objects.filter(user=request.user).select_related("assignment"))
+    )
+    return AssignmentSerializer(qs, many=True, context={"request": request, "learner": request.user}).data
+
+
+class AssignmentDetail(mixins.UpdateModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet):
+    """
+    GET    /api/assignments/<id>/                        learners (published, enrolled) with their submission; managers
+    PATCH/DELETE /api/assignments/<id>/                  managers; publishing tells enrolled learners
+    POST   /api/assignments/<id>/submit/                 learners {text, link}; replaces it until graded
+    GET    /api/assignments/<id>/submissions/            managers: every learner, handed in or not
+    POST   /api/assignments/<id>/submissions/<sub_id>/   managers {score, feedback}
+    """
+
+    serializer_class = AssignmentSerializer
+    permission_classes = PERMS
+
+    def get_queryset(self):
+        return Assignment.objects.filter(course__in=rules.managed_courses(self.request.user)).select_related("course")
+
+    def retrieve(self, request, pk=None):
+        a = get_object_or_404(Assignment.objects.filter(course__in=rules.visible_courses(request.user)), pk=pk)
+        if self.get_queryset().filter(pk=pk).exists():
+            return Response({**assignment_list(request, Assignment.objects.filter(pk=pk), True)[0], "can_manage": True})
+        if not a.is_published or not rules.is_enrolled(request.user, a.course):
+            raise PermissionDenied("Join the class to see its assignments.")
+        return Response({**assignment_list(request, Assignment.objects.filter(pk=pk), False)[0], "can_manage": False})
+
+    def update(self, request, *args, **kwargs):
+        a = self.get_object()
+        was_published = a.is_published
+        s = AssignmentSerializer(a, data=request.data, partial=True)
+        s.is_valid(raise_exception=True)
+        s.save()
+        if a.is_published and not was_published:
+            rules.announce_assignment(a)
+        return Response(s.data)
+
+    def destroy(self, request, *args, **kwargs):
+        a = self.get_object()
+        audit(request, "assignment_deleted", a.course, title=a.title)
+        a.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=["post"])
+    def submit(self, request, pk=None):
+        a = get_object_or_404(Assignment.objects.filter(course__in=rules.visible_courses(request.user)), pk=pk)
+        link = request.data.get("link") or ""
+        if link:
+            try:
+                URLValidator(schemes=["http", "https"])(link)
+            except DjangoValidationError:
+                return fail("That link doesn't look right. It should start with https://")
+        text = str(request.data.get("text") or "")[:20000]
+        try:
+            sub = rules.submit_work(a, request.user, text, link)
+        except rules.LearningError as err:
+            return fail(err)
+        return Response(SubmissionSerializer(sub, context={"request": request}).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["get"])
+    def submissions(self, request, pk=None):
+        a = self.get_object()
+        subs = {x.user_id: x for x in a.submissions.select_related("user", "assignment")}
+        learners = Enrollment.objects.filter(course=a.course, status__in=Enrollment.ACTIVE).select_related("user").order_by("user__display_name")
+        return Response([
+            {"user": PersonSerializer(e.user, context={"request": request}).data,
+             "submission": SubmissionSerializer(subs[e.user_id], context={"request": request}).data if e.user_id in subs else None}
+            for e in learners
+        ])
+
+    @action(detail=True, methods=["post"], url_path=r"submissions/(?P<sub_id>[0-9a-f-]{36})")
+    def grade(self, request, pk=None, sub_id=None):
+        a = self.get_object()
+        sub = get_object_or_404(Submission.objects.select_related("assignment", "user"), assignment=a, pk=sub_id)
+        try:
+            rules.grade_submission(sub, request.user, request.data.get("score"), request.data.get("feedback"))
+        except rules.LearningError as err:
+            return fail(err)
+        return Response(SubmissionSerializer(sub, context={"request": request}).data)
+
+
+class MyTodo(APIView):
+    """GET /api/learning/todo/ work I still have to hand in, and (teachers) work waiting for a grade."""
+
+    permission_classes = PERMS
+
+    def get(self, request):
+        due, to_grade = rules.todo(request.user)
+        return Response({
+            "due": [{"id": str(a.id), "title": a.title, "course": str(a.course_id), "course_title": a.course.title, "due_at": a.due_at, "points": a.points} for a in due],
+            "to_grade": [{"id": str(r["assignment_id"]), "title": r["assignment__title"], "course_title": r["assignment__course__title"], "waiting": r["waiting"]} for r in to_grade],
+        })
 
 
 class MyRota(ListAPIView):

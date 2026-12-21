@@ -7,6 +7,7 @@ from community.models import BirthdayWish, Comment, ContentStatus, GroupMembersh
 from events import rules as event_rules
 from events.models import EventPhoto, Registration
 from faith.models import Ancestor, FamilyHistoryLog
+from learning.models import Submission
 from growth.models import Buddy, BuddyVolunteer, Business, MentorProfile, Mentorship
 from messaging.models import Block, Connection, Message, SuggestionDismissal
 
@@ -33,6 +34,7 @@ def delete_account(user):
         EventPhoto.objects.filter(author=user).delete()
         Ancestor.objects.filter(user=user).delete()
         FamilyHistoryLog.objects.filter(user=user).delete()
+        Submission.objects.filter(user=user).delete()
         (BirthdayWish.objects.filter(sender=user) | BirthdayWish.objects.filter(recipient=user)).delete()
         Post.objects.filter(author=user).update(status=ContentStatus.DELETED, text="", is_pinned=False)
         Comment.objects.filter(author=user).update(status=ContentStatus.DELETED, text="")

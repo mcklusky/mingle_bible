@@ -2,24 +2,26 @@
 
 import { ChevronLeft, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 import { CourseForm, TeacherPicker } from "@/components/CourseForm";
 import { Avatar, Button, Card, Chip, ErrorState, Field, inputClass, Notice, PageTitle, Spinner } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
-import { eventWhen, fromLocalInput } from "@/lib/format";
-import type { ClassSession, Course, EnrollmentRow, LearnerProgressRow, Lesson, Person, Quiz, QuizQuestion } from "@/lib/types";
+import { eventWhen, fromLocalInput, timeAgo, toLocalInput } from "@/lib/format";
+import { dueLabel } from "@/lib/learning";
+import type { Assignment, ClassSession, Course, EnrollmentRow, LearnerProgressRow, Lesson, Person, Quiz, QuizQuestion, Submission } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 
-const TABS = ["Details", "Lessons", "Sessions", "Learners", "Quizzes"] as const;
+const TABS = ["Details", "Lessons", "Sessions", "Learners", "Quizzes", "Assignments"] as const;
 type Tab = (typeof TABS)[number];
 const msg = (e: unknown) => (e instanceof ApiError ? e.message : "That didn't work.");
 
 export default function ManageCoursePage() {
   const { id } = useParams<{ id: string }>();
   const course = useLoad<Course>(`course-${id}`, () => api(`/api/courses/${id}/`));
-  const [tab, setTab] = useState<Tab>("Details");
+  const params = useSearchParams();
+  const [tab, setTab] = useState<Tab>(() => (TABS as readonly string[]).includes(params.get("tab") ?? "") ? (params.get("tab") as Tab) : "Details");
 
   if (course.loading && !course.data) return <Spinner />;
   if (course.error) return <ErrorState error={course.error} onRetry={course.reload} />;
@@ -40,6 +42,7 @@ export default function ManageCoursePage() {
       {tab === "Sessions" && <Sessions course={c} />}
       {tab === "Learners" && <Learners courseId={id} />}
       {tab === "Quizzes" && <Quizzes courseId={id} />}
+      {tab === "Assignments" && <Assignments courseId={id} openGrade={params.get("grade") ?? undefined} />}
     </div>
   );
 }
@@ -310,6 +313,20 @@ function LearningProgress({ courseId }: { courseId: string }) {
                 </div>
               </div>
               <ProgressBar label="Lessons read" done={learner.lessons_done} total={learner.lessons_total} />
+              {!!learner.assignments.length && <div className="space-y-1">
+                <p className="text-sm font-semibold">
+                  Assignments: {learner.assignments.filter((a) => a.submitted).length} of {learner.assignments.length} handed in
+                  {learner.assignments.some((a) => a.score !== null) && ` · ${learner.assignments.reduce((t, a) => t + (a.score ?? 0), 0)} / ${learner.assignments.filter((a) => a.score !== null).reduce((t, a) => t + a.points, 0)} points`}
+                </p>
+                <ul className="space-y-1">
+                  {learner.assignments.map((a) => (
+                    <li key={a.id} className="flex flex-wrap justify-between gap-x-3 text-sm">
+                      <span>{a.title}</span>
+                      <span className="text-slate">{a.score !== null ? `${a.score} / ${a.points}` : a.submitted ? "To grade" : "Not handed in"}{a.late && " · late"}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>}
               {!!learner.quizzes.length && <div className="space-y-1">
                 <p className="text-sm font-semibold">Quizzes passed: {passed} of {learner.quizzes.length}</p>
                 <ul className="space-y-1">
@@ -436,5 +453,178 @@ function QuizBuilder({ courseId, quiz, onDone }: { courseId: string; quiz?: Quiz
         </div>
       </form>
     </Card>
+  );
+}
+
+// ---------- Assignments and grading ----------
+
+function Assignments({ courseId, openGrade }: { courseId: string; openGrade?: string }) {
+  const list = useLoad<Assignment[]>(`m-assignments-${courseId}`, () => api(`/api/courses/${courseId}/assignments/`));
+  const lessons = useLoad<Lesson[]>(`m-lessons-${courseId}`, () => api(`/api/courses/${courseId}/lessons/`));
+  const [editing, setEditing] = useState<Assignment | "new" | null>(null);
+  const [grading, setGrading] = useState<string | undefined>(openGrade);
+  if (list.loading && !list.data) return <Spinner />;
+  if (list.error) return <ErrorState error={list.error} onRetry={list.reload} />;
+  const done = () => { setEditing(null); list.reload(); };
+
+  return (
+    <div className="space-y-3">
+      {editing ? (
+        <AssignmentEditor courseId={courseId} assignment={editing === "new" ? undefined : editing} lessons={lessons.data ?? []} onDone={done} />
+      ) : (
+        <Button variant="navy" onClick={() => setEditing("new")}><Plus className="size-4" aria-hidden /> New assignment</Button>
+      )}
+      {!list.data!.length && <p className="text-slate">No assignments yet. Learners hand in written work or a link, and you grade it with points and feedback.</p>}
+      <ul className="space-y-2">
+        {list.data!.map((a) => (
+          <Card as="li" key={a.id} className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-semibold">{a.title}</p>
+                <p className="text-sm text-slate">{dueLabel(a.due_at)} · {a.points} points · {a.is_published ? `${a.submitted_count} handed in` : "draft"}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="ghost" onClick={() => setEditing(a)}>Edit</Button>
+                <Button variant={a.ungraded_count ? "primary" : "ghost"} onClick={() => setGrading(grading === a.id ? undefined : a.id)}>
+                  {grading === a.id ? "Close" : `Grade${a.ungraded_count ? ` (${a.ungraded_count})` : ""}`}
+                </Button>
+              </div>
+            </div>
+            {grading === a.id && <Grader assignment={a} onChange={list.reload} />}
+          </Card>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function AssignmentEditor({ courseId, assignment, lessons, onDone }: { courseId: string; assignment?: Assignment; lessons: Lesson[]; onDone: () => void }) {
+  const [f, setF] = useState({
+    title: assignment?.title ?? "", instructions: assignment?.instructions ?? "", due_at: toLocalInput(assignment?.due_at ?? null),
+    points: assignment?.points ?? 10, lesson: assignment?.lesson ?? "", is_published: assignment?.is_published ?? false,
+  });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  async function run(fn: () => Promise<unknown>) {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await fn();
+      onDone();
+    } catch (e) {
+      setError(msg(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const save = (e: React.FormEvent) => {
+    e.preventDefault();
+    const body = { ...f, due_at: fromLocalInput(f.due_at), lesson: f.lesson || null };
+    run(() => (assignment ? api(`/api/assignments/${assignment.id}/`, { method: "PATCH", body }) : api(`/api/courses/${courseId}/assignments/`, { body })));
+  };
+
+  return (
+    <Card as="section">
+      <form onSubmit={save} className="space-y-3">
+        <Field label="Assignment title">{(id) => <input id={id} required maxLength={120} className={inputClass} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />}</Field>
+        <Field label="Instructions">
+          {(id) => <textarea id={id} rows={6} className={`${inputClass} py-3`} value={f.instructions} onChange={(e) => setF({ ...f, instructions: e.target.value })} placeholder="What should learners do and hand in?" />}
+        </Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Due (Ghana time, optional)">{(id) => <input id={id} type="datetime-local" className={inputClass} value={f.due_at} onChange={(e) => setF({ ...f, due_at: e.target.value })} />}</Field>
+          <Field label="Points">{(id) => <input id={id} type="number" min={1} max={1000} required className={inputClass} value={f.points} onChange={(e) => setF({ ...f, points: Number(e.target.value) })} />}</Field>
+        </div>
+        <Field label="Lesson (optional)">
+          {(id) => (
+            <select id={id} className={inputClass} value={f.lesson} onChange={(e) => setF({ ...f, lesson: e.target.value })}>
+              <option value="">—</option>
+              {lessons.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}
+            </select>
+          )}
+        </Field>
+        <label className="flex items-start gap-3">
+          <input type="checkbox" className="mt-1 size-5 accent-orange" checked={f.is_published} onChange={(e) => setF({ ...f, is_published: e.target.checked })} />
+          <span>Published (learners see it and get a notification)</span>
+        </label>
+        {error && <Notice tone="warn">{error}</Notice>}
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" busy={busy}>Save assignment</Button>
+          <Button type="button" variant="ghost" onClick={onDone}>Cancel</Button>
+          {assignment && (
+            <Button type="button" variant="danger" disabled={busy}
+              onClick={() => confirm(`Delete "${assignment.title}" and all work handed in for it?`) && run(() => api(`/api/assignments/${assignment.id}/`, { method: "DELETE" }))}>
+              <Trash2 className="size-4" aria-hidden /> Delete
+            </Button>
+          )}
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+type SubmissionRow = { user: Person; submission: Submission | null };
+
+function Grader({ assignment, onChange }: { assignment: Assignment; onChange: () => void }) {
+  const list = useLoad<SubmissionRow[]>(`grade-${assignment.id}`, () => api(`/api/assignments/${assignment.id}/submissions/`));
+  if (list.loading && !list.data) return <Spinner />;
+  if (list.error) return <ErrorState error={list.error} onRetry={list.reload} />;
+  if (!list.data!.length) return <p className="text-sm text-slate">No one is enrolled yet.</p>;
+  const rows = [...list.data!].sort((a, b) => Number(!!a.submission?.graded_at) - Number(!!b.submission?.graded_at) || Number(!b.submission) - Number(!a.submission));
+
+  return (
+    <ul className="divide-y divide-line">
+      {rows.map((r) => (
+        <li key={r.user.id} className="space-y-2 py-3">
+          <div className="flex items-center gap-3">
+            <Avatar name={r.user.display_name} photo={r.user.photo} size={32} />
+            <span className="min-w-0 flex-1 truncate font-semibold">{r.user.display_name}</span>
+            <span className="text-sm text-slate">
+              {!r.submission ? "Not handed in" : r.submission.graded_at ? `${r.submission.score} / ${assignment.points}` : `Handed in ${timeAgo(r.submission.submitted_at)}`}
+              {r.submission?.late && " · late"}
+            </span>
+          </div>
+          {r.submission && <GradeForm assignment={assignment} sub={r.submission} onSaved={() => { list.reload(); onChange(); }} />}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function GradeForm({ assignment, sub, onSaved }: { assignment: Assignment; sub: Submission; onSaved: () => void }) {
+  const [score, setScore] = useState(sub.score === null ? "" : String(sub.score));
+  const [feedback, setFeedback] = useState(sub.feedback);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(undefined);
+    try {
+      await api(`/api/assignments/${assignment.id}/submissions/${sub.id}/`, { body: { score: Number(score), feedback } });
+      onSaved();
+    } catch (err) {
+      setError(msg(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="space-y-2 rounded-xl bg-mist p-3">
+      {sub.text && <p className="whitespace-pre-line text-sm">{sub.text}</p>}
+      {sub.link && <a href={sub.link} target="_blank" rel="noopener noreferrer" className="block break-all text-sm font-semibold text-orange-deep underline">{sub.link}</a>}
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label={`Score out of ${assignment.points}`}>
+          {(id) => <input id={id} type="number" required min={0} max={assignment.points} inputMode="numeric" className={`${inputClass} w-28`} value={score} onChange={(e) => setScore(e.target.value)} />}
+        </Field>
+        <div className="min-w-48 flex-1">
+          <Field label="Feedback (optional)">{(id) => <input id={id} className={inputClass} value={feedback} onChange={(e) => setFeedback(e.target.value)} />}</Field>
+        </div>
+        <Button type="submit" busy={busy}>{sub.graded_at ? "Update grade" : "Save grade"}</Button>
+      </div>
+      {error && <Notice tone="warn">{error}</Notice>}
+    </form>
   );
 }

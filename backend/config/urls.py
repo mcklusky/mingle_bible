@@ -42,6 +42,7 @@ router.register("courses", learning.CourseViewSet, basename="course")
 router.register("lessons", learning.LessonDetail, basename="lesson")
 router.register("class-sessions", learning.SessionDetail, basename="class-session")
 router.register("quizzes", learning.QuizDetail, basename="quiz")
+router.register("assignments", learning.AssignmentDetail, basename="assignment")
 
 admin.site.site_header = "Mingle Bible admin"
 admin.site.site_title = "Mingle Bible admin"
@@ -172,6 +173,7 @@ urlpatterns = [
     path("api/listings/review/", growth.ListingReview.as_view()),
     path("api/listings/<str:kind>/<uuid:pk>/", growth.ListingReview.as_view()),
     path("api/rota/", learning.MyRota.as_view()),
+    path("api/learning/todo/", learning.MyTodo.as_view()),
     path("api/me/certificates/", learning.MyCertificates.as_view()),
     path("api/certificates/<str:code>/", learning.VerifyCertificate.as_view()),
     path("api/", include(router.urls)),

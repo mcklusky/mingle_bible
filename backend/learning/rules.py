@@ -1,12 +1,15 @@
 """Who manages, sees and joins classes, and the enrollment / attendance / quiz / completion rules."""
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, models, transaction
 from django.db.models import Q
 from django.utils import timezone
 
 from accounts.models import User
 from accounts.permissions import EVENT_MANAGER_ROLES, MODERATOR_ROLES, scoped_places
 
-from .models import Attempt, Certificate, ClassSession, Course, Enrollment, SessionAttendance
+from notifications.models import Notification
+from notifications.service import notify
+
+from .models import Assignment, Attempt, Certificate, ClassSession, Course, Enrollment, SessionAttendance, Submission
 
 E = Enrollment.Status
 CAN_JOIN = (User.Status.ACTIVE, User.Status.LIMITED)
@@ -146,4 +149,60 @@ def progress(user, course):
         "sessions_held": held,
         "quizzes_passed": quizzes.filter(attempts__user=user, attempts__passed=True).distinct().count(),
         "quizzes_total": quizzes.count(),
+        "assignments_done": Submission.objects.filter(assignment__course=course, assignment__is_published=True, user=user).count(),
+        "assignments_total": course.assignments.filter(is_published=True).count(),
     }
+
+
+def submit_work(assignment, user, text, link):
+    if not assignment.is_published or not is_enrolled(user, assignment.course):
+        raise LearningError("Join the class to hand in its assignments.")
+    if not (text or "").strip() and not link:
+        raise LearningError("Write your answer or add a link.")
+    with transaction.atomic():
+        sub, created = Submission.objects.select_for_update().get_or_create(
+            assignment=assignment, user=user, defaults={"text": text, "link": link, "submitted_at": timezone.now()}
+        )
+        if not created:
+            if sub.graded_at:
+                raise LearningError("This has been graded already, so it can't be changed.")
+            sub.text, sub.link, sub.submitted_at = text, link, timezone.now()
+            sub.save(update_fields=["text", "link", "submitted_at", "updated_at"])
+    return sub
+
+
+def grade_submission(sub, by, score, feedback):
+    if not isinstance(score, int) or isinstance(score, bool) or not 0 <= score <= sub.assignment.points:
+        raise LearningError(f"Give a score from 0 to {sub.assignment.points}.")
+    first = sub.graded_at is None
+    sub.score, sub.feedback, sub.graded_by, sub.graded_at = score, (feedback or "").strip(), by, timezone.now()
+    sub.save(update_fields=["score", "feedback", "graded_by", "graded_at", "updated_at"])
+    if first:
+        a = sub.assignment
+        notify([sub.user], Notification.Type.CLASS, f"Graded: {a.title}", f"{score} of {a.points} points", f"/learn/assignments/{a.pk}")
+    return sub
+
+
+def announce_assignment(assignment):
+    """Tell enrolled learners about a newly published assignment."""
+    learners = User.objects.filter(enrollments__course=assignment.course, enrollments__status=E.ENROLLED)
+    due = f"Due {timezone.localtime(assignment.due_at):%a %d %b, %H:%M}" if assignment.due_at else "No due date"
+    notify(learners, Notification.Type.CLASS, f"New assignment: {assignment.title}", f"{assignment.course.title} · {due}",
+           f"/learn/assignments/{assignment.pk}")
+
+
+def todo(user):
+    """Published work in my classes that I haven't handed in, soonest first; and, for teachers, work waiting for a grade."""
+    enrolled = Course.objects.filter(enrollments__user=user, enrollments__status=E.ENROLLED)
+    due = (
+        Assignment.objects.filter(course__in=enrolled, is_published=True)
+        .exclude(submissions__user=user)
+        .select_related("course")
+    )
+    to_grade = (
+        Submission.objects.filter(assignment__course__in=managed_courses(user), graded_at__isnull=True)
+        .values("assignment_id", "assignment__title", "assignment__course__title")
+        .annotate(waiting=models.Count("id"))
+        .order_by("assignment__course__title")
+    )
+    return list(due[:20]), list(to_grade[:20])

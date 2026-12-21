@@ -2,7 +2,7 @@ from rest_framework import serializers
 
 from accounts.models import User
 
-from .models import Certificate, ClassSession, Course, Enrollment, Lesson, Question, Quiz
+from .models import Assignment, Certificate, ClassSession, Course, Enrollment, Lesson, Question, Quiz, Submission
 
 
 class PersonSerializer(serializers.ModelSerializer):
@@ -160,3 +160,43 @@ class CertificateSerializer(serializers.ModelSerializer):
     def get_name(self, cert):
         u = cert.enrollment.user
         return f"{u.first_name} {u.last_name}".strip() or u.display_name
+
+
+class SubmissionSerializer(serializers.ModelSerializer):
+    user = PersonSerializer(read_only=True)
+    late = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        model = Submission
+        fields = ["id", "user", "text", "link", "submitted_at", "late", "score", "feedback", "graded_at"]
+
+
+class AssignmentSerializer(serializers.ModelSerializer):
+    course_title = serializers.CharField(source="course.title", read_only=True)
+    submitted_count = serializers.IntegerField(read_only=True, default=None)
+    ungraded_count = serializers.IntegerField(read_only=True, default=None)
+    my_submission = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Assignment
+        fields = ["id", "course", "course_title", "lesson", "title", "instructions", "due_at", "points", "is_published",
+                  "submitted_count", "ungraded_count", "my_submission"]
+        read_only_fields = ["course"]
+
+    def get_my_submission(self, a):
+        user = self.context.get("learner")
+        if not user:
+            return None
+        sub = next((x for x in a.submissions.all() if x.user_id == user.id), None)
+        return SubmissionSerializer(sub, context=self.context).data if sub else None
+
+    def validate_points(self, v):
+        if not 1 <= v <= 1000:
+            raise serializers.ValidationError("Use 1 to 1000 points.")
+        return v
+
+    def validate_lesson(self, lesson):
+        course = self.instance.course if self.instance else self.context["course"]
+        if lesson and lesson.course_id != course.id:
+            raise serializers.ValidationError("Pick a lesson from this class.")
+        return lesson

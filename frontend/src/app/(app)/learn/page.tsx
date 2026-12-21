@@ -1,6 +1,6 @@
 "use client";
 
-import { Award, BookOpen, CalendarClock, Plus } from "lucide-react";
+import { Award, BookOpen, CalendarClock, ClipboardList, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -11,9 +11,9 @@ import { useAuth } from "@/components/Providers";
 import { Card, Chip, EmptyState, ErrorState, LinkButton, PageTitle, Spinner, StaleNotice } from "@/components/ui";
 import { api } from "@/lib/api";
 import { eventWhen } from "@/lib/format";
-import { CATEGORY, dateRange, ENROLLMENT } from "@/lib/learning";
+import { CATEGORY, dateRange, dueLabel, ENROLLMENT } from "@/lib/learning";
 import { isLeader } from "@/lib/roles";
-import type { ClassSession, Course, CourseCategory } from "@/lib/types";
+import type { ClassSession, Course, CourseCategory, LearningTodo } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 
 const FILTERS: { key: string; label: string }[] = [
@@ -27,6 +27,7 @@ export default function LearnPage() {
   const [filter, setFilter] = useState("");
   const list = useLoad<Course[]>(`courses-${filter}`, () => api(`/api/courses/?${filter}`), true);
   const rota = useLoad<ClassSession[]>("rota", () => api("/api/rota/"));
+  const todo = useLoad<LearningTodo>("learning-todo", () => api("/api/learning/todo/"));
 
   return (
     <div className="space-y-4">
@@ -42,6 +43,26 @@ export default function LearnPage() {
       </Link>
       <ChurchBookLinks />
       <YsaResources />
+
+      {!!(todo.data?.due.length || todo.data?.to_grade.length) && (
+        <Card className="space-y-2">
+          <h2 className="flex items-center gap-2 font-display font-bold"><ClipboardList className="size-5 text-orange-deep" aria-hidden /> To do</h2>
+          <ul className="space-y-1 text-sm">
+            {todo.data.to_grade.slice(0, 3).map((t) => (
+              <li key={`g-${t.id}`}>
+                <Link href={`/learn/assignments/${t.id}`} className="font-semibold underline">Grade: {t.title}</Link>
+                <span className="text-slate"> · {t.course_title} · {t.waiting} waiting</span>
+              </li>
+            ))}
+            {todo.data.due.slice(0, 5).map((t) => (
+              <li key={t.id}>
+                <Link href={`/learn/assignments/${t.id}`} className="font-semibold underline">{t.title}</Link>
+                <span className="text-slate"> · {t.course_title} · {dueLabel(t.due_at)}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       {!!rota.data?.length && (
         <Card className="space-y-2">

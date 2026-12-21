@@ -1,10 +1,14 @@
 from datetime import timedelta
 
+from django.utils import timezone
+
 from accounts import qr
 from events.tests import EventFixture
 from moderation.models import AuditLog
 
-from .models import Course, Enrollment
+from notifications.models import Notification
+
+from .models import Course, Enrollment, Submission
 
 
 class LearningFixture(EventFixture):
@@ -152,3 +156,84 @@ class DiscussionTests(LearningFixture):
         # someone outside the class can't like or reply
         self.assertEqual(self.client_for(self.m_a2).put(f"/api/comments/{top}/like/").status_code, 404)
         self.assertEqual(self.client_for(self.m_a2).post(f"/api/posts/{pid}/comments/", {"text": "hi", "parent": top}, format="json").status_code, 404)
+
+
+class AssignmentTests(LearningFixture):
+    def setUp(self):
+        super().setUp()
+        self.c = self.course()
+        self.enroll(self.m_a1, self.c)
+
+    def add(self, **kw):
+        data = dict(title="Reflection", instructions="Write one page.", points=20, is_published=True,
+                    due_at=(timezone.now() + timedelta(days=2)).isoformat())
+        data.update(kw)
+        r = self.client_for(self.teacher).post(f"/api/courses/{self.c.id}/assignments/", data, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        return r.json()["id"]
+
+    def test_only_managers_add_and_learners_see_published(self):
+        r = self.client_for(self.m_a1).post(f"/api/courses/{self.c.id}/assignments/", {"title": "x"}, format="json")
+        self.assertEqual(r.status_code, 403)
+        self.add()
+        draft = self.add(title="Draft", is_published=False)
+        titles = [a["title"] for a in self.client_for(self.m_a1).get(f"/api/courses/{self.c.id}/assignments/").json()]
+        self.assertEqual(titles, ["Reflection"])
+        self.assertEqual(self.client_for(self.m_a1).get(f"/api/assignments/{draft}/").status_code, 403)
+        # publishing a draft tells enrolled learners
+        before = Notification.objects.filter(user=self.m_a1, type="class").count()
+        self.client_for(self.teacher).patch(f"/api/assignments/{draft}/", {"is_published": True}, format="json")
+        self.assertEqual(Notification.objects.filter(user=self.m_a1, type="class").count(), before + 1)
+
+    def test_submit_resubmit_grade_lock_and_late(self):
+        aid = self.add()
+        url = f"/api/assignments/{aid}/submit/"
+        self.assertEqual(self.client_for(self.m_a2).post(url, {"text": "hi"}, format="json").status_code, 400)  # not enrolled
+        self.assertEqual(self.client_for(self.m_a1).post(url, {"text": " "}, format="json").status_code, 400)
+        self.assertEqual(self.client_for(self.m_a1).post(url, {"link": "javascript:alert(1)"}, format="json").status_code, 400)
+        self.client_for(self.m_a1).post(url, {"text": "first"}, format="json")
+        r = self.client_for(self.m_a1).post(url, {"text": "second", "link": "https://docs.example/x"}, format="json")
+        self.assertEqual(r.status_code, 201)
+        sub = Submission.objects.get()
+        self.assertEqual((sub.text, sub.late), ("second", False))
+
+        grade = f"/api/assignments/{aid}/submissions/{sub.id}/"
+        self.assertEqual(self.client_for(self.m_a1).post(grade, {"score": 20}, format="json").status_code, 404)
+        self.assertEqual(self.client_for(self.teacher).post(grade, {"score": 21}, format="json").status_code, 400)
+        r = self.client_for(self.teacher).post(grade, {"score": 18, "feedback": "Good work"}, format="json")
+        self.assertEqual(r.json()["score"], 18)
+        self.assertTrue(Notification.objects.filter(user=self.m_a1, title="Graded: Reflection").exists())
+        self.assertEqual(self.client_for(self.m_a1).post(url, {"text": "third"}, format="json").status_code, 400)  # locked
+        mine = self.client_for(self.m_a1).get(f"/api/assignments/{aid}/").json()["my_submission"]
+        self.assertEqual((mine["score"], mine["feedback"]), (18, "Good work"))
+
+        late = self.add(title="Past", due_at=(timezone.now() - timedelta(hours=1)).isoformat())
+        self.client_for(self.m_a1).post(f"/api/assignments/{late}/submit/", {"text": "sorry"}, format="json")
+        self.assertTrue(Submission.objects.get(assignment_id=late).late)
+
+    def test_gradebook_todo_and_privacy(self):
+        aid = self.add()
+        self.add(title="Second")
+        todo = self.client_for(self.m_a1).get("/api/learning/todo/").json()
+        self.assertEqual(len(todo["due"]), 2)
+        self.client_for(self.m_a1).post(f"/api/assignments/{aid}/submit/", {"text": "done"}, format="json")
+        self.assertEqual([d["title"] for d in self.client_for(self.m_a1).get("/api/learning/todo/").json()["due"]], ["Second"])
+        self.assertEqual(self.client_for(self.teacher).get("/api/learning/todo/").json()["to_grade"][0]["waiting"], 1)
+        # learners never see others' work
+        self.assertEqual(self.client_for(self.m_a1).get(f"/api/assignments/{aid}/submissions/").status_code, 404)
+        rows = self.client_for(self.teacher).get(f"/api/assignments/{aid}/submissions/").json()
+        self.assertEqual(rows[0]["submission"]["text"], "done")
+        book = self.client_for(self.teacher).get(f"/api/courses/{self.c.id}/learner-progress/").json()
+        self.assertEqual([a["submitted"] for a in book[0]["assignments"]], [True, False])
+        p = self.client_for(self.m_a1).get(f"/api/courses/{self.c.id}/progress/").json()
+        self.assertEqual((p["assignments_done"], p["assignments_total"]), (1, 2))
+
+    def test_export_and_delete(self):
+        from accounts.deletion import delete_account
+        from accounts.export import export_data
+
+        aid = self.add()
+        self.client_for(self.m_a1).post(f"/api/assignments/{aid}/submit/", {"text": "my essay"}, format="json")
+        self.assertEqual(export_data(self.m_a1)["assignment_submissions"][0]["text"], "my essay")
+        delete_account(self.m_a1)
+        self.assertFalse(Submission.objects.exists())
