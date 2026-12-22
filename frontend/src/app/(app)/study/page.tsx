@@ -4,10 +4,11 @@ import { BookOpenText } from "lucide-react";
 import { useState } from "react";
 
 import { EventCard } from "@/components/EventCard";
+import { ComeFollowMeCard } from "@/components/ComeFollowMe";
 import { PostCard, TOPIC_LABEL } from "@/components/Feed";
 import { useAuth } from "@/components/Providers";
 import { StudyHelper } from "@/components/StudyHelper";
-import { Button, Card, EmptyState, ErrorState, Field, inputClass, Notice, PageTitle, Spinner, StaleNotice } from "@/components/ui";
+import { Button, Card, EmptyState, ErrorState, Field, inputClass, LinkButton, Notice, PageTitle, Spinner, StaleNotice } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { can } from "@/lib/roles";
 import type { CountPage, Event, Page, Post } from "@/lib/types";
@@ -84,6 +85,7 @@ export default function StudyPage() {
         ))}
       </div>
       <p className="text-slate">{BLURB[topic]}</p>
+      {topic === "study" && <ComeFollowMeCard />}
       {topic === "study" && <StudyHelper />}
       {can(me, "events") && <Composer key={topic} topic={topic} onPosted={posts.reload} />}
       {topic === "devotional" && !!devotionals.data?.results.length && (
@@ -91,10 +93,16 @@ export default function StudyPage() {
       )}
       <StaleNotice show={posts.stale} />
       {posts.loading && !posts.data ? <Spinner /> : posts.error && !posts.data ? <ErrorState error={posts.error} onRetry={posts.reload} /> : !posts.data!.results.length ? (
-        <EmptyState icon={<BookOpenText className="size-8" />} title="Nothing here yet" body="Your leaders will post here. Check back soon." />
+        <EmptyState
+          icon={<BookOpenText className="size-8" />}
+          title={topic === "study" ? "No study threads yet" : topic === "devotional" ? "No devotional thoughts yet" : "No spotlights yet"}
+          body={topic === "study" ? "Read this week’s lesson above, then use the scriptures or study helper to explore it." : topic === "devotional" ? "Devotional thoughts from your gathering place will appear here. You can also find upcoming devotionals." : "Member stories from your gathering place will appear here."}
+          action={topic === "study" ? <LinkButton variant="navy" href="/scriptures">Open the scriptures</LinkButton> : topic === "devotional" ? <LinkButton variant="navy" href="/events?kind=devotional">Browse devotional events</LinkButton> : undefined}
+        />
       ) : (
         <ul className="space-y-3">{posts.data!.results.map((p) => <PostCard key={p.id} post={p} onRemoved={posts.reload} />)}</ul>
       )}
     </div>
   );
 }
+
